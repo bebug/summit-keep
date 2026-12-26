@@ -6,6 +6,7 @@ enum { IDLE, WALK, WORK, FALL }
 
 const SPEED := 3.4  ## cells per second on flat ground
 const CLIMB_FACTOR := 0.6
+const WADE := 0.5  ## in deep water
 const STEP_TIME := 1.0 / SPEED
 const CLIMB_TIME := STEP_TIME / CLIMB_FACTOR
 const CARRY := 8  ## units that fit into the basket
@@ -70,6 +71,8 @@ var mug := false
 var patience := 0.0
 var idle_t := 0.0
 var supply: Building  ## trap or workplace we fetch goods for
+var errand := ""  ## "flee" from gas
+var stunned := 0.0  ## seconds until they get up again
 var delivering := false  ## they are in the basket
 
 
@@ -95,6 +98,12 @@ func _cell_pos(c: Vector2i) -> Vector2:
 
 
 func _process(dt: float) -> void:
+	if stunned > 0.0 and state != FALL:
+		stunned -= dt
+		rotation = -1.35 * facing * clampf(stunned * 2.0, 0.0, 1.0)
+		queue_redraw()
+		if world.supported(cellp):
+			return
 	anim += dt
 	# the ground may have been dug away under our feet
 	if (state == IDLE or state == WORK) and not world.supported(cellp):
@@ -145,6 +154,7 @@ func _release() -> void:
 	hauling = false
 	delivering = false
 	strolling = false
+	errand = ""
 	fetching_pick = false
 	if collecting and collecting.porter == self:
 		collecting.porter = null
@@ -155,7 +165,7 @@ func _release() -> void:
 
 
 func _job_valid() -> bool:
-	if hauling:
+	if hauling or errand != "":
 		return true
 	if strolling:
 		return not at_post() and pick_from == null
@@ -171,11 +181,11 @@ func _job_valid() -> bool:
 
 
 func is_free() -> bool:
-	return not at_post() and supply == null and collecting == null and pick_from == null
+	return errand == "" and stunned <= 0.0 and not at_post() and supply == null and collecting == null and pick_from == null
 
 
 func can_take() -> bool:
-	return state == IDLE or strolling
+	return (state == IDLE or strolling) and errand == "" and stunned <= 0.0
 
 
 ## Takes a dig order (cell index), a construction site, or an errand: ["in" or "out", workplace].
@@ -271,6 +281,30 @@ func _stroll() -> void:
 	var to: Vector2i = spots.pick_random()
 	if world.get_c(to.x, to.y) == World.TUNNEL and world.supported(to) and _go(to):
 		strolling = true
+
+
+## Drops everything and runs to the nearest safe place.
+func flee(danger: Vector2) -> void:
+	if state == FALL or stunned > 0.0:
+		return
+	_release()
+	var spot := Dispatcher.nearest_where(world, cellp, func(c: Vector2i): return danger.distance_to(c) > World.GAS_REACH + 2.5 and world.supported(c))
+	if spot.x >= 0 and _go(spot):
+		errand = "flee"
+	elif state == WORK:
+		state = IDLE
+
+
+## Knocked out by a blast.
+func stun(secs: float) -> void:
+	_release()
+	stunned = secs
+	if state == WALK and not path.is_empty():
+		cellp = path[0]
+		position = _cell_pos(cellp)
+	path.clear()
+	if state != FALL:
+		state = IDLE
 
 
 func _fetch_pick() -> void:
@@ -373,6 +407,8 @@ func _walk(dt: float) -> void:
 	var step := SPEED * World.CELL * dt
 	if absf(to.y) > 0.5:
 		step *= CLIMB_FACTOR
+	if world.depth(cellp) > World.DEEP_WATER:
+		step *= WADE
 	if to.x != 0.0:
 		facing = 1 if to.x > 0.0 else -1
 	if to.length() <= step:
@@ -384,6 +420,10 @@ func _walk(dt: float) -> void:
 
 
 func _start_work() -> void:
+	if errand != "":
+		_release()
+		state = IDLE
+		return
 	if strolling:
 		_release()
 		state = IDLE
@@ -479,8 +519,9 @@ func _work(dt: float) -> void:
 		if t == World.TUNNEL:
 			world.lay_floor(job)
 		else:
+			var pocket := world.pocket_at(Vector2i(x, y))
 			put_in_pack(world.dig(x, y))
-			game.cell_dug(Vector2i(x, y))
+			game.cell_dug(Vector2i(x, y), pocket)
 			game.spawn_chips(Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL), t, 10)
 		job = -1
 		state = IDLE

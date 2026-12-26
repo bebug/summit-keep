@@ -110,13 +110,17 @@ static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites
 
 ## The target cell with the shortest way through the tunnels, or (-1,-1).
 static func nearest_cell(world: World, from: Vector2i, targets: Array[Vector2i]) -> Vector2i:
+	return nearest_where(world, from, targets.has)
+
+
+static func nearest_where(world: World, from: Vector2i, fits: Callable) -> Vector2i:
 	var seen := {from: true}
 	var queue: Array[Vector2i] = [from]
 	var head := 0
 	while head < queue.size():
 		var c := queue[head]
 		head += 1
-		if targets.has(c):
+		if fits.call(c):
 			return c
 		for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
 			var n: Vector2i = c + dir

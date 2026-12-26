@@ -1,6 +1,7 @@
 extends Node2D
 ## Game root: builds world, layers, camera, dwarves, HUD; handles mouse input.
 
+const WaterS := preload("res://src/water_view.gd")
 const OverlayS := preload("res://src/overlay.gd")
 const FittingsS := preload("res://src/fittings.gd")
 const BuildingsS := preload("res://src/buildings_view.gd")
@@ -15,8 +16,10 @@ const DWARF_FOOD := 8
 const KEEP_CAP := 30
 const KEEP_BEDS := 2
 const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on screen never hide the keep
+const FUSE := 3.0
+const STUN := 25.0
 const AUTOSAVE_S := 120.0
-const SAVED := ["res", "met", "pick_queue", "keep_level", "clock"]
+const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock"]
 
 ## What the scene starts with after a reload: {"load": data} or {"seed": number}.
 static var next_start := {}
@@ -46,6 +49,7 @@ var menu: GameMenu
 var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
 var pan_dist := 0.0
+var fuses := []  ## gas that is about to blow up: number of the pocket, seconds left
 var met := []  ## kinds of elves that came before
 var pick_queue := []  ## tiers of the picks that are paid for and wait for a forge
 var dwarf_layer: Node2D
@@ -123,6 +127,9 @@ func _ready() -> void:
 			_spawn_dwarf()
 	else:
 		_restore_colony(saved)
+	var flood := WaterS.new()
+	flood.world = world
+	add_child(flood)
 	_add_buildings_view(true)
 
 	overlay = OverlayS.new()
@@ -380,10 +387,16 @@ func demolish(b: Building) -> void:
 	add_gain(back, Vector2(b.work_spot()) * World.CELL)
 
 
+func flooded(b: Building) -> bool:
+	return world.depth(b.work_spot()) > World.DEEP_WATER
+
+
 ## True if the next batch can be made right now.
 func site_ready(b: Building) -> bool:
 	if not b.built:
 		return true
+	if flooded(b):
+		return false
 	if b.type == "forge":
 		return b.stock > 0 or b.pick > 0 or not pick_queue.is_empty() or _wants_bolts(b)
 	if Building.weight(b.out) >= Building.OUT_CAP:
@@ -404,6 +417,8 @@ func site_ready(b: Building) -> bool:
 
 ## True if the worker should stay at the workplace, even if they have to wait a moment.
 func has_work(b: Building) -> bool:
+	if flooded(b):
+		return false
 	if b.type == "thrower":
 		return not raid.quiet()
 	if b.type == "forge":
@@ -502,10 +517,84 @@ func load_goods(d: Dwarf, b: Building) -> bool:
 	return d.batches > 0
 
 
-func cell_dug(c: Vector2i) -> void:
+func cell_dug(c: Vector2i, pocket := -1) -> void:
+	if pocket >= 0:
+		break_pocket(pocket)
 	if world.is_new_vein(c):
 		var kind: int = world.vein[world.idx(c.x, c.y)]
 		overlay.add_pop(Vector2(c) * World.CELL + Vector2(-20, -10), World.ORE_NAME[kind] + " vein found!", Color(1.0, 0.9, 0.6), 4.0)
+
+
+func break_pocket(k: int) -> void:
+	var p: Dictionary = world.pockets[k]
+	if p["open"]:
+		return
+	world.open_pocket(k)
+	var at := world.pocket_middle(k) * World.CELL + Vector2(-40, -20)
+	match p["kind"]:
+		World.WATER:
+			overlay.add_pop(at, "Water breaks in!", Color(0.6, 0.85, 1.0), 4.0)
+		World.GAS:
+			overlay.add_pop(at, "Gas! Run!", Color(0.85, 1.0, 0.4), FUSE)
+			fuses.append([k, FUSE])
+			for d: Dwarf in dwarves:
+				if Vector2(d.cellp).distance_to(world.pocket_middle(k)) < World.GAS_REACH + 2.5:
+					d.flee(world.pocket_middle(k))
+		World.OLD_HALL:
+			_loot_hall(p, at)
+
+
+func _loot_hall(p: Dictionary, at: Vector2) -> void:
+	var loot: Dictionary = World.LOOT[p["loot"]]
+	if loot.is_empty():
+		# somebody has lived here all alone, with a good pick
+		var c: Vector2i = p["cells"][-4]
+		var d := _add_dwarf(c, dwarves.size())
+		d.tier = clampi(1 + (c.y - 30) / 35, 1, 3)
+		hud.flash("%s has lived alone in this old hall\nand joins the clan with a %s" % [d.dname, World.PICK_NAME[d.tier].to_lower()])
+		overlay.add_pop(at, d.dname + " joins the clan", Color(1.0, 0.9, 0.6), 4.0)
+		return
+	for k in loot:
+		res[k] += loot[k]  # even if the storages are full
+	hud.flash("The old hall still held %s" % cost_text(loot))
+	overlay.add_pop(at, "Old hall: " + cost_text(loot), Color(1.0, 0.9, 0.6), 4.0)
+
+
+func _run_fuses(dt: float) -> void:
+	for f in fuses.duplicate():
+		f[1] -= dt
+		if f[1] <= 0.0:
+			fuses.erase(f)
+			_gas_blast(f[0])
+
+
+func _gas_blast(k: int) -> void:
+	var mid := world.pocket_middle(k)
+	raid.booms.append({"p": mid + Vector2(0.5, 1.0), "t": 0.0})
+	for c in world.blast_cells(k):
+		var other := world.pocket_at(c)
+		if world.is_solid(world.get_c(c.x, c.y)):
+			spawn_chips(Vector2(c) * World.CELL, world.get_c(c.x, c.y), 3)
+			world.dig(c.x, c.y)
+			cell_dug(c, other)
+	for b in world.buildings:
+		if b.built and mid.distance_to(Vector2(b.rect.position) + Vector2(b.rect.size - Vector2i.ONE) * 0.5) < World.GAS_REACH + 1.0:
+			release_worker(b)
+			b.built = false
+			b.progress = 0.0
+			overlay.add_pop(Vector2(b.rect.position) * World.CELL, b.title() + " is damaged", Color(1.0, 0.55, 0.45), 3.0)
+	for d: Dwarf in dwarves:
+		if Vector2(d.cellp).distance_to(mid) < World.GAS_REACH + 1.0:
+			d.stun(STUN)
+			overlay.add_pop(d.position + Vector2(-30, -24), d.dname + " is knocked out", Color(1.0, 0.55, 0.45), 3.0)
+
+
+func _tell_pockets() -> void:
+	for k in world.noticed:
+		var kind: int = world.pockets[k]["kind"]
+		overlay.add_pop(world.pocket_middle(k) * World.CELL + Vector2(-60, -30), World.POCKET_SIGN[kind], Color(1.0, 0.9, 0.6), 5.0)
+		hud.flash("%s. The dwarves stop here.\n%s" % [World.POCKET_SIGN[kind], World.POCKET_TIP[kind]], 6.0)
+	world.noticed.clear()
 
 
 ## Goods stay at the workplace until somebody carries them away.
@@ -723,7 +812,10 @@ func _apply_rect() -> void:
 			add_gain({"beams": beams}, Vector2(a) * World.CELL)
 	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
 		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
-			world.set_mark(x, y, mode == "dig")
+			# only a click on a single cell breaks through to a pocket that is known
+			var k := world.pocket_at(Vector2i(x, y))
+			if mode != "dig" or a == b or k < 0 or not world.pockets[k]["known"]:
+				world.set_mark(x, y, mode == "dig")
 
 
 ## Dragging cancels sites only. A finished building needs a direct click.
@@ -862,6 +954,8 @@ func _building_info(b: Building) -> String:
 	if not b.built:
 		return "%s  (under construction)\n%d %% done" % [b.title(), int(100.0 * b.progress / b.work_need())]
 	var s := "Ready"
+	if flooded(b):
+		return b.title() + "\nFlooded. Dig a drain, or wait until the water seeps away"
 	if b.needs_worker() and b.worker == null:
 		return b.title() + "\nStands still: click it and assign a dwarf"
 	if Building.RECIPES.has(b.type):
@@ -927,11 +1021,16 @@ func _cell_info(c: Vector2i) -> String:
 			return s + "  (unexplored)\nDig %.1f s  -  needs %s" % [World.DIG_TIME[t], World.PICK_NAME[World.PICK_TIER[t]]]
 		if world.ore[i] > 0:
 			s += " with " + World.ORE_NAME[world.ore[i]]
+		var sign := world.pocket_sign(i)
+		if sign > 0:
+			return "%s, %s\n%s" % [World.POCKET_SIGN[sign], s.to_lower(), "Click this cell to break through" if world.pocket_at(c) >= 0 else World.POCKET_TIP[sign]]
 		var need: int = World.PICK_TIER[t]
 		var ok := "" if need <= pick_tier else "  (nobody has it)"
 		return s + "\nDig %.1f s  -  needs %s%s" % [World.DIG_TIME[t] / (1.0 + Dwarf.PICK_BONUS * pick_tier), World.PICK_NAME[need], ok]
 	if t == World.TUNNEL and world.vein[i] > 0:
 		return "%s vein, %d left in this spot\nBuild a mine on it" % [World.ORE_NAME[world.vein[i]], world.rich[i]]
+	if world.depth(c) > 0.05:
+		return "Water\nIt flows down and slowly seeps away"
 	if world.has_fit(c, World.BEAM):
 		return "Wooden floor"
 	return s
@@ -955,6 +1054,9 @@ func _process(dt: float) -> void:
 	_keep_view_inside()
 	hover = mouse_cell()
 	_update_colony(dt)
+	world.flow(dt)
+	_run_fuses(dt)
+	_tell_pockets()
 	# a wave starts with a save of its own, so a lost one can be tried again
 	if playing and args.is_empty() and not menu.visible and raid.calm():
 		autosave_t += rdt

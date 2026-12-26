@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 // Oil-painted terrain: painted tiles per rock type, soft light on the edges, lamp light.
-// Data texture: r = rock type, g = ore, b = dig mark, a = seen.
+// Data texture: r = rock type, g = ore, b = dig mark + 2 * sign of a pocket, a = seen.
 
 uniform vec2 grid = vec2(240.0, 140.0);
 uniform float px_per_cell = 16.0;
@@ -206,6 +206,22 @@ void fragment() {
 				base *= vec3(0.72, 0.70, 0.80);  // shadow under the turf
 			}
 		}
+		int hint = c.b >> 1;
+		if (seen && hint == 1) {
+			// damp rock with drops running down
+			float run = smoothstep(0.62, 0.9, vn(vec2(p.x * 5.0, p.y * 1.1 - TIME * 0.7)));
+			base = base * vec3(0.42, 0.62, 0.86) + run * vec3(0.16, 0.30, 0.38);
+		} else if (seen && hint == 2) {
+			// yellow-green haze from the cracks
+			float haze = smoothstep(0.35, 0.8, vn(p * 1.5 + vec2(TIME * 0.2, TIME * 0.45)));
+			base = mix(base * vec3(0.88, 0.94, 0.66), vec3(0.50, 0.58, 0.24), 0.08 + 0.40 * haze);
+		} else if (seen && hint == 3) {
+			// dressed stones
+			vec2 br = vec2(p.x + 0.5 * mod(floor(p.y * 2.0), 2.0), p.y * 2.0) + dab * 0.22 + w * 0.10;
+			vec2 joint = min(fract(br), 1.0 - fract(br)) * vec2(1.0, 0.5);
+			base = mix(base, vec3(dot(base, vec3(0.36))) * vec3(1.12, 1.06, 0.96), 0.55);
+			base *= mix(0.60, 1.06, smoothstep(0.02, 0.12, min(joint.x, joint.y)));
+		}
 		if (seen && c.g > 0) {
 			vec2 cp = floor(q);
 			vec4 lump = lumps(art, c.g, q, px, py);
@@ -221,7 +237,7 @@ void fragment() {
 			base = mix(base, mix(vec3(lum), base, 0.45) * vec3(0.42, 0.37, 0.52), fogv);
 			base *= mix(vec3(0.86, 0.84, 0.94), vec3(1.35, 1.18, 0.92), lit * (1.0 - fogv));
 		}
-		if (c.b == 1) {
+		if ((c.b & 1) == 1) {
 			float st = smoothstep(0.35, 0.65, abs(fract((p.x - p.y) * 1.0 - TIME * 0.3 + dab * 0.8) - 0.5) * 2.0);
 			base = mix(base, vec3(1.0, 0.74, 0.25), 0.16 + 0.34 * st);
 		}

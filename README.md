@@ -48,7 +48,7 @@ Each mission caps the tech level.
 | M3a | Elves, waves, keep hit points, defeat, rockfall and bolt thrower | done |
 | M3b | Mushroom wood, sawmill, stonecutter, workshop; rolling boulder and trapdoor | done |
 | M3c | Carriers, quarry, one pick per dwarf, looks per profession, build tree; pitch, powder and crystal traps, special elves | done |
-| M3d | Regular meals, brewery, more loot, balance | next |
+| M3d | Hard blocks, announced waves, water, gas and old halls, fare, stages of the keep | in progress |
 | M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
 
 ### What M1 contains
@@ -146,6 +146,12 @@ Each mission caps the tech level.
 - **Special elves.** Druids (from wave 5) heal the elves around them. Blade dancers (wave 6) are fast and leap over rocks, boulders and trapdoors. Ironclads (wave 7) take half damage from bolts, arrows, swords and rocks, full damage from powder, fire, crystal and trapdoors. Point at an elf to read this in the game.
 - Saved games from before M3c load: every dwarf keeps the pick the colony had, veins last four times longer, and sulphur is added to undug rock.
 
+### What M3d contains
+- **Pockets in the rock.** Water, gas and old halls lie hidden in every layer. The rock two cells around them shows it: drops, yellow-green haze or masonry. When the dwarves see such a sign for the first time, they call off the orders there. Dragging leaves the pocket out; a click on a single cell breaks through.
+  - Water floods the tunnels below. Deep water halves the speed of dwarves and stops workplaces. It flows down and seeps away within some minutes, so a drain helps.
+  - Gas blows up 3 seconds after the breakthrough. It breaks every rock within 3.6 cells, however hard, knocks dwarves out for 25 seconds and turns buildings back into sites. Rock that carries a building holds.
+  - Old halls are ready rooms of 7 x 3 cells with goods left behind, or with a hermit who joins the clan and brings a good pick.
+
 - Numbers are constants at the top of `src/raid.gd`, `src/elf.gd` and `src/building.gd`.
 
 Not yet verified: mouse feel, balance with real players (only with a scripted one).
@@ -181,13 +187,14 @@ src/elf.gd             One elf, puppet built from painted parts
 src/guard.gd           Humans of the keep: guards and archers
 src/dispatcher.gd      Hands tasks to the nearest dwarf
 src/dwarf.gd           Worker AI, puppet built from painted parts
+src/water_view.gd      Water in the tunnels
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
 src/build_tree.gd      Build menu: buildings as a tree of suppliers and consumers
 src/menu.gd            Start, pause, victory and defeat menu
 src/save_game.gd       Reads and writes saved games
-shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark, a=seen)
+shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark and pocket sign, a=seen)
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)

@@ -78,7 +78,28 @@ const BLOCKS := [
 const BLOCK_GAP := 2  ## soft rock between two blocks, so that there is always a way around
 const CORE_CHANCE := 0.6
 
+## Pockets in the rock. They show in the rock around them before anybody breaks through.
+enum { WATER = 1, GAS, OLD_HALL }
+const POCKET_SIGN := ["", "Damp rock: water behind it", "Smells of gas", "Old masonry: a hall behind it"]
+const POCKET_TIP := ["", "It floods the tunnels below. Dig a drain first, or leave it alone.",
+	"It blows up 3 seconds after a breakthrough and breaks even the hardest rock around it.", "Nobody has been in there for ages."]
+## How many of each kind (water, gas, hall) lie in each layer.
+const POCKETS := [[[SOIL, LIME], [1, 1, 1]], [[GRANITE], [4, 4, 2]], [[BASALT], [4, 4, 2]], [[DEEP], [4, 4, 3]]]
+const SIGN_REACH := 2  ## cells
+const HALL_SIZE := Vector2i(7, 3)
+const GAS_REACH := 3.6
+const WATER_FILL := 2.4  ## per cell of the pocket; one unit fills a cell
+const WATER_STEP := 0.1
+const SEEP := 0.0008  ## lost per step and cell
+const DEEP_WATER := 0.4  ## slows dwarves and stops work
+const LOOT := [{"gold": 25, "gears": 2}, {"beams": 24, "blocks": 12}, {"bolts": 24, "powder": 8}, {"food": 40, "gold": 10}, {}]  ## {} is a hermit
+
 var cell := PackedByteArray()
+var pockets := []  ## each: kind, cells, known, open, loot
+var near_pocket := PackedByteArray()  ## number of the pocket + 1, for its cells and those around it
+var noticed: Array[int] = []  ## pockets seen for the first time, for the game to tell
+var water := {}  ## cell index -> filling, more than 1 is under pressure
+var water_t := 0.0
 var cores := []  ## while generating: middle and kinds of the blocks that may hold a vein
 var ore := PackedByteArray()
 var vein := PackedByteArray()  ## ore kind of the deposit in this cell
@@ -279,6 +300,7 @@ func generate(seed_: int) -> void:
 	_ensure_ore(1, GRANITE, ORE_IRON, 25, seed_)
 	_ensure_ore(2, BASALT, ORE_CRYSTAL, 8, seed_)
 	_place_veins(seed_)
+	_place_pockets(seed_)
 	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
 	for y in range(hall.position.y - 1, hall.end.y + 1):
 		for x in range(hall.position.x - 1, hall.end.x + 1):
@@ -399,6 +421,155 @@ func _add_vein(c: Vector2i, kind: int, rng: RandomNumberGenerator, centres: Arra
 			ore[idx(p.x, p.y)] = kind
 
 
+func _place_pockets(seed_: int) -> void:
+	near_pocket.resize(W * H)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 73 + 29
+	for layer: Array in POCKETS:
+		var room: Array[Vector2i] = []
+		for i in W * H:
+			if layer[0].has(int(cell[i])):
+				room.append(Vector2i(i % W, i / W))
+		for kind: int in [OLD_HALL, WATER, GAS]:
+			var left: int = layer[1][kind - 1]
+			for k in 500:
+				if left == 0 or room.is_empty():
+					break
+				var part := _pocket_shape(kind, room[rng.randi_range(0, room.size() - 1)], rng)
+				if part.all(_pocket_fits):
+					left -= 1
+					for p in part:
+						ore[idx(p.x, p.y)] = 0
+					pockets.append({"kind": kind, "cells": part, "known": false, "open": false, "loot": rng.randi_range(0, LOOT.size() - 1)})
+					_sign_pocket(pockets.size() - 1)
+
+
+func _pocket_shape(kind: int, c: Vector2i, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var part: Array[Vector2i] = []
+	var half := HALL_SIZE / 2 if kind == OLD_HALL else Vector2i(rng.randi_range(1, 2), 1)
+	for y in range(-half.y, half.y + 1):
+		for x in range(-half.x, half.x + 1):
+			if kind == OLD_HALL or absi(x) < 2 or y == 0:
+				part.append(c + Vector2i(x, y))
+	return part
+
+
+func _pocket_fits(c: Vector2i) -> bool:
+	if hall.grow(7).has_point(c):
+		return false
+	for y in range(c.y - 2, c.y + 3):
+		for x in range(c.x - 2, c.x + 3):
+			var t := get_c(x, y)
+			if t < SOIL or t > DEEP or near_pocket[idx(x, y)] > 0:
+				return false
+	return vein[idx(c.x, c.y)] == 0
+
+
+## Marks the rock around a closed pocket, or clears the marks of an open one.
+func _sign_pocket(k: int) -> void:
+	for c: Vector2i in pockets[k]["cells"]:
+		for y in range(c.y - SIGN_REACH, c.y + SIGN_REACH + 1):
+			for x in range(c.x - SIGN_REACH, c.x + SIGN_REACH + 1):
+				if inb(x, y) and near_pocket[idx(x, y)] in [0, k + 1]:
+					near_pocket[idx(x, y)] = 0 if pockets[k]["open"] else k + 1
+					if img:
+						_px(x, y)
+
+
+## Kind of the pocket that shows in this cell, 0 for none.
+func pocket_sign(i: int) -> int:
+	return pockets[near_pocket[i] - 1]["kind"] if near_pocket[i] > 0 and is_solid(cell[i]) and cell[i] != MANTLE else 0
+
+
+## Number of the closed pocket that this cell is part of, or -1.
+func pocket_at(c: Vector2i) -> int:
+	if not inb(c.x, c.y) or near_pocket[idx(c.x, c.y)] == 0:
+		return -1
+	var k := near_pocket[idx(c.x, c.y)] - 1
+	return k if pockets[k]["cells"].has(c) else -1
+
+
+## Dwarves stop at a pocket they did not know: its orders and those right around it are called off.
+func _notice(k: int) -> void:
+	pockets[k]["known"] = true
+	noticed.append(k)
+	for c: Vector2i in pockets[k]["cells"]:
+		for y in range(c.y - 1, c.y + 2):
+			for x in range(c.x - 1, c.x + 2):
+				if is_solid(get_c(x, y)):
+					set_mark(x, y, false)
+
+
+func open_pocket(k: int) -> void:
+	pockets[k]["known"] = true
+	pockets[k]["open"] = true
+	_sign_pocket(k)
+	for c: Vector2i in pockets[k]["cells"]:
+		if get_c(c.x, c.y) != TUNNEL:
+			_open(c)
+		if pockets[k]["kind"] == WATER:
+			water[idx(c.x, c.y)] = WATER_FILL
+
+
+## Cells around a gas pocket that break. The rock that carries a building holds.
+func blast_cells(k: int) -> Array[Vector2i]:
+	var mid := pocket_middle(k)
+	var out: Array[Vector2i] = []
+	for y in range(floori(mid.y - GAS_REACH), ceili(mid.y + GAS_REACH) + 1):
+		for x in range(floori(mid.x - GAS_REACH), ceili(mid.x + GAS_REACH) + 1):
+			var c := Vector2i(x, y)
+			if Vector2(c).distance_to(mid) <= GAS_REACH and get_c(x, y) >= SOIL and get_c(x, y) <= DEEP and not occupied.has(c + Vector2i.UP) and not hall.grow(1).has_point(c):
+				out.append(c)
+	return out
+
+
+func pocket_middle(k: int) -> Vector2:
+	var sum := Vector2.ZERO
+	for c: Vector2i in pockets[k]["cells"]:
+		sum += Vector2(c)
+	return sum / pockets[k]["cells"].size()
+
+
+func depth(c: Vector2i) -> float:
+	return water.get(idx(c.x, c.y), 0.0)
+
+
+## Water falls, spreads to both sides, is pressed upwards, and slowly seeps away.
+func flow(dt: float) -> void:
+	if water.is_empty():
+		return
+	water_t = minf(water_t + dt, WATER_STEP * 6.0)
+	while water_t >= WATER_STEP:
+		water_t -= WATER_STEP
+		var order := water.keys()
+		order.sort()
+		order.reverse()
+		for i: int in order:
+			var v: float = water[i] - SEEP
+			var low := i + W
+			if low < W * H and cell[low] == TUNNEL:
+				var n := minf(v, 1.0 - water.get(low, 0.0))
+				if n > 0.0:
+					water[low] = water.get(low, 0.0) + n
+					v -= n
+			for side in [-1, 1]:
+				var j: int = i + side
+				if v > 0.02 and cell[j] == TUNNEL:
+					var n: float = (v - water.get(j, 0.0)) * 0.3
+					if n > 0.0:
+						water[j] = water.get(j, 0.0) + n
+						v -= n
+			if v > 1.0 and cell[i - W] == TUNNEL:
+				var n: float = (v - 1.0 - water.get(i - W, 0.0)) * 0.5
+				if n > 0.0:
+					water[i - W] = water.get(i - W, 0.0) + n
+					v -= n
+			if v < 0.02:
+				water.erase(i)
+			else:
+				water[i] = v
+
+
 ## Uncovered deposit inside the rectangle: ore kind, cells and units left.
 func vein_in(r: Rect2i) -> Dictionary:
 	var out := {"kind": 0, "cells": 0, "left": 0}
@@ -514,7 +685,7 @@ func _px(x: int, y: int) -> void:
 	if backdrop.has(Vector2i(x, y)):
 		img.set_pixel(x, y, Color8(CAVE_WALL, int(backdrop[Vector2i(x, y)] * 255.0), 0, 255))
 		return
-	img.set_pixel(x, y, Color8(cell[i], vein[i] if cell[i] == TUNNEL else ore[i], mark[i], 255 if seen[i] else 0))
+	img.set_pixel(x, y, Color8(cell[i], vein[i] if cell[i] == TUNNEL else ore[i], mark[i] | pocket_sign(i) << 1, 255 if seen[i] else 0))
 	dirty = true
 
 
@@ -525,6 +696,8 @@ func _reveal(cx: int, cy: int, r: int) -> void:
 				var i := idx(x, y)
 				if not seen[i]:
 					seen[i] = 1
+					if near_pocket[i] > 0 and not pockets[near_pocket[i] - 1]["known"]:
+						_notice(near_pocket[i] - 1)
 					if img:
 						_px(x, y)
 
@@ -795,19 +968,23 @@ func dig(x: int, y: int) -> Dictionary:
 		gain["stone"] = 1
 	if ore[i] > 0:
 		gain[ORE_KEY[ore[i]]] = 1 if ore[i] >= ORE_GOLD else 2
+	_open(Vector2i(x, y))
+	return gain
+
+
+func _open(c: Vector2i) -> void:
+	var i := idx(c.x, c.y)
 	cell[i] = TUNNEL
 	ore[i] = 0
 	mark[i] = 0
 	marked.erase(i)
 	claimed.erase(i)
-	var c := Vector2i(x, y)
 	astar.set_point_solid(c, false)
 	if has_fit(c + Vector2i.UP, LADDER):
 		add_fit(c, LADDER)
 	_light_dug_cell(c)
-	_px(x, y)
-	_reveal(x, y, 2)
-	return gain
+	_px(c.x, c.y)
+	_reveal(c.x, c.y, 2)
 
 
 func flush() -> void:
@@ -823,7 +1000,8 @@ const SAVED := ["cell", "ore", "vein", "rich", "mark", "seen", "fit", "floor_row
 
 
 func to_save() -> Dictionary:
-	var d := {"rich_factor": RICH_FACTOR, "lamps": lamps.duplicate(), "buildings": buildings.map(func(b: Building): return b.to_save())}
+	var d := {"rich_factor": RICH_FACTOR, "lamps": lamps.duplicate(), "buildings": buildings.map(func(b: Building): return b.to_save()),
+		"pockets": pockets.duplicate(true), "water": water.duplicate()}
 	for k: String in SAVED:
 		d[k] = get(k)
 	return d
@@ -842,6 +1020,12 @@ func restore(d: Dictionary) -> void:
 		var centres: Array[Vector2i] = []
 		_scatter(ORE_SULPHUR, rng, centres)
 	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
+	near_pocket.resize(W * H)
+	pockets = d.get("pockets", [])
+	water = d.get("water", {})
+	for k in pockets.size():
+		if not pockets[k]["open"]:
+			_sign_pocket(k)
 	_build_backdrop()
 	_build_astar()
 	_build_image()

@@ -13,6 +13,11 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	Art.put(self, "crates", Vector2(world.depot().x - 0.6, world.hall.end.y) * World.CELL)
+	for p: Dictionary in world.pockets:
+		if p["kind"] == World.OLD_HALL and p["open"]:
+			var o := Vector2(p["cells"][0].x, p["cells"][-1].y + 1) * World.CELL
+			Art.put(self, "rubble", o + Vector2(30, 0), Color(0.8, 0.78, 0.86))
+			Art.put(self, "crates", o + Vector2(92, 0), Color(0.75, 0.72, 0.8))
 	for flag in [World.LADDER, World.PLANK, World.BEAM, World.LAMP]:
 		for i in world.fit.size():
 			if world.fit[i] & flag:

@@ -321,9 +321,9 @@ func _add_type_button(b: Button, type: String) -> void:
 
 
 ## Short message in the info box.
-func flash(text: String) -> void:
+func flash(text: String, secs := 4.0) -> void:
 	flash_text = text
-	flash_t = Time.get_ticks_msec() + 2500.0
+	flash_t = Time.get_ticks_msec() + secs * 1000.0
 
 
 ## Shown for the selected building: who works there, and a button to change that.
