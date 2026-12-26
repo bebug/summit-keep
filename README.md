@@ -5,7 +5,7 @@ A dwarf clan lives in a mountain below a keep of allied humans. Ever stronger ho
 mountain. The player digs into the mountain, builds production chains and places traps from
 the inside. Focus: **building and exploration**, defense follows from where you dig.
 
-- Engine: **Godot 4.8**, GDScript, Compatibility renderer (OpenGL 3)
+- Engine: **Godot 4.8**, GDScript, Compatibility renderer (OpenGL 3; on Windows through ANGLE, because the Mesa driver of Snapdragon PCs drops textures under load)
 - Input: **mouse** (+ keyboard shortcuts), landscape 1920x1080
 - Style: oil painting. All pictures are PNG files in `art/`, made to be repainted by an artist: see [art/guide/ART_GUIDE.md](art/guide/ART_GUIDE.md)
 - Missions: 30+ minutes, saveable

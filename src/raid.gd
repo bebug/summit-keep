@@ -639,12 +639,15 @@ func _draw() -> void:
 		elif b.exit_s >= 0.0:
 			Art.put(self, "embrasure", b.exit * cs, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
 	for p in pools:
-		_draw_pool(p, false)
+		_draw_pitch(p)
 	for e in elves:
 		var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else -15.0 * sin(e.leap / LEAP * PI)
 		e.draw(self, at(e.s) * cs + Vector2(0, deep), on_wall(e.s) or (e.pit > 0.0 and e.pit < 1.0))
+	# all lights, then all flames: changing the picture for each flame is slow
 	for p in pools:
-		_draw_pool(p, true)
+		_draw_fire(p, true)
+	for p in pools:
+		_draw_fire(p, false)
 	for b: Building in world.buildings:
 		if b.beam_at and calm():
 			b.beam_at = null
@@ -669,35 +672,45 @@ func _draw() -> void:
 			Art.put(self, "smoke", p["p"] * cs + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
 
 
-## Pitch behind the elves, flames in front of them.
-func _draw_pool(p: Dictionary, front: bool) -> void:
-	var cs := float(World.CELL)
+## Lower end of a pool: fresh pitch still runs down.
+func _pool_end(p: Dictionary) -> float:
 	var age: float = PITCH_TIME - p["t"] if not p["fire"] else 9.0
-	var low := lerpf(p["from"], p["to"], clampf(age / 1.2, 0.05, 1.0))
-	if front:
-		if p["fire"]:
-			var s := low
-			var k := 0
-			while s < p["from"]:
-				var q := at(s) * cs
-				Art.put_glow(self, q + Vector2(0, -6), 22.0, Color(1.0, 0.5, 0.15, 0.28))
-				Art.put_flame(self, q + Vector2(0, 1), clampf(p["t"], 0.2, 1.0) * (0.95 + 0.3 * sin(k * 2.4)), anim + k * 0.37)
-				s += 0.7
-				k += 1
+	return lerpf(p["from"], p["to"], clampf(age / 1.2, 0.05, 1.0))
+
+
+## In front of the elves.
+func _draw_fire(p: Dictionary, light: bool) -> void:
+	if not p["fire"]:
 		return
+	var s := _pool_end(p)
+	var k := 0
+	while s < p["from"]:
+		var q := at(s) * World.CELL
+		if light:
+			Art.put_glow(self, q + Vector2(0, -6), 22.0, Color(1.0, 0.5, 0.15, 0.28))
+		else:
+			Art.put_flame(self, q + Vector2(0, 1), clampf(p["t"], 0.2, 1.0) * (0.95 + 0.3 * sin(k * 2.4)), anim + k * 0.37)
+		s += 0.7
+		k += 1
+
+
+## Behind the elves.
+func _draw_pitch(p: Dictionary) -> void:
+	var cs := float(World.CELL)
 	var pts2 := PackedVector2Array()
-	var s := low
+	var s := _pool_end(p)
 	while s < p["from"]:
 		pts2.append(at(s) * cs + Vector2(0, -0.5))
 		s += 0.35
 	if pts2.size() < 2:
 		return
 	var a := clampf(p["t"], 0.0, 1.0)
-	draw_polyline(pts2, Color(0.09, 0.06, 0.10, a), 6.5, true)
+	for k in pts2.size() - 1:
+		draw_line(pts2[k], pts2[k + 1], Color(0.09, 0.06, 0.10, a), 6.5)
 	for k in pts2.size():
-		draw_circle(pts2[k], 3.4 + sin(k * 1.9) * 1.1, Color(0.09, 0.06, 0.10, a))
+		Art.put_dot(self, pts2[k], 3.4 + sin(k * 1.9) * 1.1, Color(0.09, 0.06, 0.10, a))
 	for k in range(1, pts2.size(), 3):
-		draw_circle(pts2[k] + Vector2(-1, -2.0), 0.9, Color(0.55, 0.50, 0.66, a * 0.8))
+		Art.put_dot(self, pts2[k] + Vector2(-1, -2.0), 0.9, Color(0.55, 0.50, 0.66, a * 0.8))
 
 
 func _draw_beam(b: Building) -> void:

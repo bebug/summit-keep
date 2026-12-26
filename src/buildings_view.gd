@@ -77,7 +77,7 @@ func _aim(type: String, r: Rect2i) -> void:
 		for k in 24:
 			var a: float = e["s"] - k * reach / 24.0
 			if a > 0.0:
-				draw_circle(raid.at(a) * World.CELL + Vector2(0, -5), 2.6, Color(1.0, 0.8, 0.3, 1.0 - k / 30.0))
+				Art.put_dot(self, raid.at(a) * World.CELL + Vector2(0, -5), 2.6, Color(1.0, 0.8, 0.3, 1.0 - k / 30.0))
 
 
 ## Local origin is the middle of the floor line.
@@ -118,8 +118,8 @@ func _life(type: String, b: Building) -> void:
 				Art.put(self, "giant", Vector2(g[0], -3.0), Color.WHITE, size)
 		"trapdoor":
 			if b:
-				draw_circle(Vector2(0, 3.2), 2.6, INK)
-				draw_circle(Vector2(0, 3.2), 1.8, Color(0.45, 0.85, 0.35) if b.ammo > 0 else Color(0.95, 0.3, 0.2))
+				Art.put_dot(self, Vector2(0, 3.2), 2.6, INK)
+				Art.put_dot(self, Vector2(0, 3.2), 1.8, Color(0.45, 0.85, 0.35) if b.ammo > 0 else Color(0.95, 0.3, 0.2))
 		"rockfall", "thrower", "roller", "spout", "blast", "prism":
 			if type == "prism" and (b == null or b.ammo > 0 or b.reload > 0.0):
 				Art.put_glow(self, Vector2(0.4, -18.4), 20.0 + 3.0 * sin(t * 2.0), Color(0.4, 0.95, 1.0, 0.7 if b and b.beam_at else 0.3))
@@ -134,7 +134,7 @@ func _life(type: String, b: Building) -> void:
 					Art.put_flame(self, Vector2(x, -1.8), 0.4 if x != -4.0 else 0.55, t + x)
 				for k in 3:
 					var u := fmod(t * 0.9 + k * 0.37, 1.0)
-					draw_circle(Vector2(-8.0 + k * 4.0, -15.0 - u * 1.6), 1.5 * sin(u * PI), Color(0.32, 0.26, 0.36))
+					Art.put_dot(self, Vector2(-8.0 + k * 4.0, -15.0 - u * 1.6), 1.5 * sin(u * PI), Color(0.32, 0.26, 0.36))
 		"smelter":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(0, -8), 30.0, Color(1.0, 0.5, 0.18, 0.55))

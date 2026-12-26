@@ -38,6 +38,7 @@ const AREA := {
 
 static var _cache := {}
 static var _glow: GradientTexture2D
+static var _dot: GradientTexture2D
 
 
 static func tex(name: String) -> Texture2D:
@@ -86,6 +87,23 @@ static func put_glow(on: CanvasItem, at: Vector2, radius: float, col: Color) -> 
 		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0)])
 		_glow.gradient = g
 	on.draw_texture_rect(_glow, Rect2(at - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, col)
+
+
+## Small filled circle. A picture, because draw_circle() builds a mesh for every single one.
+static func put_dot(on: CanvasItem, at: Vector2, radius: float, col: Color) -> void:
+	if _dot == null:
+		_dot = GradientTexture2D.new()
+		_dot.fill = GradientTexture2D.FILL_RADIAL
+		_dot.fill_from = Vector2(0.5, 0.5)
+		_dot.fill_to = Vector2(1.0, 0.5)
+		_dot.width = 32
+		_dot.height = 32
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.84, 1.0])
+		g.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+		_dot.gradient = g
+	radius *= 1.08  # the soft rim
+	on.draw_texture_rect(_dot, Rect2(at - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, col)
 
 
 static func terrain_array() -> Texture2DArray:

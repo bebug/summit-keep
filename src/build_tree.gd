@@ -25,6 +25,10 @@ var boxes := {}  ## type -> Button
 var links := []  ## each: from, to, good, need (0 for ammunition and price)
 var hovered := ""
 var t := 0.0
+var drawn_t := -1.0
+var drawn_hover := ""
+var dots: Control  ## goods that travel along the lit lines
+var lit_ways := []
 
 
 ## Units per second that one workplace turns out of its best recipe.
@@ -54,6 +58,10 @@ static func rate_in(type: String, good: String) -> float:
 
 func setup(m: Node, hud: Hud) -> void:
 	main = m
+	dots = Control.new()
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dots.draw.connect(_draw_dots)
+	add_child(dots)
 	for type: String in PLACE:
 		var b := hud.type_button(type)
 		b.custom_minimum_size = BOX
@@ -88,7 +96,19 @@ static func rows() -> float:
 func _process(dt: float) -> void:
 	if is_visible_in_tree():
 		t += dt
-		queue_redraw()
+		dots.queue_redraw()
+		# the lines are costly meshes, so they are only built again when something may have changed
+		if hovered != drawn_hover or t - drawn_t > 0.5:
+			drawn_hover = hovered
+			drawn_t = t
+			queue_redraw()
+
+
+func _draw_dots() -> void:
+	for pts: PackedVector2Array in lit_ways:
+		for i in 3:
+			var u := fmod(t * 0.45 + i / 3.0, 1.0) * (pts.size() - 1.01)
+			Art.put_dot(dots, pts[int(u)].lerp(pts[int(u) + 1], fmod(u, 1.0)), 3.6, INK)
 
 
 ## Goods per second that running workplaces make and use.
@@ -147,6 +167,7 @@ func _draw() -> void:
 	var font := get_theme_font("font", "Label")
 	for k in HEAD.size():
 		draw_string(font, Vector2(k * COL_W + 4, 18), HEAD[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
+	lit_ways.clear()
 	var slot := {}  # links already drawn into a box
 	var count := {}
 	# beams that a trap costs only show while the mouse is on it
@@ -169,9 +190,7 @@ func _draw() -> void:
 		draw_polyline(pts, Color(INK, col.a * 0.6), 5.0 if lit else 3.6, true)
 		draw_polyline(pts, col, 3.4 if lit else 2.2, true)
 		if lit:
-			for i in 3:
-				var u := fmod(t * 0.45 + i / 3.0, 1.0) * (pts.size() - 1.01)
-				draw_circle(pts[int(u)].lerp(pts[int(u) + 1], fmod(u, 1.0)), 3.6, INK)
+			lit_ways.append(pts)
 		var ink := INK
 		if l["need"] > 0 and main.count_built(l["to"]) > 0:
 			ink = GOOD if _supply(l["good"]) >= _use(l["good"]) * 0.95 else SHORT
