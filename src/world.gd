@@ -69,7 +69,17 @@ const VEIN_TIER := [0, 0, 0, 1, 2, 1]  ## the first vein of a kind can be reache
 const VEIN_GAP := 9
 const MINE_CELLS := 2  ## a mine must cover at least this many vein cells
 
+## Blocks of harder rock inside each softer layer: rock around them, their own rock, how many,
+## and what a rich core can hold. They bar the way to rooms and trap sites until the next pick.
+const BLOCKS := [
+	{"in": [SOIL, LIME], "rock": GRANITE, "count": 15, "cores": [ORE_IRON, ORE_GOLD, ORE_SULPHUR]},
+	{"in": [GRANITE], "rock": BASALT, "count": 16, "cores": [ORE_GOLD, ORE_CRYSTAL]},
+	{"in": [BASALT], "rock": DEEP, "count": 14, "cores": [ORE_CRYSTAL, ORE_GOLD]}]
+const BLOCK_GAP := 2  ## soft rock between two blocks, so that there is always a way around
+const CORE_CHANCE := 0.6
+
 var cell := PackedByteArray()
+var cores := []  ## while generating: middle and kinds of the blocks that may hold a vein
 var ore := PackedByteArray()
 var vein := PackedByteArray()  ## ore kind of the deposit in this cell
 var rich := PackedByteArray()  ## units left in it
@@ -253,6 +263,7 @@ func generate(seed_: int) -> void:
 			cell[i] = SOIL
 			ore[i] = 0
 
+	_place_blocks(seed_)
 	_build_backdrop()
 
 	# keep hall under the summit
@@ -296,11 +307,51 @@ func _diggable(tier: int) -> Array[Vector2i]:
 	return queue
 
 
+func _place_blocks(seed_: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 91 + 11
+	var ragged := FastNoiseLite.new()
+	ragged.seed = seed_ + 41
+	ragged.frequency = 0.22
+	var near := {}  # cells of blocks and the gap around them
+	for kind: Dictionary in BLOCKS:
+		var room: Array[Vector2i] = []
+		for i in W * H:
+			if kind["in"].has(int(cell[i])):
+				room.append(Vector2i(i % W, i / W))
+		var left: int = kind["count"]
+		for k in 600:
+			if left == 0 or room.is_empty():
+				break
+			var c: Vector2i = room[rng.randi_range(0, room.size() - 1)]
+			var half := Vector2(rng.randf_range(3.0, 5.6), rng.randf_range(2.2, 3.9))
+			var part: Array[Vector2i] = []
+			for y in range(c.y - 5, c.y + 6):
+				for x in range(c.x - 7, c.x + 8):
+					var u := (Vector2(x - c.x, y - c.y) / half).length() + ragged.get_noise_2d(x, y) * 0.5
+					if u < 1.0 and kind["in"].has(get_c(x, y)):
+						part.append(Vector2i(x, y))
+			if part.size() < 14 or part.any(func(p: Vector2i): return near.has(p) or hall.grow(3).has_point(p)):
+				continue
+			left -= 1
+			for p in part:
+				cell[idx(p.x, p.y)] = kind["rock"]
+				ore[idx(p.x, p.y)] = 0
+				for y in range(p.y - BLOCK_GAP, p.y + BLOCK_GAP + 1):
+					for x in range(p.x - BLOCK_GAP, p.x + BLOCK_GAP + 1):
+						near[Vector2i(x, y)] = true
+			if rng.randf() < CORE_CHANCE:
+				cores.append([c, kind["cores"][rng.randi_range(0, kind["cores"].size() - 1)]])
+
+
 ## Scatters veins through the mountain. The first of each kind is not far from the hall.
 func _place_veins(seed_: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_ * 57 + 5
 	var centres: Array[Vector2i] = []
+	for core: Array in cores:
+		if _vein_fits(core[0], core[1], centres):
+			_add_vein(core[0], core[1], rng, centres)
 	for kind: int in [ORE_COAL, ORE_IRON, ORE_GOLD, ORE_CRYSTAL, ORE_SULPHUR]:
 		_scatter(kind, rng, centres)
 

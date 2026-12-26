@@ -30,6 +30,17 @@ exploration. Defense comes from what you dig towards.
   smelter, forge, storage).
 - **Waves** with calm phases; a horn calls the next wave early for a bonus.
 
+## What keeps a mission interesting (M3d)
+Something is always scarce, and every solution opens the next bottleneck. A challenge is a
+choice between two ways, never just more waiting.
+1. **Hard blocks** in every soft layer bar rooms and trap sites until the next pick. Many hold a vein.
+2. **Announced waves** with a theme, so that production can be changed in time. Every fifth is a great assault.
+3. **Trouble and finds in the rock.** Water, gas and old halls show in the rock before anybody breaks
+   through. Dwarves stop there; the player decides. Gas also blasts hard rock open.
+4. **Fare.** Raw mushrooms, warm meals, beer. Crafts and deep digging need the better fare to run at full speed.
+5. **Stages of the keep** each ask for a new good and a beaten wave, and each draws new kinds of elves.
+   After the last stage comes the last assault.
+
 ## Missions (ideas)
 1. One flank (tutorial) with one cave and two climbing walls
 2. Summit with two flanks

@@ -23,6 +23,7 @@ Full game design: [DESIGN.md](DESIGN.md)
   - path above: trapdoor, spikes
 - **Spoil is ammo.** Dug stone feeds rockfall and boulder traps.
 - **Rock layers** need time and a pick tier: soil, limestone (stone pick), granite (iron), basalt (steel), deep stone (crystal).
+- **Hard blocks.** Blocks of the next harder rock lie in every softer layer, often with a rich vein inside. There is always a way around, but not every room or trap site is free from the start.
 - **Resources by depth:** coal, iron ore, gold veins, crystal. Unexplored rock is fogged.
 - **Rooms:** buildings sit in dug chambers (house, mushroom farm, smelter, forge, storage).
 - **Waves** with calm phases. A horn calls the next wave early for a bonus.
