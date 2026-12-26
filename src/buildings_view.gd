@@ -1,0 +1,97 @@
+extends Node2D
+## Draws the buildings, or the placement preview when `ghost` is set.
+
+const INK := Color(0.16, 0.10, 0.12)
+## Tint of the stone frames, by the rock they are cut into.
+const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "smelter": "frame_smelter", "forge": "frame_room"}
+
+var main: Node
+var world: World
+var ghost := false
+var t := 0.0
+
+
+func _process(dt: float) -> void:
+	t += dt
+	queue_redraw()
+
+
+func _draw() -> void:
+	if ghost:
+		if main.mode == "build":
+			var r: Rect2i = main.ghost_rect()
+			var ok: bool = main.build_error(r) == ""
+			_building(main.build_type, r, true, null)
+			var px := Rect2(Vector2(r.position) * World.CELL, Vector2(r.size) * World.CELL)
+			var col := Color(0.35, 0.9, 0.4) if ok else Color(0.95, 0.25, 0.2)
+			draw_rect(px, Color(col, 0.3))
+			draw_rect(px, col, false, 2.0)
+		return
+	for b: Building in world.buildings:
+		_building(b.type, b.rect, b.built, b)
+		var px := Rect2(Vector2(b.rect.position) * World.CELL, Vector2(b.rect.size) * World.CELL)
+		if b == main.selected:
+			draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
+		if b.needs_worker() and b.worker == null:
+			Art.put(self, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
+
+
+## Local origin is the middle of the floor line.
+func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
+	var o := Vector2(r.position.x + r.size.x * 0.5, r.end.y) * World.CELL
+	draw_set_transform(o)
+	var under := world.get_c(r.position.x + r.size.x / 2, r.end.y)
+	var rock: Color = ROCK[under] if world.is_solid(under) else ROCK[World.LIME]
+	if built:
+		Art.put(self, type)
+		Art.put(self, FRAME[type], Vector2.ZERO, rock)
+		_life(type, b)
+	else:
+		_site(r, b.progress / b.work_need(), rock)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Everything that moves or changes in a finished building.
+func _life(type: String, b: Building) -> void:
+	match type:
+		"house":
+			for x in [-15.5, 15.5]:
+				Art.put_glow(self, Vector2(x, -12), 13.0, Color(1.0, 0.76, 0.36, 0.14 + 0.04 * sin(t * 2.0 + x)))
+		"farm":
+			var f := b.progress / b.work_need() if b else 1.0
+			for row: Array in [[-17.5, 40.0, 5], [-4.5, 50.0, 6]]:
+				for k: int in row[2]:
+					var g := clampf(f * 1.3 - 0.06 * k, 0.18, 1.0)
+					var p := Vector2(-row[1] * 0.5 + (k + 0.5) * row[1] / row[2], row[0])
+					Art.put_glow(self, p + Vector2(0, -4), 8.0 * g, Color(0.45, 0.85, 0.95, 0.25))
+					Art.put(self, "mushroom_red" if k % 2 == 0 else "mushroom_blue", p, Color.WHITE, 0.92 * g)
+		"smelter":
+			if b and b.loaded:
+				Art.put_glow(self, Vector2(0, -8), 30.0, Color(1.0, 0.5, 0.18, 0.55))
+				for x in [-5.0, 5.0, 0.0]:
+					Art.put_flame(self, Vector2(x, -4.5), 0.8 if x != 0.0 else 1.05, t + x)
+				for k in 3:
+					var u := fmod(t * 0.4 + k / 3.0, 1.0)
+					Art.put(self, "smoke", Vector2(0.5 + sin(t + k) * 2.0, -31 - u * 15.0), Color(1, 1, 1, 0.5 * (1.0 - u)), 0.35 + u * 0.6)
+		"forge":
+			var hot := b != null and b.progress > 0.0
+			Art.put_glow(self, Vector2(-10.5, -13), 26.0 if hot else 15.0, Color(1.0, 0.5, 0.18, 0.5))
+			Art.put_flame(self, Vector2(-10.5, -10.5), 0.85 if hot else 0.5, t)
+
+
+## The hollow is chiselled deeper as work goes on.
+func _site(r: Rect2i, f: float, rock: Color) -> void:
+	var w := r.size.x * World.CELL - 8.0
+	var h := r.size.y * World.CELL - 5.0
+	var g := 0.3 + 0.7 * clampf(f, 0.0, 1.0)
+	var wide := w / 41.0
+	var o := Vector2(r.position.x + r.size.x * 0.5, r.end.y) * World.CELL
+	draw_set_transform(o, 0.0, Vector2(wide * g, g))
+	Art.put(self, "niche")
+	Art.put(self, "frame_room", Vector2.ZERO, rock)
+	draw_set_transform(o, 0.0, Vector2(wide, 1.0))
+	Art.put(self, "rubble", Vector2.ZERO, rock)
+	draw_set_transform(o)
+	draw_rect(Rect2(-w * 0.5, -h - 6.0, w, 3.5), INK)
+	draw_rect(Rect2(-w * 0.5 + 0.8, -h - 5.2, (w - 1.6) * clampf(f, 0.0, 1.0), 1.9), Color(1.0, 0.78, 0.3))
