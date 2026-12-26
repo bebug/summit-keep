@@ -4,7 +4,7 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "smelter": "frame_smelter", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "smelter": "frame_smelter", "forge": "frame_room"}
 
 var main: Node
 var world: World
@@ -27,6 +27,8 @@ func _draw() -> void:
 			var col := Color(0.35, 0.9, 0.4) if ok else Color(0.95, 0.25, 0.2)
 			draw_rect(px, Color(col, 0.3))
 			draw_rect(px, col, false, 2.0)
+			if Building.DEFENCE.has(main.build_type):
+				_aim(main.build_type, r)
 		return
 	for b: Building in world.buildings:
 		_building(b.type, b.rect, b.built, b)
@@ -35,6 +37,24 @@ func _draw() -> void:
 			draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
 		if b.needs_worker() and b.worker == null:
 			Art.put(self, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
+
+
+## Where a trap would reach.
+func _aim(type: String, r: Rect2i) -> void:
+	var raid: Raid = main.raid
+	var e := raid.trap_exit(r)
+	if e["s"] < 0.0:
+		return
+	var from := (Vector2(e["cell"]) + Vector2(0.5, 0.5)) * World.CELL
+	Art.put(self, "embrasure", from)
+	if type == "thrower":
+		draw_circle(from, Raid.BOLT_RANGE * World.CELL, Color(1.0, 0.8, 0.3, 0.10))
+		draw_arc(from, Raid.BOLT_RANGE * World.CELL, 0, TAU, 64, Color(1.0, 0.8, 0.3, 0.7), 1.5)
+	else:
+		for k in 24:
+			var a: float = e["s"] - k * Raid.ROCK_REACH / 24.0
+			if a > 0.0:
+				draw_circle(raid.at(a) * World.CELL + Vector2(0, -5), 2.6, Color(1.0, 0.8, 0.3, 1.0 - k / 30.0))
 
 
 ## Local origin is the middle of the floor line.
@@ -67,6 +87,11 @@ func _life(type: String, b: Building) -> void:
 					var p := Vector2(-row[1] * 0.5 + (k + 0.5) * row[1] / row[2], row[0])
 					Art.put_glow(self, p + Vector2(0, -4), 8.0 * g, Color(0.45, 0.85, 0.95, 0.25))
 					Art.put(self, "mushroom_red" if k % 2 == 0 else "mushroom_blue", p, Color.WHITE, 0.92 * g)
+		"rockfall", "thrower":
+			if b:
+				var full: float = float(b.ammo) / Building.AMMO[type]["cap"]
+				draw_rect(Rect2(-13, 1.5, 26, 3), INK)
+				draw_rect(Rect2(-12.4, 2.1, 24.8 * full, 1.8), Color(1.0, 0.78, 0.3) if full > 0.2 else Color(0.95, 0.3, 0.2))
 		"smelter":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(0, -8), 30.0, Color(1.0, 0.5, 0.18, 0.55))

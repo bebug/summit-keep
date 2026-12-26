@@ -1,0 +1,341 @@
+class_name Raid
+extends Node2D
+## The elves: path up the mountain, waves, and the shots of the traps.
+
+const FIRST_CALM := 480.0  ## seconds until the first wave
+const CALM := 240.0  ## between the end of a wave and the next one
+const MUSTER := 15.0  ## crews go to their bolt throwers this long before a wave
+const SPAWN_GAP := 2.2
+const CLIMB := 0.55  ## speed factor on a wall
+const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards throw them out
+const KEEP_HP := 100.0
+const KEEP_HP_STAGE := 50.0
+const LOOT_GOLD := 2  ## loot points for one gold
+const HORN_GOLD := 20.0  ## one gold for this many seconds of calm given up
+
+const CRUST := 4  ## longest way from a trap through the crust, in cells
+const BOLT_RANGE := 10.0
+const BOLT_DAMAGE := 13.0
+const BOLT_SPEED := 26.0
+const ROCKS := 5
+const ROCK_DAMAGE := 9.0
+const ROCK_RELOAD := 5.0
+const ROCK_REACH := 16.0  ## cells a rock rolls at most
+const ROCK_WAIT := 9.0  ## fires when an elf is this close below the opening
+const ROCK_DROP := 4.0  ## needed descent over the last 7 cells of path
+
+var world: World
+var main: Node
+var pts := PackedVector2Array()  ## path in cells, feet position
+var dist := PackedFloat32Array()  ## way from the start to each point
+var length := 0.0
+var beside := {}  ## open cell next to the path -> way
+var elves: Array[Elf] = []
+var queue: Array = []  ## kinds still to come in this wave
+var wave := 0
+var timer := FIRST_CALM
+var keep_hp := KEEP_HP
+var spawn_t := 0.0
+var loot := 0  ## left behind by beaten elves, brought in after the wave
+var rocks := []
+var bolts := []
+var puffs := []
+
+
+func setup(m: Node, w: World) -> void:
+	main = m
+	world = w
+	var gate := world.peak_x - World.KEEP_HALF
+	pts.append(Vector2(0.5, world.floor_row[0]))
+	for x in range(1, gate + 1):
+		var a: int = world.floor_row[x - 1]
+		var b: int = world.floor_row[x]
+		if a - b > 2:
+			pts.append(Vector2(x - 0.35, a))
+			pts.append(Vector2(x - 0.35, b))
+		pts.append(Vector2(x + 0.5, b))
+	dist.append(0.0)
+	for k in range(1, pts.size()):
+		dist.append(dist[k - 1] + pts[k].distance_to(pts[k - 1]))
+	length = dist[-1]
+	var s := 0.0
+	while s < length:
+		var p := at(s) - Vector2(0, 0.5)
+		for side in [0, -1]:
+			beside.get_or_add(Vector2i(floori(p.x) + side, floori(p.y)), s)
+			beside.get_or_add(Vector2i(floori(p.x) + side, floori(p.y) - 1), s)
+		s += 0.25
+
+
+func _segment(s: float) -> int:
+	return clampi(dist.bsearch(s), 1, pts.size() - 1)
+
+
+func at(s: float) -> Vector2:
+	var k := _segment(s)
+	return pts[k - 1].lerp(pts[k], clampf((s - dist[k - 1]) / maxf(dist[k] - dist[k - 1], 0.001), 0.0, 1.0))
+
+
+func on_wall(s: float) -> bool:
+	var k := _segment(s)
+	return pts[k].x == pts[k - 1].x
+
+
+# --- waves
+
+func max_hp() -> float:
+	return KEEP_HP + KEEP_HP_STAGE * (main.keep_level - 1)
+
+
+func calm() -> bool:
+	return elves.is_empty() and queue.is_empty()
+
+
+## No elves for a while: the crews of the bolt throwers may do other work.
+func quiet() -> bool:
+	return calm() and timer > MUSTER
+
+
+static func wave_kinds(n: int) -> Array:
+	var out := []
+	for k in 2 + int(n * 1.5):
+		out.append("scout")
+		if n >= 3 and k < n - 2:
+			out.append("warrior")
+	return out
+
+
+func start_wave() -> void:
+	wave += 1
+	queue = wave_kinds(wave)
+	spawn_t = 0.0
+	main.wave_started()
+
+
+## Calls the next wave early. The time given up is paid in gold.
+func sound_horn() -> void:
+	if not calm():
+		return
+	var gold := int(timer / HORN_GOLD)
+	if gold > 0:
+		main.add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
+	start_wave()
+
+
+func hurt_keep(n: float) -> void:
+	if keep_hp <= 0.0:
+		return
+	keep_hp = maxf(keep_hp - n, 0.0)
+	if keep_hp <= 0.0:
+		main.keep_lost()
+
+
+func _process(dt: float) -> void:
+	if keep_hp > 0.0:
+		if calm():
+			timer -= dt
+			if timer <= 0.0:
+				start_wave()
+		else:
+			_run_wave(dt)
+	for b: Building in world.buildings:
+		if b.type == "rockfall" and b.built:
+			b.reload -= dt
+			if b.reload <= 0.0 and b.ammo >= Building.AMMO["rockfall"]["shot"] and _elf_below(b):
+				_drop_rocks(b)
+	_move_rocks(dt)
+	_move_bolts(dt)
+	for p in puffs:
+		p["t"] += dt
+	puffs = puffs.filter(func(p): return p["t"] < 0.8)
+	queue_redraw()
+
+
+func _run_wave(dt: float) -> void:
+	spawn_t -= dt
+	if spawn_t <= 0.0 and not queue.is_empty():
+		spawn_t = SPAWN_GAP
+		elves.append(Elf.new(queue.pop_front(), 1.0 + 0.07 * (wave - 1)))
+	for e in elves:
+		e.anim += dt
+		e.hurt -= dt
+		if e.s < length:
+			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) else 1.0) * dt, length)
+		else:
+			hurt_keep(Elf.KINDS[e.kind]["power"] * dt / SIEGE_TIME)
+			e.siege += dt
+	var left: Array[Elf] = []
+	for e in elves:
+		if e.hp <= 0.0 or e.siege >= SIEGE_TIME:
+			puffs.append({"p": at(e.s), "t": 0.0})
+			if e.hp <= 0.0:
+				loot += Elf.KINDS[e.kind]["loot"]
+		else:
+			left.append(e)
+	elves = left
+	if calm() and keep_hp > 0.0:
+		timer = CALM
+		var gold := loot / LOOT_GOLD
+		loot = 0
+		main.wave_over(gold)
+
+
+# --- traps
+
+## Way of the path point the trap opens to, or -1. Only the outer crust may lie between.
+func trap_exit(r: Rect2i) -> Dictionary:
+	var best := {"s": -1.0}
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			for dir in [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1)]:
+				var c := Vector2i(x, y)
+				for k in CRUST:
+					c += dir
+					var t := world.get_c(c.x, c.y)
+					if t == World.AIR:
+						if k > 0 and beside.has(c) and (best["s"] < 0.0 or k < best["way"]):
+							best = {"s": beside[c], "cell": c - dir, "way": k}
+						break
+					if t != World.MANTLE:
+						break
+	return best
+
+
+func trap_error(type: String, r: Rect2i) -> String:
+	var e := trap_exit(r)
+	if e["s"] < 0.0:
+		return "Must touch the outer crust beside the path"
+	if type == "rockfall" and at(maxf(e["s"] - 7.0, 0.0)).y - at(e["s"]).y < ROCK_DROP:
+		return "The path below is too flat for falling rock"
+	return ""
+
+
+func set_exit(b: Building) -> void:
+	var e := trap_exit(b.rect)
+	if e["s"] >= 0.0:
+		b.exit_s = e["s"]
+		b.exit = Vector2(e["cell"]) + Vector2(0.5, 0.5)
+
+
+func _elf_below(b: Building) -> bool:
+	return elves.any(func(e: Elf): return e.s < b.exit_s and e.s > b.exit_s - ROCK_WAIT)
+
+
+func _drop_rocks(b: Building) -> void:
+	b.ammo -= Building.AMMO["rockfall"]["shot"]
+	b.reload = ROCK_RELOAD
+	for k in ROCKS:
+		rocks.append({"s": b.exit_s, "from": b.exit_s, "v": 1.0, "wait": k * 0.22, "hits": [], "size": randf_range(0.8, 1.15), "spin": randf() * TAU})
+
+
+func _move_rocks(dt: float) -> void:
+	for r in rocks:
+		if r["wait"] > 0.0:
+			r["wait"] -= dt
+			continue
+		var steep := (at(maxf(r["s"] - 0.5, 0.0)).y - at(r["s"]).y) / 0.5
+		r["v"] = clampf(r["v"] + (16.0 * steep - 4.0) * dt, 0.0, 14.0)
+		var before: float = r["s"]
+		r["s"] -= r["v"] * dt
+		r["spin"] -= r["v"] * dt * 2.5
+		for e in elves:
+			if e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and r["hits"].size() < 2 and not r["hits"].has(e):
+				r["hits"].append(e)
+				_hit(e, ROCK_DAMAGE)
+	rocks = rocks.filter(func(r): return r["wait"] > 0.0 or (r["v"] > 0.2 and r["s"] > 0.0 and r["from"] - r["s"] < ROCK_REACH and r["hits"].size() < 2))
+
+
+func _hit(e: Elf, n: float) -> void:
+	e.hp -= n
+	e.hurt = 0.25
+	main.spawn_chips(at(e.s) * World.CELL + Vector2(0, -10), World.LIME, 4)
+
+
+## The elf closest to the keep that the bolt thrower can see.
+func target(b: Building) -> Elf:
+	var eye := at(b.exit_s) - Vector2(0, 1.6)  # in front of the opening, clear of the slope
+	var best: Elf = null
+	for e in elves:
+		if (best == null or e.s > best.s) and _sees(eye, at(e.s) - Vector2(0, 1.1)):
+			best = e
+	return best
+
+
+func _sees(from: Vector2, to: Vector2) -> bool:
+	var way := from.distance_to(to)
+	if way > BOLT_RANGE:
+		return false
+	var step := 0.4
+	while step < way - 0.6:
+		var p := from.move_toward(to, step)
+		if world.is_solid(world.get_c(floori(p.x), floori(p.y))):
+			return false
+		step += 0.4
+	return true
+
+
+func shoot(b: Building) -> void:
+	var e := target(b)
+	if e and b.ammo > 0:
+		b.ammo -= 1
+		bolts.append({"p": b.exit, "at": e})
+
+
+func _move_bolts(dt: float) -> void:
+	var left := []
+	for b in bolts:
+		var goal := at(b["at"].s) - Vector2(0, 0.7)
+		b["dir"] = (goal - b["p"]).angle()
+		b["p"] = b["p"].move_toward(goal, BOLT_SPEED * dt)
+		if b["p"].distance_to(goal) < 0.05:
+			if b["at"].hp > 0.0:
+				_hit(b["at"], BOLT_DAMAGE)
+		else:
+			left.append(b)
+	bolts = left
+
+
+# --- drawing and saving
+
+func _draw() -> void:
+	var cs := float(World.CELL)
+	for b: Building in world.buildings:
+		if b.exit_s >= 0.0:
+			Art.put(self, "embrasure", b.exit * cs, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
+	for e in elves:
+		e.draw(self, at(e.s) * cs, on_wall(e.s))
+	for r in rocks:
+		if r["wait"] <= 0.0:
+			var gone: float = r["from"] - r["s"]
+			var p: Vector2 = at(r["s"]) * cs + Vector2(0, -4.5 - absf(sin(gone * 1.3 + r["size"] * 9.0)) * 5.0)
+			draw_set_transform(p, r["spin"], Vector2.ONE * r["size"])
+			Art.put(self, "boulder")
+	for b in bolts:
+		if b.has("dir"):
+			draw_set_transform(b["p"] * cs, b["dir"])
+			Art.put(self, "bolt")
+	draw_set_transform(Vector2.ZERO)
+	for p in puffs:
+		var u: float = p["t"] / 0.8
+		for k in 3:
+			Art.put(self, "smoke", p["p"] * cs + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
+
+
+func to_save() -> Dictionary:
+	return {"wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "queue": queue.duplicate(),
+		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege])}
+
+
+func restore(d: Dictionary) -> void:
+	wave = d["wave"]
+	timer = d["timer"]
+	keep_hp = d["keep_hp"]
+	queue = d["queue"]
+	loot = d["loot"]
+	for a: Array in d["elves"]:
+		var e := Elf.new(a[0])
+		e.s = a[1]
+		e.hp = a[2]
+		e.max_hp = a[3]
+		e.siege = a[4]
+		elves.append(e)

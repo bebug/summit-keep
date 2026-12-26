@@ -39,6 +39,8 @@ var pack := {}  ## goods in the basket
 var hauling := false  ## on the way to a storage
 var bringing := 0  ## batches for our smelter in the basket
 var idle_t := 0.0
+var supply: Building  ## trap we fetch ammunition for
+var delivering := false  ## the ammunition is in the basket
 
 
 func setup(w: World, g: Node, c: Vector2i, n: int) -> void:
@@ -71,7 +73,7 @@ func _process(dt: float) -> void:
 		state = FALL
 	match state:
 		IDLE:
-			if home:
+			if at_post():
 				think -= dt
 				if think <= 0.0:
 					think = 0.2
@@ -101,11 +103,17 @@ func _release() -> void:
 		site.builder = null
 	site = null
 	hauling = false
+	delivering = false
+	if supply and supply.supplier == self:
+		supply.supplier = null
+	supply = null
 
 
 func _job_valid() -> bool:
 	if hauling:
 		return true
+	if delivering:
+		return world.buildings.has(supply)
 	if site:
 		return world.buildings.has(site) or site == world.keep_site
 	return job >= 0 and world.marked.has(job)
@@ -113,7 +121,11 @@ func _job_valid() -> bool:
 
 ## Takes a dig order (cell index) or a construction site.
 func take(task: Variant) -> void:
-	if task is Building:
+	if task is Building and task.built:
+		_haul()
+		if hauling:
+			_supply(task)
+	elif task is Building:
 		if _go(task.work_spot()):
 			site = task
 			site.builder = self
@@ -149,6 +161,11 @@ func set_home(b: Building) -> void:
 		state = IDLE
 
 
+## True while the workplace needs us. Bolt throwers only do when elves are near.
+func at_post() -> bool:
+	return home != null and not (home.type == "thrower" and game.raid.quiet())
+
+
 ## An assigned dwarf walks to their building and works whenever there is something to do.
 func _tend_home() -> void:
 	var there := cellp == home.work_spot()
@@ -181,6 +198,11 @@ func load_size() -> int:
 func put_in_pack(gain: Dictionary) -> void:
 	for k in gain:
 		pack[k] = pack.get(k, 0) + gain[k]
+
+
+func _supply(b: Building) -> void:
+	supply = b
+	b.supplier = self
 
 
 ## Carries the basket to the nearest storage.
@@ -249,10 +271,24 @@ func _walk(dt: float) -> void:
 
 
 func _start_work() -> void:
+	if delivering:
+		for k in pack:
+			supply.ammo += pack[k]
+		pack = {}
+		_release()
+		state = IDLE
+		think = 0.0
+		game.dispatch_now = true
+		return
 	if hauling:
+		var trap := supply
 		_release()
 		game.unload(self)
 		state = IDLE
+		if trap and world.buildings.has(trap) and game.load_ammo(self, trap) and _go(trap.work_spot()):
+			_supply(trap)
+			delivering = true
+			return
 		think = 0.0
 		game.dispatch_now = true
 		return
@@ -357,7 +393,7 @@ func _draw() -> void:
 	_part("beard", by, Vector2(1.5, -10), sin(anim * 2.6) * 0.04, beard)
 	if climbing:
 		_arm(by, -1.25 - sin(anim * 9.0) * 0.35, "")
-	elif state == WORK and site and site.built and site.type == "farm":
+	elif state == WORK and site and site.built and site.type in ["farm", "thrower"]:
 		_arm(by, 0.2 + sin(anim * 5.0) * 0.25, "")  # tending the mushrooms by hand
 	elif state == WORK:
 		var aim := clampf(dig_dir.y, -1, 1) * 0.6

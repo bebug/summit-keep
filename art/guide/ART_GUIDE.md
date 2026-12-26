@@ -60,6 +60,10 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 | ladder | 256 x 256 | One cell, repeats **top to bottom** |
 | beam | 256 x 128 | Wooden floor, one cell, repeats **left to right**. Dwarves walk on its upper edge |
 | brace | 224 x 224 | Slanted support at the end of a floor, rock on the left. The game mirrors it |
+| rockfall, thrower | 320 x 320 | Traps, 2 x 2 cells, floor line 32 px above the bottom edge. They aim to the left |
+| embrasure | 320 x 320 | Opening in the crust, centred |
+| boulder | 192 x 192 | One falling rock, centred, the game turns it |
+| bolt | 320 x 96 | Points to the right, centred, the game turns it |
 | plank, lamp, vacancy | 352 x 96, 160 x 224, 288 x 352 | Bridge, lantern, "nobody works here" bubble |
 
 ## Dwarf: `art/sprites/dwarf/`, 448 x 448 each
@@ -76,14 +80,27 @@ Stacking order, back to front: leg_back, leg_front, load, basket, tunic, belt, h
 | sleeve, hand, pickaxe, hammer | Turn around the shoulder at x 224, y 246 |
 | leg_back, leg_front | Turn around the hip at x 194 / 251, y 317. Paint a little beyond the joint so that no gap opens |
 
+## Elf: `art/sprites/elf/`, 448 x 504 each
+
+Works like the dwarf, seven parts on one canvas, facing right.
+
+Stacking order, back to front: leg (used twice), body, head, helmet, spear, arm, shield. Scouts wear no helmet and no shield.
+
+| Part | Note |
+|---|---|
+| body, arm | **Paint in light grey**, tinted by the kind of elf |
+| arm, spear | Turn around the shoulder at x 196, y 216. The hand holds the spear at x 283 |
+| leg | Turns around the hip at x 196, y 322 |
+
 ## User interface: `art/ui/`
 
 | File | Size | What |
 |---|---|---|
 | panel | 384 x 160 | Background of all boxes. **Keep this exact size**: the game stretches it between its corners (14 px) |
 | button, button_hover, button_on | 192 x 80 | Normal, mouse over, active. **Keep this exact size**, same corners. Dark text must stay readable |
-| stone, coal, iron_ore, iron, gold, crystal, food | 128 x 128 | Resource icons, shown at 30 px |
-| dig, build, cancel, menu | 128 x 128 | Tool icons, shown at 42 px |
+| stone, coal, iron_ore, iron, gold, crystal, food, bolts | 128 x 128 | Resource icons, shown at 30 px |
+| heart | 128 x 128 | Hit points of the keep, shown at 30 px |
+| dig, build, cancel, menu, horn | 128 x 128 | Tool icons, shown at 42 px |
 
 ## Painting templates again
 

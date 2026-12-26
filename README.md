@@ -44,7 +44,10 @@ Each mission caps the tech level.
 | M1 | Terrain generation, hand-drawn rendering, camera, dig orders, dwarves, HUD, Windows export | done |
 | M2 | Rooms and buildings, economy chain, better picks | done |
 | M2b | Save/load, veins and mines, wooden floors, hauling, expansion of the keep, painted UI | done |
-| M3 | Elves, waves, path, embrasure traps, keep HP, win/lose | next |
+| M3a | Elves, waves, keep hit points, defeat, rockfall and bolt thrower | done |
+| M3b | Mushroom wood, sawmill, stonecutter, workshop; rolling boulder and trapdoor | next |
+| M3c | Pitch, powder and crystal traps, special elves | open |
+| M3d | Regular meals, brewery, more loot, balance | open |
 | M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
 
 ### What M1 contains
@@ -81,7 +84,21 @@ Each mission caps the tech level.
 - **Keep.** Three expansions, paid with stone, gold, iron and crystal. Each adds 30 storage per resource and 2 beds. The last one completes the mountain; you can keep playing.
 - **Saved games.** One manual save and one autosave (every 2 minutes and on quitting) in `user://`. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
 
-Not yet verified: mouse feel, balance in real play.
+### What M3a contains
+- **Waves.** The first one comes after 8 minutes, the next ones 4 minutes after the last elf is gone. Each is larger and tougher. Scouts are quick, warriors join from wave 3. The horn calls the next wave at once and pays 1 gold per 20 seconds given up.
+- **Keep.** 100 hit points, 50 more per expansion. An elf at the gate does damage for 6 seconds, then the guards throw them out. Repairs cost 10 stone for 25 points and need a dwarf. At 0 the game is lost; an autosave is made at the start of every wave, none during it.
+- **Loot.** Beaten elves leave gold, paid after the wave (scout 1/2, warrior 3/2).
+- **Traps** need a 2x2 chamber with only the crust (at most 3 cells) between it and the path. The preview shows opening and reach.
+
+| Trap | Cost | Ammunition | Effect |
+|---|---|---|---|
+| Rockfall | 15 stone | 2 stone per drop, holds 16 | 5 rocks roll down the path, each hits up to two elves for 9. Only beside steep parts. Works alone |
+| Bolt thrower | 10 stone, 2 iron | 1 bolt per shot, holds 24 | 13 damage to the elf closest to the keep, 10 cells reach, needs free sight. Needs an assigned dwarf, who helps elsewhere between the waves |
+
+- **Ammunition.** Dwarves bring full baskets (8) from the hall or storage. "Refill" on a trap switches that off to save goods. Bolts come from the forge: click it and switch bolts on (1 iron + 1 coal = 8 bolts, stops at 48).
+- Numbers are constants at the top of `src/raid.gd`, `src/elf.gd` and `src/building.gd`.
+
+Not yet verified: mouse feel, balance with real players (only with a scripted one).
 
 ## Controls
 
@@ -90,7 +107,7 @@ Not yet verified: mouse feel, balance in real play.
 | Left drag | Mark rectangle (dig / cancel) |
 | Left click in build mode | Build, then back to digging. Hold Shift to keep building. On rock or sky: just back to digging |
 | Right click | Back to digging |
-| Click a building | Select it, assign or release its dwarf |
+| Click a building | Select it: assign or release its dwarf, bolts, refill |
 | E / B / X | Tool: dig / build / cancel |
 | Esc | Back to digging; again: menu |
 | F5 | Save |
@@ -109,12 +126,14 @@ src/tunnel_path.gd     Pathfinding cost: prefers existing ladders and planks
 src/art.gd             Loads the painted pictures, area of each in game units
 src/building.gd        Building types, costs and state
 src/buildings_view.gd  Draws buildings and the placement preview
+src/raid.gd            Elf path, waves, keep hit points, shots of the traps
+src/elf.gd             One elf, puppet built from painted parts
 src/dispatcher.gd      Hands tasks to the nearest dwarf
 src/dwarf.gd           Worker AI, puppet built from painted parts
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, build menu
-src/menu.gd            Start, pause and victory menu
+src/menu.gd            Start, pause, victory and defeat menu
 src/save_game.gd       Reads and writes saved games
 shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark, a=seen)
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax

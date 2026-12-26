@@ -27,12 +27,13 @@ var cam: Camera2D
 var hud: Hud
 var overlay: Node2D
 var dwarves: Array = []
-var res := {"stone": 20, "coal": 0, "iron_ore": 0, "iron": 0, "gold": 0, "crystal": 0, "food": 0}
+var res := {"stone": 20, "coal": 0, "iron_ore": 0, "iron": 0, "gold": 0, "crystal": 0, "food": 0, "bolts": 0}
 var pick_tier := 0
 var pick_speed := 1.0
 var mode := "dig"
 var build_type := "storage"
 var keep_level := 1  ## 1..Building.KEEP.size()
+var raid: Raid
 var menu: GameMenu
 var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
@@ -97,11 +98,14 @@ func _ready() -> void:
 	terrain.material = tmat
 	add_child(terrain)
 
+	raid = Raid.new()
+	raid.setup(self, world)
 	_add_buildings_view(false)
 	var fittings := FittingsS.new()
 	fittings.world = world
 	add_child(fittings)
 
+	add_child(raid)
 	dwarf_layer = Node2D.new()
 	dwarf_layer.name = "Dwarves"
 	add_child(dwarf_layer)
@@ -188,8 +192,14 @@ func _add_dwarf(c: Vector2i, look: int) -> Dwarf:
 func _restore_colony(d: Dictionary) -> void:
 	for k: String in SAVED:
 		set(k, d[k])
+	res.merge({"bolts": 0})  # games saved before there were elves
+	if d.has("raid"):
+		raid.restore(d["raid"])
+	for b in world.buildings:
+		if Building.DEFENCE.has(b.type):
+			raid.set_exit(b)
 	if d["keep_progress"] >= 0.0:
-		_start_keep_site()
+		_start_keep_site(d.get("keep_type", "keep"))
 		world.keep_site.progress = d["keep_progress"]
 	for s: Dictionary in d["dwarves"]:
 		var o := _add_dwarf(s["cell"], s["look"])
@@ -311,6 +321,8 @@ func ghost_rect() -> Rect2i:
 
 func build_error(r: Rect2i) -> String:
 	var err := world.place_error(r, build_type)
+	if err == "" and Building.DEFENCE.has(build_type):
+		err = raid.trap_error(build_type, r)
 	if err == "" and not can_afford(Building.TYPES[build_type]["cost"]):
 		err = "Needs " + cost_text(Building.TYPES[build_type]["cost"])
 	return err
@@ -323,7 +335,9 @@ func try_build() -> bool:
 		overlay.add_pop(Vector2(r.position) * World.CELL, err, Color(1.0, 0.55, 0.45))
 		return false
 	_pay(Building.TYPES[build_type]["cost"])
-	world.place(build_type, r)
+	var b := world.place(build_type, r)
+	if Building.DEFENCE.has(build_type):
+		raid.set_exit(b)
 	return true
 
 
@@ -337,8 +351,11 @@ func demolish(b: Building) -> void:
 	for k in Building.TYPES[b.type]["cost"]:
 		back[k] = int(Building.TYPES[b.type]["cost"][k] * (0.5 if b.built else 1.0))
 	for k in Building.SMELT_IN:
-		if b.stock > 0:
+		if b.stock > 0 and b.type == "smelter":
 			back[k] = Building.SMELT_IN[k] * b.stock
+	if b.ammo > 0:
+		var kind: String = Building.AMMO[b.type]["res"]
+		back[kind] = back.get(kind, 0) + b.ammo
 	world.remove_building(b)
 	add_gain(back, Vector2(b.work_spot()) * World.CELL)
 
@@ -354,19 +371,31 @@ func site_ready(b: Building) -> bool:
 			return not b.spent and res[World.ORE_KEY[b.kind]] < cap()
 		"farm":
 			return res["food"] < cap()
+		"thrower":
+			return b.ammo > 0 and raid.target(b) != null
 		"forge":
-			if not pick_ordered:
-				return false
-			for o in world.buildings:
-				if o != b and o.type == "forge" and o.built and o.progress > 0.0:
-					return false
-			return true
+			return b.stock > 0 or _pick_waits_for(b) or _wants_bolts(b)
 	return false
+
+
+## Only one forge works on an ordered pick.
+func _pick_waits_for(b: Building) -> bool:
+	return pick_ordered and not world.buildings.any(func(o: Building):
+		return o != b and o.type == "forge" and o.built and o.stock == 0 and o.progress > 0.0)
+
+
+func _wants_bolts(b: Building) -> bool:
+	return b.bolts_on and can_afford(Building.BOLT_COST) and res["bolts"] < Building.BOLT_STOCK
 
 
 ## Called when the worker arrives.
 func start_site(b: Building) -> bool:
-	return site_ready(b)
+	if not site_ready(b):
+		return false
+	if b.built and b.type == "forge" and b.stock == 0 and b.progress == 0.0 and not _pick_waits_for(b):
+		_pay(Building.BOLT_COST)
+		b.stock = 1
+	return true
 
 
 ## True if the smelter dwarf should fetch ore and coal.
@@ -395,6 +424,17 @@ func unload(d: Dwarf) -> void:
 		d.bringing += 1
 
 
+## Fills the basket for a trap. False if there is nothing to bring.
+func load_ammo(d: Dwarf, b: Building) -> bool:
+	var kind: String = Building.AMMO[b.type]["res"]
+	var n := mini(mini(Dwarf.CARRY, b.ammo_room()), res[kind])
+	if n <= 0:
+		return false
+	res[kind] -= n
+	d.put_in_pack({kind: n})
+	return true
+
+
 func cell_dug(c: Vector2i) -> void:
 	if world.is_new_vein(c):
 		var kind: int = world.vein[world.idx(c.x, c.y)]
@@ -407,7 +447,11 @@ func finish_site(b: Building, who: Dwarf) -> void:
 	b.progress = 0.0
 	if b == world.keep_site:
 		world.keep_site = null
+		if b.type == "repair":
+			raid.keep_hp = minf(raid.keep_hp + Building.REPAIR_HP, raid.max_hp())
+			return
 		keep_level += 1
+		raid.keep_hp += Raid.KEEP_HP_STAGE
 		overlay.add_pop(pos, Building.KEEP[keep_level - 1]["name"] + " finished", Color(1.0, 0.9, 0.6), 4.0)
 		if keep_level == Building.KEEP.size():
 			menu.show_win()
@@ -429,7 +473,13 @@ func finish_site(b: Building, who: Dwarf) -> void:
 				b.spent = true
 				release_worker(b)
 				overlay.add_pop(pos, World.ORE_NAME[b.kind] + " mine is empty", Color(1.0, 0.9, 0.6), 4.0)
+		"thrower":
+			raid.shoot(b)
 		"forge":
+			if b.stock > 0:
+				b.stock = 0
+				who.put_in_pack({"bolts": Building.BOLT_BATCH})
+				return
 			pick_ordered = false
 			pick_tier += 1
 			pick_speed += 0.25
@@ -463,8 +513,43 @@ func order_keep() -> void:
 		_start_keep_site()
 
 
-func _start_keep_site() -> void:
-	world.keep_site = Building.new("keep", Rect2i(world.depot(), Vector2i.ONE))
+func can_repair() -> bool:
+	return raid.keep_hp < raid.max_hp() and world.keep_site == null and can_afford(Building.TYPES["repair"]["cost"])
+
+
+func order_repair() -> void:
+	if can_repair():
+		_pay(Building.TYPES["repair"]["cost"])
+		_start_keep_site("repair")
+
+
+func wave_started() -> void:
+	if playing and args.is_empty():
+		save_game(SaveGame.AUTO)
+	hud.flash("The elves are coming! Wave %d" % raid.wave)
+
+
+func wave_over(gold: int) -> void:
+	if gold > 0:
+		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
+	hud.flash("Wave %d is over, loot: %d gold" % [raid.wave, gold])
+
+
+func keep_lost() -> void:
+	playing = false
+	menu.show_defeat()
+
+
+## Horn in calm times, a look at the elves during a wave.
+func horn_or_look() -> void:
+	if raid.calm():
+		raid.sound_horn()
+	elif not raid.elves.is_empty():
+		cam.position = raid.at(raid.elves[0].s) * World.CELL
+
+
+func _start_keep_site(type := "keep") -> void:
+	world.keep_site = Building.new(type, Rect2i(world.depot(), Vector2i.ONE))
 
 
 func order_pick() -> void:
@@ -482,7 +567,7 @@ func _update_colony(dt: float) -> void:
 	if dispatch_now or dispatch_t <= 0.0:
 		dispatch_now = false
 		dispatch_t = 0.3
-		Dispatcher.run(world, pick_tier, dwarves)
+		Dispatcher.run(world, pick_tier, dwarves, res)
 	if dwarves.size() < beds() and res["food"] >= DWARF_FOOD:
 		res["food"] -= DWARF_FOOD
 		_spawn_dwarf()
@@ -647,12 +732,23 @@ func _building_info(b: Building) -> String:
 			s = "Dwarves %d, beds %d.  Next dwarf: %d food" % [dwarves.size(), beds(), DWARF_FOOD]
 		"farm":
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
+		"rockfall", "thrower":
+			s = "%s: %d/%d" % [Hud.RES_LABEL[Building.AMMO[b.type]["res"]], b.ammo, Building.AMMO[b.type]["cap"]]
+			if b.ammo < Building.AMMO[b.type]["shot"]:
+				s += "  -  out of ammunition"
 		"mine":
 			s = "The vein is empty" if b.spent else "%d %s left" % [world.vein_in(b.rect)["left"], Hud.RES_LABEL[World.ORE_KEY[b.kind]].to_lower()]
 		"smelter":
 			s = "Smelting" if b.stock > 0 else ("Fetching ore" if can_afford(Building.SMELT_IN) else "Needs " + cost_text(Building.SMELT_IN))
 		"forge":
-			s = "Working on: " + World.PICK_NAME[pick_tier + 1] if pick_ordered else "Order a pick in the build menu"
+			if b.stock > 0:
+				s = "Making bolts"
+			elif pick_ordered:
+				s = "Working on: " + World.PICK_NAME[pick_tier + 1]
+			elif b.bolts_on:
+				s = "Enough bolts in store" if res["bolts"] >= Building.BOLT_STOCK else "Bolts need " + cost_text(Building.BOLT_COST)
+			else:
+				s = "Order a pick, or click it and switch on bolts"
 	return b.title() + "\n" + s
 
 
@@ -700,7 +796,8 @@ func _process(dt: float) -> void:
 	cam.position = cam.position.clamp(Vector2.ZERO, wsize)
 	hover = mouse_cell()
 	_update_colony(dt)
-	if playing and args.is_empty() and not menu.visible:
+	# a wave starts with a save of its own, so a lost one can be tried again
+	if playing and args.is_empty() and not menu.visible and raid.calm():
 		autosave_t += rdt
 		if autosave_t > AUTOSAVE_S:
 			save_game(SaveGame.AUTO)

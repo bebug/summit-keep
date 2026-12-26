@@ -15,13 +15,25 @@ const TYPES := {
 		"tip": "An assigned dwarf turns 2 iron ore and 1 coal into 1 iron."},
 	"forge": {"name": "Forge", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 10.0,
 		"tip": "An assigned dwarf makes better picks for harder rock."},
+	"rockfall": {"name": "Rockfall", "size": Vector2i(2, 2), "cost": {"stone": 15}, "time": 8.0,
+		"tip": "Drops 2 stone on elves who climb or walk uphill below it. Works on its own.\nMust touch the outer crust beside a steep part of the path. Dwarves refill it from the storage."},
+	"thrower": {"name": "Bolt thrower", "size": Vector2i(2, 2), "cost": {"stone": 10, "iron": 2}, "time": 10.0,
+		"tip": "An assigned dwarf shoots at elves up to 10 cells away and helps elsewhere between the waves.\nMust touch the outer crust beside the path. Needs bolts from the forge."},
+	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
 	"keep": {"name": "Keep", "size": Vector2i(1, 1), "cost": {}, "time": 30.0, "tip": ""},
 }
 const ORDER := ["storage", "house", "farm", "mine", "smelter", "forge"]
+const DEFENCE := ["rockfall", "thrower"]
+## What a trap shoots with: goods, room for how many, use per shot.
+const AMMO := {"rockfall": {"res": "stone", "cap": 16, "shot": 2}, "thrower": {"res": "bolts", "cap": 24, "shot": 1}}
+const BOLT_COST := {"iron": 1, "coal": 1}
+const BOLT_BATCH := 8
+const BOLT_STOCK := 48  ## the forge stops here, to leave iron for other things
+const REPAIR_HP := 25.0
 
 const SMELT_IN := {"iron_ore": 2, "coal": 1}
 ## Seconds per batch. Buildings listed here need an assigned dwarf.
-const WORK_TIME := {"mine": 4.0, "smelter": 5.0, "farm": 20.0, "forge": 12.0}
+const WORK_TIME := {"mine": 4.0, "smelter": 5.0, "farm": 20.0, "forge": 12.0, "thrower": 1.1}
 const HARVEST := 4
 const SMELT_TRIP := 3  ## batches the smelter dwarf fetches at once
 const MINE_YIELD := [0, 2, 2, 1, 1]  ## units per batch, by ore kind
@@ -38,8 +50,15 @@ var type := ""
 var rect := Rect2i()
 var built := false
 var progress := 0.0  ## seconds of work done on the site or the current batch
-var stock := 0  ## smelter: batches of ore and coal waiting at the furnace
+var stock := 0  ## smelter: batches of ore and coal waiting; forge: 1 while bolts are in the making
 var kind := 0  ## mine: ore kind of the vein
+var ammo := 0
+var reload := 0.0
+var exit := Vector2.ZERO  ## opening in the crust, in cells
+var exit_s := -1.0  ## where on the elf path it is
+var supplier: Dwarf  ## who is fetching ammunition
+var refill := true  ## trap: dwarves bring ammunition
+var bolts_on := false  ## forge: make bolts while no pick is ordered
 var spent := false  ## mine: the vein is empty
 var builder: Dwarf  ## who is putting it up right now
 var worker: Dwarf  ## who is assigned to run it
@@ -62,6 +81,10 @@ func work_need() -> float:
 	return WORK_TIME.get(type, 1.0) if built else TYPES[type]["time"]
 
 
+func ammo_room() -> int:
+	return AMMO[type]["cap"] - ammo if built and AMMO.has(type) else 0
+
+
 ## Load with which the worker sets off for the storage.
 func trip() -> int:
 	return HARVEST if type == "farm" else Dwarf.CARRY
@@ -73,11 +96,11 @@ func work_spot() -> Vector2i:
 
 
 func to_save() -> Dictionary:
-	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "kind": kind, "spent": spent}
+	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "kind": kind, "spent": spent, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
 
 
 static func from_save(d: Dictionary) -> Building:
 	var b := Building.new(d["type"], d["rect"])
-	for k in ["built", "progress", "stock", "kind", "spent"]:
-		b.set(k, d[k])
+	for k in ["built", "progress", "stock", "kind", "spent", "ammo", "refill", "bolts_on"]:
+		b.set(k, d.get(k, b.get(k)))
 	return b

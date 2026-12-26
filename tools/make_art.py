@@ -426,6 +426,136 @@ def b_mine(rng):
     return s.finish(rng, 0.75, rough=0.25)
 
 
+def b_rockfall(rng):
+    """Bin full of stones with a chute to the left. 2 x 2 cells."""
+    s = Sheet(40, 40, 20, 36, 8)
+    for x in (-10, 12):
+        s.add(s.line(x, -1, x, -21, 1.6), WOOD_D * 1.2, bevel=1.3, shadow=1)
+    s.add(s.line(-10, -3, 12, -13, 0.9), WOOD_D, bevel=0.8)
+    for x, y, r in [(-6, -25, 3.6), (0.5, -26.5, 4.0), (7.5, -25, 3.7), (3.6, -30, 3.2), (-3, -30, 2.9)]:
+        s.add(s.poly([(x + np.cos(k * 0.9) * r * rng.uniform(0.88, 1.1), y + np.sin(k * 0.9) * r * rng.uniform(0.85, 1.05)) for k in range(7)]), STONE * rng.uniform(0.85, 1.12), bevel=2, shadow=0.8)
+    s.add(s.poly([(-12, -25), (14, -25), (11, -13), (-9, -16)]), WOOD, bevel=1.6, shadow=1.4)
+    for x in (-6, 0, 6):
+        s.add(s.line(x, -24, x + 0.4, -15.5, 0.3), WOOD_D * 0.7, bevel=0.3, amount=0.3)
+    s.add(s.box(-12.6, -25.8, 27.4, 1.9, 0.6), STEEL * 0.75, bevel=0.8)
+    s.add(s.poly([(-8, -18), (-8, -13.6), (-19, -8.6), (-19, -12)]), WOOD_D * 1.3, bevel=1.1, shadow=1)
+    s.add(s.line(12, -12, 17, -20, 0.8), WOOD, bevel=0.7, shadow=0.6)
+    s.add(s.circle(17, -20, 1.4), rgb("c43a30"), bevel=1.1)
+    return s.finish(rng, 0.75, rough=0.2)
+
+
+def b_thrower(rng):
+    """Heavy crossbow on a stand, aims to the left. 2 x 2 cells."""
+    s = Sheet(40, 40, 20, 36, 8)
+    for x in (-7, 9):
+        s.add(s.line(1, -11, x, -0.8, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
+    s.add(s.box(-9, -2, 20, 2, 0.6), WOOD_D, bevel=1)
+    s.add(s.line(-13, -15.5, 14, -12, 1.9), WOOD, bevel=1.6, shadow=1.2)
+    s.add(s.line(-9.6, -15.3, -5, -26, 1.2, 0.7), STEEL, bevel=1, shadow=0.8)
+    s.add(s.line(-9.6, -15.3, -7.2, -5, 1.2, 0.7), STEEL * 0.85, bevel=1, shadow=0.8)
+    s.add(s.line(-5, -26, 6, -13.2, 0.3), rgb("f0e4c8"), bevel=0.3)
+    s.add(s.line(-7.2, -5, 6, -13.2, 0.3), rgb("f0e4c8"), bevel=0.3)
+    s.add(s.line(-16.5, -17.4, 6, -14.6, 0.55), rgb("d8b87a"), bevel=0.5)
+    s.add(s.poly([(-19, -17.7), (-15.4, -19), (-15.8, -15.8)]), STEEL * 1.1, bevel=0.6)
+    s.add(s.circle(1, -11.6, 2.1), GOLD, bevel=1.4, shadow=0.6)
+    s.add(s.circle(13.4, -11.4, 2.6), WOOD_D * 1.3, bevel=1.4, shadow=0.6)
+    s.add(s.circle(13.4, -11.4, 0.9), STEEL, bevel=0.7)
+    return s.finish(rng, 0.65, rough=0.2)
+
+
+def b_embrasure(rng):
+    """Opening in the outer crust, 16 x 16 units around its middle."""
+    s = Sheet(20, 20, 10, 10, 16)
+    s.add(s.circle(0, 0, 6.2), DARK, bevel=1, amount=0)
+    for k in range(9):
+        a = k * 2 * np.pi / 9 + rng.uniform(-0.1, 0.1)
+        x, y = np.cos(a) * 6.4, np.sin(a) * 6.4
+        s.add(s.circle(x, y, rng.uniform(2.1, 2.6)), STONE * rng.uniform(0.82, 1.1), bevel=1.6, shadow=0.7)
+    return s.finish(rng, 0.6, rough=0.2)
+
+
+def b_boulder(rng):
+    s = Sheet(12, 12, 6, 6, 16)
+    s.add(s.poly([(np.cos(k * 0.785) * 4.4 * rng.uniform(0.88, 1.08), np.sin(k * 0.785) * 4.4 * rng.uniform(0.88, 1.08)) for k in range(8)]), STONE, bevel=3)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
+def b_bolt(rng):
+    """Points to the right."""
+    s = Sheet(20, 6, 10, 3, 16)
+    s.add(s.line(-8, 0, 6, 0, 0.6), WOOD, bevel=0.5)
+    s.add(s.poly([(5, -1.7), (9.4, 0), (5, 1.7)]), STEEL * 1.1, bevel=0.8)
+    for k in (-1, 1):
+        s.add(s.poly([(-9, 1.9 * k), (-6, 0.4 * k), (-4, 0.4 * k), (-6, 1.9 * k)]), rgb("c43a30"), bevel=0.4)
+    return s.finish(rng, 0.45, rough=0.1)
+
+
+# --- elf: like the dwarf, all parts on one canvas with the feet at the origin, facing right
+
+def elf():
+    return Sheet(32, 36, 14, 32, 14)
+
+
+def e_leg(rng):
+    """Used for both legs, hip at (0, -9)."""
+    s = elf()
+    s.add(s.line(0, -9, 0, -2.4, 1.25, 1.0), rgb("e4dcc4"), bevel=1)
+    s.add(s.poly([(-1.3, 0), (3.0, 0), (3.6, -0.9), (1.1, -4.2), (-1.3, -4.2)]) - 0.15, rgb("7a5a34"), bevel=1)
+    return s.finish(rng, 0.35, rough=0.1)
+
+
+def e_body(rng):
+    """Light grey, tinted by the kind of elf."""
+    s = elf()
+    s.add(s.poly([(-2.8, -17.6), (-6.6, -9), (-7.4, -4.6), (-3.4, -6.4), (-1, -9)]) - 0.2, rgb("a8a4a8"), bevel=1.8)
+    s.add(s.poly([(-2.6, -18.4), (2.6, -18.4), (3.0, -13), (3.9, -7.0), (-3.4, -7.0), (-2.6, -13)]) - 0.3, rgb("dcd8d4"), bevel=2.2, shadow=0.6)
+    s.add(s.box(-3.0, -12.7, 6.2, 1.3, 0.4), GOLD, bevel=0.7)
+    return s.finish(rng, 0.38, rough=0.12)
+
+
+def e_head(rng):
+    s = elf()
+    s.add(s.poly([(-3.4, -25.6), (0.2, -27.6), (1.6, -24), (-1.4, -18), (-4.8, -14.6), (-4.6, -20)]) - 0.3, rgb("f0d890"), bevel=1.8)
+    s.add(s.ellipse(0.7, -22.3, 2.6, 3.1), rgb("f4d0ac"), bevel=2.1, shadow=0.4)
+    s.add(s.poly([(-0.6, -21.6), (-5.0, -25.4), (-0.2, -23.6)]), rgb("f0c49c"), bevel=0.7, shadow=0.3)
+    s.add(s.poly([(-2.2, -24), (0.2, -26), (3.2, -24.6), (3.0, -23.7), (0, -24.6)]) - 0.3, rgb("f0d890"), bevel=0.9)
+    s.add(s.ellipse(2.0, -22.5, 0.5, 0.65), rgb("2f6a4a"), bevel=0.2, amount=0)
+    s.add(s.line(1.2, -23.8, 2.8, -23.5, 0.22), rgb("a8803c"), bevel=0.2)
+    s.add(s.poly([(3.0, -22.3), (4.2, -21.2), (3.0, -20.9)]) - 0.1, rgb("f0c49c"), bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def e_helmet(rng):
+    s = elf()
+    s.add(s.poly([(-2.8, -22.4), (-2.6, -25.4), (0.2, -27.6), (3.0, -26), (3.6, -23.4), (0.8, -24.0)]) - 0.3, STEEL, bevel=1.4)
+    s.add(s.poly([(-1.2, -26.4), (-5.6, -30.4), (-3.4, -25.2)]) - 0.2, GOLD, bevel=0.8)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def e_arm(rng):
+    """Stretched to the right from the shoulder at (0, -16.6). Light grey, tinted."""
+    s = elf()
+    s.add(s.line(0, -16.6, 5.0, -16.6, 1.25, 0.95), rgb("dcd8d4"), bevel=1)
+    s.add(s.circle(6.2, -16.6, 1.15), rgb("f4d0ac"), bevel=0.9)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def e_spear(rng):
+    """Held at (6.2, -16.6), pointing up."""
+    s = elf()
+    s.add(s.line(6.2, -5.5, 6.2, -27, 0.45), rgb("d8c08a"), bevel=0.4)
+    s.add(s.poly([(4.9, -26), (6.2, -31.2), (7.5, -26), (6.2, -25)]), STEEL * 1.1, bevel=0.8)
+    return s.finish(rng, 0.3, rough=0.08)
+
+
+def e_shield(rng):
+    s = elf()
+    s.add(s.poly([(2.2, -17.6), (6, -19), (9.8, -17.6), (9.4, -11), (6, -6.6), (2.6, -11)]) - 0.3, rgb("4f8a5a"), bevel=1.6, shadow=0.7)
+    s.add(np.abs(s.poly([(2.2, -17.6), (6, -19), (9.8, -17.6), (9.4, -11), (6, -6.6), (2.6, -11)]) + 0.5) - 0.35, GOLD, bevel=0.5)
+    s.add(s.poly([(6, -16.4), (7.7, -12.8), (6, -9.8), (4.3, -12.8)]), rgb("f0ead0"), bevel=0.8)
+    return s.finish(rng, 0.32, rough=0.1)
+
+
 def b_crates(rng):
     """Drop-off point in the hall."""
     s = Sheet(30, 20, 15, 18, 12)
@@ -883,6 +1013,31 @@ def u_food(rng):
     return s.finish(rng, 0.6, rough=0.15)
 
 
+def u_bolts(rng):
+    s = icon()
+    for k in (-1, 1, 0):
+        x = k * 3.4
+        s.add(s.line(x, 6, x, -3.4, 0.75), WOOD, bevel=0.6, shadow=0.4)
+        s.add(s.poly([(x - 1.7, -2.8), (x, -7.2), (x + 1.7, -2.8)]), STEEL * 1.1, bevel=0.9)
+        s.add(s.box(x - 1.4, 4, 2.8, 2.4, 0.3), rgb("c43a30"), bevel=0.5)
+    return s.finish(rng, 0.55, rough=0.12)
+
+
+def u_horn(rng):
+    s = icon()
+    pts = [(-6.4, -3.4), (-3.6, -0.6), (0.4, 0.4), (3.6, -1.6), (4.6, -6.6), (7.2, -4.6), (6.4, 1.6), (2.2, 5.4), (-3.6, 4.0), (-7.2, -1.8)]
+    s.add(s.poly(pts) - 0.3, rgb("e8d8b0"), bevel=1.9)
+    s.add(s.line(4.2, -6.2, 7.4, -4.2, 0.9), GOLD, bevel=0.7, shadow=0.5)
+    s.add(s.line(-1.6, 0.2, -2.8, 4.0, 0.7), GOLD, bevel=0.6)
+    return s.finish(rng, 0.55, rough=0.12)
+
+
+def u_heart(rng):
+    s = icon()
+    s.add(np.minimum(np.minimum(s.circle(-2.9, -2.4, 3.5), s.circle(2.9, -2.4, 3.5)), s.poly([(-6.0, -0.8), (6.0, -0.8), (0, 6.6)])), rgb("c43a30"), bevel=2.4)
+    return s.finish(rng, 0.6, rough=0.12)
+
+
 def u_dig(rng):
     s = icon()
     s.add(s.line(-4.8, 6.2, 3.4, -4.0, 1.0), WOOD, bevel=0.9)
@@ -912,7 +1067,7 @@ def u_menu(rng):
 
 
 JOBS = {}
-for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf", "u_": "ui"}.items():
+for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf", "u_": "ui", "e_": "sprites/elf"}.items():
     for key, fn in list(globals().items()):
         if key.startswith(prefix) and callable(fn):
             JOBS["%s/%s.png" % (folder, key[2:])] = fn

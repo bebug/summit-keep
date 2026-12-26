@@ -1,20 +1,26 @@
 class_name Dispatcher
 extends RefCounted
 ## Hands out dig orders and construction sites. Every task goes to the dwarf who can be
-## there first, by walking distance. A busy dwarf who will finish soon next to a task
-## keeps it reserved, so nobody crosses the mountain for it.
+## there first, by walking distance. Building sites and empty traps come before digging. A busy
+## dwarf who will finish soon next to a task keeps it reserved, so nobody crosses the mountain
+## for it. The crews of bolt throwers help out while no elves are near.
 
 const SITE_BONUS := 1000.0  ## construction comes before digging
 
 
-static func run(world: World, pick_tier: int, dwarves: Array) -> void:
-	var free := dwarves.filter(func(d: Dwarf): return d.home == null)
+static func run(world: World, pick_tier: int, dwarves: Array, res: Dictionary) -> void:
+	var free := dwarves.filter(func(d: Dwarf): return not d.at_post() and d.supply == null)
 	if not free.any(func(d: Dwarf): return d.state == Dwarf.IDLE):
 		return
 	var tasks := {}  # spot -> Array of order index (int) or Building
 	var sites := 0
 	for b in world.buildings:
 		if not b.built and b.builder == null:
+			tasks.get_or_add(b.work_spot(), []).append(b)
+			sites += 1
+	for b in world.buildings:
+		# only full baskets, a trip for a single stone wastes the way
+		if b.refill and b.ammo_room() >= Dwarf.CARRY and b.supplier == null and res[Building.AMMO[b.type]["res"]] >= Dwarf.CARRY:
 			tasks.get_or_add(b.work_spot(), []).append(b)
 			sites += 1
 	var keep: Building = world.keep_site

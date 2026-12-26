@@ -50,6 +50,10 @@ func _draw_keep() -> void:
 		draw_texture_rect_region(tex, Rect2(pole + Vector2(0, -40) + r.position + Vector2(u * r.size.x, wave), part),
 			Rect2(u * tex.get_width(), 0, tex.get_width() / float(n), tex.get_height()), Color(tint, 1.0))
 	Art.put(self, "keep" if level == 1 else "keep_%d" % level, at)
+	var hp: float = main.raid.keep_hp / main.raid.max_hp()
+	if hp < 1.0:
+		draw_rect(Rect2(at + Vector2(-34, 18), Vector2(60, 5)), Color(0.16, 0.10, 0.12))
+		draw_rect(Rect2(at + Vector2(-33, 19), Vector2(58 * hp, 3)), Color(0.9, 0.32, 0.25))
 	if world.keep_site:
 		var f := world.keep_site.progress / world.keep_site.work_need()
 		draw_rect(Rect2(at + Vector2(-34, 12), Vector2(60, 5)), Color(0.16, 0.10, 0.12))

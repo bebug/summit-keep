@@ -3,13 +3,19 @@ extends CanvasLayer
 ## Painted UI: resources on top, tools at the bottom, cell info bottom-left.
 
 const INK := Color(0.16, 0.11, 0.08)
-const RES_ORDER := ["stone", "coal", "iron_ore", "iron", "gold", "crystal", "food"]
-const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food"}
-const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3)}
+const RES_ORDER := ["stone", "coal", "iron_ore", "iron", "gold", "crystal", "food", "bolts"]
+const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts"}
+const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35)}
 
 var main: Node
 var theme: Theme
 var keep_btn: Button
+var wave_label: Label
+var hp_label: Label
+var horn_btn: Button
+var repair_btn: Button
+var bolts_btn: Button
+var refill_btn: Button
 var flash_t := 0.0
 var flash_text := ""
 var res_labels := {}
@@ -110,6 +116,8 @@ func setup(m: Node) -> void:
 	mb.pressed.connect(func(): main.menu.show_pause())
 	top.add_child(mb)
 
+	_add_defence_panel(col)
+
 	var mid := Control.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -176,26 +184,76 @@ func _add_build_row(col: VBoxContainer) -> void:
 	build_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	build_row.visible = false
 	col.add_child(build_row)
+	var rows := VBoxContainer.new()
+	build_row.add_child(rows)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	build_row.add_child(row)
+	rows.add_child(row)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 8)
+	rows.add_child(row2)
 	var grp := ButtonGroup.new()
 	var fl := _build_button(row, "Wood floor\nfree")
 	fl.icon = Art.tex("beam")
 	fl.tooltip_text = "Drag it across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side."
 	_add_type_button(fl, grp, "floor")
-	for type in Building.ORDER:
+	for type: String in Building.ORDER + Building.DEFENCE:
 		var def: Dictionary = Building.TYPES[type]
-		var b := _build_button(row, "%s\n%s" % [def["name"], main.cost_text(def["cost"])])
+		var b := _build_button(row2 if Building.DEFENCE.has(type) else row, "%s\n%s" % [def["name"], main.cost_text(def["cost"])])
 		b.tooltip_text = "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
 		b.icon = Art.tex(type)
 		_add_type_button(b, grp, type)
-	row.add_child(VSeparator.new())
-	pick_btn = _build_button(row, "")
+	row2.add_child(VSeparator.new())
+	pick_btn = _build_button(row2, "")
 	pick_btn.icon = icon("dig")
 	pick_btn.pressed.connect(main.order_pick)
-	keep_btn = _build_button(row, "")
+	keep_btn = _build_button(row2, "")
 	keep_btn.pressed.connect(main.order_keep)
+
+
+## State of the keep and the next wave, below the status box.
+func _add_defence_panel(col: VBoxContainer) -> void:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_SHRINK_END
+	col.add_child(p)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	p.add_child(row)
+	var heart := TextureRect.new()
+	heart.texture = icon("heart")
+	heart.custom_minimum_size = Vector2(30, 30)
+	heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(heart)
+	hp_label = Label.new()
+	row.add_child(hp_label)
+	repair_btn = _build_button(row, "Repair\n10 stone")
+	repair_btn.tooltip_text = "A dwarf repairs %d points of the keep." % Building.REPAIR_HP
+	repair_btn.pressed.connect(main.order_repair)
+	row.add_child(VSeparator.new())
+	wave_label = Label.new()
+	wave_label.custom_minimum_size.x = 150
+	row.add_child(wave_label)
+	horn_btn = _build_button(row, "")
+	horn_btn.icon = icon("horn")
+	horn_btn.pressed.connect(main.horn_or_look)
+	for b: Button in [repair_btn, horn_btn]:
+		b.custom_minimum_size = Vector2(100, 52)
+
+
+func _refresh_defence() -> void:
+	var raid: Raid = main.raid
+	hp_label.text = "Keep %d/%d" % [ceili(raid.keep_hp), raid.max_hp()]
+	repair_btn.visible = raid.keep_hp < raid.max_hp()
+	repair_btn.disabled = not main.can_repair()
+	if raid.calm():
+		wave_label.text = "Wave %d\nin %d:%02d" % [raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]
+		horn_btn.text = "Call them\n+%d gold" % int(raid.timer / Raid.HORN_GOLD)
+		horn_btn.tooltip_text = "Sounds the horn: the next wave comes now. The sooner, the more gold."
+	else:
+		wave_label.text = "Wave %d\n%d elves left" % [raid.wave, raid.elves.size() + raid.queue.size()]
+		horn_btn.text = "Show\nthe elves"
+		horn_btn.tooltip_text = "Moves the view to the first elf."
 
 
 func _add_type_button(b: Button, grp: ButtonGroup, type: String) -> void:
@@ -226,6 +284,13 @@ func _add_work_panel(col: VBoxContainer) -> void:
 	box.add_child(work_label)
 	work_btn = _build_button(box, "")
 	work_btn.pressed.connect(_on_work_btn)
+	refill_btn = _build_button(box, "")
+	refill_btn.tooltip_text = "Switch it off to save stone or bolts for something else."
+	refill_btn.pressed.connect(func(): main.selected.refill = not main.selected.refill)
+	bolts_btn = _build_button(box, "")
+	bolts_btn.icon = icon("bolts")
+	bolts_btn.tooltip_text = "%s make %d bolts. Stops at %d in store. Ordered picks come first." % [main.cost_text(Building.BOLT_COST), Building.BOLT_BATCH, Building.BOLT_STOCK]
+	bolts_btn.pressed.connect(func(): main.selected.bolts_on = not main.selected.bolts_on)
 
 
 func _on_work_btn() -> void:
@@ -242,6 +307,10 @@ func _refresh_work_panel() -> void:
 	if b == null:
 		return
 	work_btn.visible = b.needs_worker()
+	refill_btn.visible = b.built and Building.DEFENCE.has(b.type)
+	refill_btn.text = "Refill: on" if b.refill else "Refill: off"
+	bolts_btn.visible = b.built and b.type == "forge"
+	bolts_btn.text = "Bolts: on" if b.bolts_on else "Bolts: off"
 	var who := "No workers needed"
 	if not b.built:
 		who = "Under construction"
@@ -280,7 +349,7 @@ func _refresh_build_row() -> void:
 	keep_btn.disabled = not main.can_order_keep()
 	if level >= Building.KEEP.size():
 		keep_btn.text = "Keep\ncompleted"
-	elif main.world.keep_site:
+	elif main.world.keep_site and main.world.keep_site.type == "keep":
 		keep_btn.text = "%s\nunder construction" % Building.KEEP[level]["name"]
 	else:
 		keep_btn.text = "%s\n%s" % [Building.KEEP[level]["name"], main.cost_text(Building.KEEP[level]["cost"])]
@@ -305,5 +374,6 @@ func refresh(res: Dictionary, st: String, inf: String) -> void:
 	status.text = st
 	info.text = flash_text if Time.get_ticks_msec() < flash_t else inf
 	_refresh_work_panel()
+	_refresh_defence()
 	if build_row.visible:
 		_refresh_build_row()

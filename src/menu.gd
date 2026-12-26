@@ -103,6 +103,14 @@ func show_win() -> void:
 	_button("New mountain", _ask_new)
 
 
+func show_defeat() -> void:
+	_open("The keep has fallen", "The elves took the summit in wave %d." % main.raid.wave)
+	_load_buttons()
+	_button("New mountain", main.new_mountain)
+	_button("Quit", func(): main.get_tree().quit())
+
+
 func _load(path: String) -> void:
 	if not main.load_game(path):
-		show_pause("This saved game cannot be read")
+		note.text = "This saved game cannot be read"
+		note.visible = true
