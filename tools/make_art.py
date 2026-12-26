@@ -573,6 +573,23 @@ def b_hatch_open(rng):
     return s.finish(rng, 0.6, rough=0.15)
 
 
+def b_quarry(rng):
+    """Stepped rock face with wedges and a sledge full of stones."""
+    s = building()
+    niche(s, 41, 28, rgb("4a4048"))
+    steps = [(-20, 14, -21), (-7, 15, -14), (7, 13, -7.4)]
+    for k, (x, w, top) in enumerate(steps):
+        s.add(s.poly([(x, 0), (x + w, 0), (x + w - 0.6, top + 0.8), (x + w * 0.5, top), (x + 0.6, top + 0.6)]) - 0.2, STONE * (0.82 + 0.1 * k), bevel=2.4, shadow=1.2)
+        s.add(s.line(x + 3, top * 0.55, x + w - 3, top * 0.5, 0.25), DARK, bevel=0.3, amount=0.2)
+        s.add(s.line(x + w * 0.45, top + 1.5, x + w * 0.5, top * 0.55, 0.25), DARK, bevel=0.3, amount=0.2)
+    for x, y in [(-10.6, -13.6), (2.4, -13.0), (-14.8, -20.4)]:
+        s.add(s.poly([(x - 0.9, y - 2.6), (x + 0.9, y - 2.6), (x + 0.2, y + 1.6), (x - 0.2, y + 1.6)]), STEEL, bevel=0.5, shadow=0.5)
+    s.add(s.box(6.6, -2.6, 13, 1.5, 0.6), WOOD, bevel=0.8, shadow=0.7)
+    for x, y, r in [(9, -4.4, 2.0), (13, -4.8, 2.4), (16.8, -4.2, 1.8), (11.2, -7.4, 1.8)]:
+        s.add(s.poly([(x + np.cos(k) * r * rng.uniform(0.85, 1.1), y + np.sin(k) * r * rng.uniform(0.85, 1.05)) for k in range(6)]), rgb("c4bcb4"), bevel=1.3, shadow=0.6)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
 def b_mine(rng):
     """Timber portal with rails and a cart. The back stays open: the vein shows through."""
     s = building()
@@ -1097,14 +1114,25 @@ def d_belt(rng):
 
 
 def d_head(rng):
+    """Bare head, the hats come on top."""
     s = dwarf()
+    s.add(s.ellipse(-0.6, -12.6, 3.5, 3.0), rgb("8a5a38"), bevel=2)
     s.add(s.ellipse(0.7, -11.3, 3.6, 3.2), SKIN, bevel=2.8)
     s.add(s.circle(-1.9, -11, 0.95), SKIN * 0.92, bevel=0.8)
     s.add(s.ellipse(2.35, -11.7, 0.62, 0.8), rgb("fff8ec"), bevel=0.4, amount=0.3)
     s.add(s.circle(2.6, -11.6, 0.36), rgb("2a1d2a"), bevel=0.2, amount=0)
     s.add(s.ellipse(4.2, -10.6, 1.35, 1.1), rgb("e08a70"), bevel=1)
     s.add(s.line(1.5, -12.9, 3.3, -12.7, 0.38), rgb("5a3a28"), bevel=0.3)
-    # helmet with lamp
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def dome(s, col, h=3.7, w=4.2, y=-12.9):
+    s.add(s.poly([(0.4 + np.cos(np.pi + np.pi * k / 14) * w, y + np.sin(np.pi + np.pi * k / 14) * h) for k in range(15)]), col, bevel=2.6, shadow=0.6)
+
+
+def d_hat_digger(rng):
+    """Helmet with lamp, tinted by the quality of the pick."""
+    s = dwarf()
     pts = [(0.4 + np.cos(np.pi + np.pi * k / 14) * 4.2, -12.9 + np.sin(np.pi + np.pi * k / 14) * 3.7) for k in range(15)]
     s.add(s.poly(pts), STEEL, bevel=2.8, shadow=0.6)
     s.add(s.box(-4.5, -13.5, 9.8, 1.2, 0.5), STEEL * 0.8, bevel=0.6)
@@ -1112,6 +1140,126 @@ def d_head(rng):
     s.add(s.circle(3.4, -14.6, 1.25), rgb("7a5a3a"), bevel=0.8)
     s.add(s.circle(3.7, -14.6, 0.85), rgb("fff0a0"), bevel=0.5, amount=0.2)
     return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_mine(rng):
+    """Yellow helmet with a wide rim and a candle."""
+    s = dwarf()
+    dome(s, rgb("e8a830"), 4.0)
+    s.add(s.box(-5.6, -13.6, 12.0, 1.3, 0.6), rgb("c88420"), bevel=0.6)
+    s.add(s.box(2.4, -17.4, 1.5, 3.4, 0.4), rgb("fff0d0"), bevel=0.6, shadow=0.3)
+    s.add(s.ellipse(3.15, -18.6, 0.8, 1.3), rgb("ffb030"), bevel=0.5, amount=0.1)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_quarry(rng):
+    """Dusty kerchief knotted at the back."""
+    s = dwarf()
+    s.add(s.poly([(-3.4, -13.6), (-7.6, -12.6), (-6.4, -10.6), (-3.2, -12.0)]) - 0.2, rgb("a8a098"), bevel=0.8)
+    dome(s, rgb("c4bcb0"), 3.5)
+    s.add(s.box(-4.0, -13.7, 8.8, 1.2, 0.5), rgb("8c847c"), bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.15)
+
+
+def d_hat_farm(rng):
+    """Straw hat."""
+    s = dwarf()
+    dome(s, rgb("e8c868"), 3.9, 3.6)
+    s.add(s.ellipse(0.5, -13.2, 7.0, 1.4), rgb("f0d47c"), bevel=0.9, shadow=0.6)
+    s.add(s.box(-3.2, -14.9, 7.2, 1.1, 0.3), rgb("c44a34"), bevel=0.5)
+    return s.finish(rng, 0.35, rough=0.2)
+
+
+def d_hat_grove(rng):
+    """Green pointed cap with a feather."""
+    s = dwarf()
+    s.add(s.poly([(-4.4, -12.6), (5.2, -12.6), (3.4, -16.0), (-2.6, -18.6), (-6.6, -16.8), (-3.8, -15.8)]) - 0.3, rgb("4f8a3c"), bevel=2)
+    s.add(s.box(-4.6, -13.8, 10.0, 1.4, 0.6), rgb("3a6a30"), bevel=0.6)
+    s.add(s.poly([(1.6, -13.8), (0.6, -18.6), (3.0, -20.6), (3.4, -16.6)]) - 0.2, rgb("e0503c"), bevel=0.6, shadow=0.4)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_sawmill(rng):
+    """Flat cap with a pencil behind the ear."""
+    s = dwarf()
+    s.add(s.poly([(-4.4, -12.8), (3.6, -12.8), (6.8, -12.6), (6.4, -14.0), (3.4, -16.4), (-2.6, -16.8), (-5.0, -15.0)]) - 0.3, rgb("9a5a30"), bevel=1.8, shadow=0.5)
+    s.add(s.line(-3.4, -11.4, 1.0, -13.0, 0.45), rgb("f0c040"), bevel=0.4)
+    return s.finish(rng, 0.3, rough=0.12)
+
+
+def d_hat_stonecutter(rng):
+    """Square paper cap."""
+    s = dwarf()
+    s.add(s.poly([(-4.0, -12.6), (4.8, -12.6), (4.2, -17.6), (-3.4, -17.6)]) - 0.2, rgb("ece8e0"), bevel=1.2, shadow=0.5)
+    s.add(s.box(-4.3, -14.0, 9.4, 1.6, 0.4), rgb("c8d4e0"), bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_smelter(rng):
+    """Leather hood with goggles."""
+    s = dwarf()
+    s.add(s.poly([(-4.6, -8.4), (-4.8, -13.2), (-1.0, -11.8), (-1.4, -8.6)]) - 0.2, rgb("6b4a34"), bevel=1.2)
+    dome(s, rgb("7a5238"), 3.6)
+    s.add(s.box(-4.2, -14.4, 9.0, 1.0, 0.3), rgb("3a2a2a"), bevel=0.4)
+    for x in (1.0, 4.0):
+        s.add(s.circle(x, -14.0, 1.5), GOLD, bevel=0.7, shadow=0.3)
+        s.add(s.circle(x, -14.0, 0.95), rgb("e8602c"), bevel=0.6)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_forge(rng):
+    """Red headband, hair tied up."""
+    s = dwarf()
+    s.add(s.ellipse(-0.4, -14.0, 3.7, 2.4), rgb("5a3424"), bevel=1.6)
+    s.add(s.circle(-2.6, -17.0, 1.7), rgb("5a3424"), bevel=1.2)
+    s.add(s.box(-4.0, -14.0, 8.8, 1.5, 0.5), rgb("d03c2c"), bevel=0.7, shadow=0.4)
+    s.add(s.poly([(-3.8, -13.6), (-7.0, -12.0), (-6.0, -10.6), (-3.6, -12.4)]) - 0.1, rgb("d03c2c"), bevel=0.6)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_workshop(rng):
+    """Blue cap with a brass gear."""
+    s = dwarf()
+    dome(s, rgb("3f68a8"), 3.9)
+    s.add(s.poly([(1.6, -13.6), (7.0, -12.9), (6.6, -12.0), (1.6, -12.6)]) - 0.2, rgb("2c4a7c"), bevel=0.6)
+    gear(s, 0.8, -15.0, 1.7, GOLD, 7)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_thrower(rng):
+    """War helmet with a red crest."""
+    s = dwarf()
+    s.add(s.poly([(-4.6, -15.4), (-3.6, -19.0), (0.6, -20.4), (4.2, -18.4), (3.6, -16.0), (0, -17.4)]) - 0.2, rgb("d03c2c"), bevel=1.0)
+    dome(s, STEEL * 1.05, 4.2)
+    s.add(s.box(-4.7, -13.6, 10.2, 1.3, 0.4), GOLD, bevel=0.6)
+    s.add(s.box(3.4, -13.0, 1.2, 3.0, 0.4), STEEL * 0.9, bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_pitch(rng):
+    """Dark hood against the splashes."""
+    s = dwarf()
+    s.add(s.poly([(-5.2, -7.6), (-5.4, -13.0), (-2.6, -17.6), (2.4, -17.8), (5.4, -14.0), (4.6, -12.8), (0.6, -14.0), (-1.4, -11.6), (-1.4, -7.8)]) - 0.3, rgb("3c3440"), bevel=1.8, shadow=0.5)
+    s.add(s.line(-1.2, -8.2, -1.2, -11.6, 0.35), rgb("c87838"), bevel=0.3)
+    return s.finish(rng, 0.3, rough=0.12)
+
+
+def d_hat_powder(rng):
+    """Tall purple hat, a bit singed."""
+    s = dwarf()
+    s.add(s.poly([(-3.4, -13), (4.2, -13), (3.6, -20.6), (1.4, -19.6), (-0.4, -21.2), (-3.0, -20.0)]) - 0.2, rgb("7a4a94"), bevel=1.6, shadow=0.4)
+    s.add(s.poly([(3.7, -20.6), (1.4, -19.6), (-0.4, -21.2), (-3.0, -20.0), (-2.9, -19.0), (3.6, -19.2)]), rgb("2c2430"), bevel=0.5)
+    s.add(s.ellipse(0.5, -13.1, 5.6, 1.1), rgb("63397c"), bevel=0.7)
+    s.add(s.box(-3.4, -15.2, 7.6, 1.2, 0.3), rgb("f0d040"), bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_apron(rng):
+    """Light grey, tinted by the profession."""
+    s = dwarf()
+    s.add(s.poly([(-1.4, -9.4), (3.6, -9.4), (4.4, -6.2), (4.7, -2.4), (-1.8, -2.4), (-1.8, -6.2)]) - 0.2, rgb("d8d4d0"), bevel=1.2, shadow=0.5)
+    s.add(s.box(0.4, -5.2, 2.8, 1.7, 0.3), rgb("b8b4b0"), bevel=0.5)
+    return s.finish(rng, 0.35, rough=0.12)
 
 
 def d_beard(rng):
@@ -1146,7 +1294,91 @@ def tool(rng, head):
     return s.finish(rng, 0.3, rough=0.1)
 
 
+def pick_head(s, col, band):
+    s.add(s.poly([(0.3, -14.4), (2.6, -16.5), (5.3, -17.4), (8.0, -16.5), (10.3, -14.4), (7.7, -15.2), (5.3, -15.6), (2.9, -15.2)]) - 0.35, col, bevel=0.8)
+    s.add(s.box(4.1, -17.8, 2.4, 2.8, 0.3), band, bevel=0.6)
+
+
+def d_pickaxe_0(rng):
+    """Stone head, tied with cord."""
+    def head(s):
+        s.add(s.poly([(1.2, -14.6), (2.6, -17.0), (5.3, -17.8), (8.4, -17.0), (9.4, -14.8), (7.4, -14.6), (5.3, -15.2), (3.0, -14.6)]) - 0.2, STONE, bevel=1.2)
+        for y in (-17.4, -16.4, -15.4):
+            s.add(s.line(4.4, y, 6.4, y + 0.7, 0.3), rgb("e0c890"), bevel=0.3)
+    return tool(rng, head)
+
+
+def d_pickaxe_2(rng):
+    """Steel, blue and bright with a gold band."""
+    return tool(rng, lambda s: pick_head(s, rgb("5f8fd8"), GOLD))
+
+
+def d_pickaxe_3(rng):
+    """Crystal points on a gold socket."""
+    def head(s):
+        s.add(s.poly([(-0.6, -13.4), (2.4, -17.2), (5.3, -18.2), (8.2, -17.2), (11.2, -13.4), (7.7, -14.8), (5.3, -15.2), (2.9, -14.8)]) - 0.3, rgb("4fe0f0"), bevel=1.1)
+        s.add(s.box(3.7, -18.4, 3.2, 3.6, 0.4), GOLD, bevel=0.8)
+    return tool(rng, head)
+
+
+def d_axe(rng):
+    def head(s):
+        s.add(s.poly([(5.0, -17.0), (8.6, -18.8), (10.2, -15.8), (8.8, -12.6), (5.0, -14.0)]) - 0.2, STEEL, bevel=1.0)
+    return tool(rng, head)
+
+
+def d_hoe(rng):
+    def head(s):
+        s.add(s.poly([(5.0, -17.2), (9.4, -16.4), (9.8, -13.2), (8.4, -13.2), (7.8, -15.2), (5.0, -15.8)]) - 0.15, STEEL * 0.9, bevel=0.7)
+    return tool(rng, head)
+
+
+def d_saw(rng):
+    """Blade forward, grip in the hand at (5.3, -8.6)."""
+    s = dwarf()
+    s.add(s.poly([(5.6, -10.4), (13.4, -9.6), (13.4, -8.2), (5.6, -7.0)]) - 0.1, STEEL * 1.05, bevel=0.6)
+    for k in range(7):
+        s.add(s.poly([(6 + k * 1.05, -7.5), (6.5 + k * 1.05, -6.6 + k * 0.1), (7 + k * 1.05, -7.5)]), STEEL * 0.8, bevel=0.2)
+    s.add(np.abs(s.ellipse(4.8, -8.6, 1.5, 1.9)) - 0.5, WOOD, bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_tongs(rng):
+    """Glowing ingot in long tongs."""
+    s = dwarf()
+    for d in (-0.5, 0.5):
+        s.add(s.line(5.3, -8.6 + d, 10.6, -9.6 + d * 2.2, 0.4), STEEL * 0.6, bevel=0.35)
+    s.add(s.box(9.8, -11.0, 3.4, 2.6, 0.4), rgb("ff8a2c"), bevel=0.8, amount=0.4)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_wrench(rng):
+    def head(s):
+        s.add(np.abs(s.circle(5.3, -17.2, 1.9)) - 0.75, STEEL, bevel=0.6)
+        s.add(s.box(4.5, -20, 1.6, 2.0, 0.1), rgb("5a4a5c"), bevel=0.2, alpha=0.0)
+    return tool(rng, head)
+
+
+def d_ladle(rng):
+    def head(s):
+        s.add(s.ellipse(6.4, -16.8, 2.7, 1.9), STEEL * 0.6, bevel=1.2)
+        s.add(s.ellipse(6.4, -17.4, 2.0, 0.9), rgb("2a2028"), bevel=0.4)
+    return tool(rng, head)
+
+
+def d_mug(rng):
+    """Beer for the evening, held at (5.3, -8.6)."""
+    s = dwarf()
+    s.add(np.abs(s.ellipse(4.6, -9.4, 1.3, 1.5)) - 0.35, WOOD_D, bevel=0.4)
+    s.add(s.box(5.0, -11.4, 3.6, 4.0, 0.5), WOOD, bevel=1.0)
+    s.add(s.box(4.9, -8.6, 3.8, 0.6, 0.2), STEEL * 0.8, bevel=0.3)
+    for x, r in [(5.6, 1.0), (6.9, 1.2), (8.1, 0.9)]:
+        s.add(s.circle(x, -11.8, r), rgb("fff6e0"), bevel=0.7)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
 def d_pickaxe(rng):
+    """Iron pick."""
     def head(s):
         s.add(s.poly([(0.3, -14.4), (2.6, -16.5), (5.3, -17.4), (8.0, -16.5), (10.3, -14.4), (7.7, -15.2), (5.3, -15.6), (2.9, -15.2)]) - 0.15, STEEL, bevel=0.8)
         s.add(s.box(4.2, -17.6, 2.2, 2.4, 0.3), STEEL * 0.7, bevel=0.6)

@@ -88,7 +88,7 @@ func _draw() -> void:
 			var cells := world.floor_cells(a, b)
 			for c in cells:
 				Art.put(self, "beam", Vector2(c) * cs, Color(0.7, 1.0, 0.7, 0.85) if cells.size() <= main.res["beams"] else Color(1.0, 0.5, 0.45, 0.85))
-	elif main.mode != "build" or main.build_type == "floor":
+	elif main.mode != "build" or main.build_type in ["", "floor"]:
 		var h: Vector2i = main.hover
 		if world.inb(h.x, h.y):
 			draw_rect(Rect2(Vector2(h) * cs, Vector2(cs, cs)), Color(1, 1, 1, 0.55), false, 1.5)

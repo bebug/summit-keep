@@ -4,7 +4,7 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "grove": "frame_grove", "sawmill": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
 
 var main: Node
 var world: World
@@ -19,7 +19,7 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	if ghost:
-		if main.mode == "build" and main.build_type != "floor":
+		if main.mode == "build" and main.build_type not in ["", "floor"]:
 			var r: Rect2i = main.ghost_rect()
 			var ok: bool = main.build_error(r) == ""
 			_building(main.build_type, r, true, null)
@@ -32,11 +32,27 @@ func _draw() -> void:
 		return
 	for b: Building in world.buildings:
 		_building(b.type, b.rect, b.built, b)
+		_pile(b)
 		var px := Rect2(Vector2(b.rect.position) * World.CELL, Vector2(b.rect.size) * World.CELL)
 		if b == main.selected:
 			draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
 		if b.needs_worker() and b.worker == null:
 			Art.put(self, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
+
+
+## Finished goods in front of the workplace, and picks at the forge.
+func _pile(b: Building) -> void:
+	var o := Vector2(b.rect.end.x - 0.55, b.rect.end.y) * World.CELL
+	var k := 0
+	for good: String in b.out:
+		var tex := Hud.icon(good)
+		for n in mini(b.out[good], 5):
+			draw_texture_rect(tex, Rect2(o + Vector2(-5.0 - k % 3 * 5.0 - k / 3 * 2.5, -7.5 - k / 3 * 5.0), Vector2(8, 8)), false)
+			k += 1
+	for n in b.picks.size():
+		draw_set_transform(Vector2(b.rect.position.x + 0.7 + n * 0.45, b.rect.end.y) * World.CELL + Vector2(-5, 3), 0.0, Vector2(0.9, 0.9))
+		Art.put_dwarf_part(self, Dwarf.PICK_PIC[b.picks[n]])
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Where a trap would reach.

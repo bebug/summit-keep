@@ -30,7 +30,10 @@ var tool_btns := {}
 var speed_btns := []
 var build_row: PanelContainer
 var build_btns := {}
-var pick_btn: Button
+var pick_btns := []  ## one per pick, iron to crystal
+var tree: BuildTree
+var place_bar: PanelContainer  ## shown instead of the tree while a building waits for its place
+var place_label: Label
 var work_panel: PanelContainer
 var work_label: Label
 var work_btn: Button
@@ -185,41 +188,62 @@ func setup(m: Node) -> void:
 	bot.add_child(sp3)
 
 
-## Buildings with their price, plus the pick order for the forge. Shown in build mode.
+## The build tree, with the buildings outside the chains above it. Shown in build mode until
+## a building is chosen.
 func _add_build_row(col: VBoxContainer) -> void:
 	build_row = PanelContainer.new()
 	build_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	build_row.visible = false
 	col.add_child(build_row)
 	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 10)
 	build_row.add_child(rows)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	rows.add_child(row)
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 8)
-	rows.add_child(row2)
-	var row3 := HBoxContainer.new()
-	row3.add_theme_constant_override("separation", 8)
-	rows.add_child(row3)
-	var grp := ButtonGroup.new()
 	var fl := _build_button(row, "Wood floor\n1 beam per cell")
 	fl.icon = Art.tex("beam")
 	fl.tooltip_text = "Drag it across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side."
-	_add_type_button(fl, grp, "floor")
-	for type: String in Building.ORDER + Building.CRAFT + Building.DEFENCE:
-		var def: Dictionary = Building.TYPES[type]
-		var b := _build_button(row3 if Building.DEFENCE.has(type) else (row2 if Building.CRAFT.has(type) else row), "%s\n%s" % [def["name"], main.cost_text(def["cost"])])
-		b.tooltip_text = "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
-		b.icon = Art.tex(type)
-		_add_type_button(b, grp, type)
-	row2.add_child(VSeparator.new())
-	row3.add_child(VSeparator.new())
-	pick_btn = _build_button(row2, "")
-	pick_btn.icon = icon("dig")
-	pick_btn.pressed.connect(main.order_pick)
-	keep_btn = _build_button(row3, "")
+	_add_type_button(fl, "floor")
+	for type in ["storage", "house", "farm"]:
+		var b := type_button(type)
+		b.custom_minimum_size = Vector2(150, 62)
+		row.add_child(b)
+	row.add_child(VSeparator.new())
+	keep_btn = _build_button(row, "")
 	keep_btn.pressed.connect(main.order_keep)
+	rows.add_child(HSeparator.new())
+	tree = BuildTree.new()
+	rows.add_child(tree)
+	tree.setup(main, self)
+	# picks hang below the forge
+	for k in [1, 2, 3]:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		var head := AtlasTexture.new()  # the head of the pick only
+		head.atlas = Art.tex("dwarf/" + Dwarf.PICK_PIC[k])
+		head.region = Rect2(Vector2(head.atlas.get_size()) * Vector2(0.44, 0.15), Vector2(head.atlas.get_size()) * 0.5)
+		b.icon = head
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_constant_override("icon_max_width", 38)
+		b.position = tree.boxes["forge"].position + Vector2(0, BuildTree.BOX.y + 5 + (k - 1) * 46)
+		b.pressed.connect(main.order_pick.bind(k))
+		tree.add_child(b)
+		b.set_deferred("size", Vector2(BuildTree.BOX.x + 40, 44))
+		pick_btns.append(b)
+	place_bar = PanelContainer.new()
+	place_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	place_bar.visible = false
+	col.add_child(place_bar)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 14)
+	place_bar.add_child(bar)
+	place_label = Label.new()
+	bar.add_child(place_label)
+	var back := _build_button(bar, "Other building  [B]")
+	back.custom_minimum_size.y = 46
+	back.pressed.connect(main.set_mode.bind("build"))
 
 
 ## State of the keep and the next wave, below the status box.
@@ -269,11 +293,22 @@ func _refresh_defence() -> void:
 		horn_btn.tooltip_text = "Moves the view to the first elf."
 
 
-func _add_type_button(b: Button, grp: ButtonGroup, type: String) -> void:
-	b.toggle_mode = true
-	b.button_group = grp
-	b.button_pressed = type == main.build_type
-	b.pressed.connect(func(): main.build_type = type)
+## Button for a building: picture, name and price. Choosing it closes the tree.
+func type_button(type: String) -> Button:
+	var def: Dictionary = Building.TYPES[type]
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
+	b.icon = Art.tex(type)
+	b.tooltip_text = "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
+	_add_type_button(b, type)
+	return b
+
+
+func _add_type_button(b: Button, type: String) -> void:
+	b.pressed.connect(func():
+		main.build_type = type
+		show_mode("build"))
 	build_btns[type] = b
 
 
@@ -350,7 +385,7 @@ func _refresh_work_panel() -> void:
 	work_btn.text = "Send away" if b.worker else "Assign\nnearest dwarf"
 
 
-func _build_button(row: HBoxContainer, text: String) -> Button:
+func _build_button(row: Container, text: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(120, 66)
@@ -361,17 +396,27 @@ func _build_button(row: HBoxContainer, text: String) -> Button:
 
 
 func _refresh_build_row() -> void:
-	for type in build_btns:
-		build_btns[type].modulate.a = 1.0 if main.can_afford({"beams": 1} if type == "floor" else Building.TYPES[type]["cost"]) else 0.5
-	var tier: int = main.pick_tier
-	if tier >= Building.PICK_COST.size():
-		pick_btn.text = "Best pick made"
-	elif main.pick_ordered:
-		pick_btn.text = "%s\nin the forge" % World.PICK_NAME[tier + 1]
-	else:
-		pick_btn.text = "Forge %s\n%s" % [World.PICK_NAME[tier + 1].to_lower(), main.cost_text(Building.PICK_COST[tier])]
-	pick_btn.tooltip_text = "" if main.count_built("forge") > 0 else "Build a forge first."
-	pick_btn.disabled = not main.can_order_pick()
+	for type: String in build_btns:
+		if type == "floor":
+			build_btns[type].modulate.a = 1.0 if main.can_afford({"beams": 1}) else 0.6
+			continue
+		var def: Dictionary = Building.TYPES[type]
+		var n: int = main.count_built(type)
+		build_btns[type].text = "%s%s\n%s" % [def["name"], "  (%d)" % n if n > 0 else "", main.cost_text(def["cost"])]
+		build_btns[type].modulate.a = 1.0 if main.can_afford(def["cost"]) else 0.6
+	for k in 3:
+		var have: int = main.dwarves.filter(func(d: Dwarf): return d.tier >= k + 1).size()
+		pick_btns[k].text = "%s  %d/%d\n%s" % [World.PICK_NAME[k + 1], have, main.dwarves.size(), main.cost_text(Building.PICK_COST[k + 1])]
+		var on_way: int = main.dwarves.size() - have - main.picks_missing(k + 1)
+		var tip := "Orders one for one dwarf, who digs and mines faster with it. Diggers get theirs first."
+		if on_way > 0:
+			tip += "\n%d on the way." % on_way
+		if main.count_built("forge") == 0:
+			tip = "Build a forge first."
+		elif main.pick_tier < k:
+			tip = "First one dwarf needs the pick before it."
+		pick_btns[k].tooltip_text = tip
+		pick_btns[k].disabled = not main.can_order_pick(k + 1)
 	var level: int = main.keep_level
 	keep_btn.icon = Art.tex("keep" if level == 1 else "keep_%d" % level)
 	keep_btn.disabled = not main.can_order_keep()
@@ -385,7 +430,11 @@ func _refresh_build_row() -> void:
 
 
 func show_mode(m: String) -> void:
-	build_row.visible = m == "build"
+	build_row.visible = m == "build" and main.build_type == ""
+	place_bar.visible = m == "build" and main.build_type != ""
+	if place_bar.visible:
+		var type: String = main.build_type
+		place_label.text = "%s\nClick its place. Hold Shift to build several." % ("Wood floor: drag it" if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(Building.TYPES[type]["cost"]))
 	if tool_btns.has(m):
 		tool_btns[m].button_pressed = true
 

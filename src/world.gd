@@ -62,7 +62,8 @@ const BEAM_TIME := 1.2
 ## Veins: large deposits that show only on the back wall of a dug tunnel. Index = ore kind.
 const VEIN_ROCK := [[], [LIME, GRANITE], [LIME, GRANITE], [GRANITE, BASALT, DEEP], [BASALT, DEEP]]
 const VEIN_COUNT := [0, 12, 12, 12, 8]
-const VEIN_RICH := [0, 14, 12, 8, 4]  ## units per cell
+const RICH_FACTOR := 4  ## saved games without it are from the time of small veins
+const VEIN_RICH := [0, 56, 48, 32, 16]  ## units per cell
 const VEIN_TIER := [0, 0, 0, 1, 2]  ## the first vein of a kind can be reached with this pick
 const VEIN_GAP := 9
 const MINE_CELLS := 2  ## a mine must cover at least this many vein cells
@@ -334,7 +335,7 @@ func _add_vein(c: Vector2i, kind: int, rng: RandomNumberGenerator, centres: Arra
 				if rng.randf() > 0.38 or not VEIN_ROCK[kind].has(cell[i]):
 					continue
 			vein[i] = kind
-			rich[i] = VEIN_RICH[kind] + rng.randi_range(-1, 2)
+			rich[i] = VEIN_RICH[kind] + rng.randi_range(-1, 2) * RICH_FACTOR
 	for k in 5:
 		var a := rng.randf() * TAU
 		var p := c + Vector2i((Vector2.from_angle(a) * rng.randf_range(3.5, 5.0)).round())
@@ -623,6 +624,8 @@ func place_error(r: Rect2i, type := "") -> String:
 	for x in range(r.position.x, r.end.x):
 		if not is_solid(get_c(x, r.end.y)) and not has_fit(Vector2i(x, r.end.y), BEAM):
 			return "Needs a floor of rock or wood"
+	if type == "quarry" and range(r.position.x, r.end.x).any(func(x: int): return get_c(x, r.end.y) < LIME or get_c(x, r.end.y) > DEEP):
+		return "Needs solid rock below"
 	if type == "mine" and vein_in(r)["cells"] < MINE_CELLS:
 		return "Needs an uncovered vein"
 	return ""
@@ -764,7 +767,7 @@ const SAVED := ["cell", "ore", "vein", "rich", "mark", "seen", "fit", "floor_row
 
 
 func to_save() -> Dictionary:
-	var d := {"lamps": lamps.duplicate(), "buildings": buildings.map(func(b: Building): return b.to_save())}
+	var d := {"rich_factor": RICH_FACTOR, "lamps": lamps.duplicate(), "buildings": buildings.map(func(b: Building): return b.to_save())}
 	for k: String in SAVED:
 		d[k] = get(k)
 	return d
@@ -774,6 +777,9 @@ func to_save() -> Dictionary:
 func restore(d: Dictionary) -> void:
 	for k: String in SAVED:
 		set(k, d[k])
+	if not d.has("rich_factor"):
+		for i in W * H:
+			rich[i] = mini(rich[i] * RICH_FACTOR, 255)
 	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
 	_build_backdrop()
 	_build_astar()

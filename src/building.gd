@@ -6,7 +6,9 @@ const TYPES := {
 	"storage": {"name": "Storage", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 5.0,
 		"tip": "Raises the limit of every resource by 60."},
 	"house": {"name": "House", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 8.0,
-		"tip": "Two beds. A new dwarf moves in for 8 food."},
+		"tip": "Three beds. A new dwarf moves in for 8 food."},
+	"quarry": {"name": "Quarry", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 6.0,
+		"tip": "An assigned dwarf breaks 2 stone at a time and never runs out.\nMust stand on solid rock."},
 	"farm": {"name": "Mushroom farm", "size": Vector2i(4, 2), "cost": {"stone": 15}, "time": 6.0,
 		"tip": "An assigned dwarf grows 4 food per harvest."},
 	"mine": {"name": "Mine", "size": Vector2i(3, 2), "cost": {"stone": 15}, "time": 8.0,
@@ -14,15 +16,15 @@ const TYPES := {
 	"grove": {"name": "Giant mushrooms", "size": Vector2i(3, 3), "cost": {"stone": 15}, "time": 8.0,
 		"tip": "An assigned dwarf grows giant mushrooms and fells 4 wood per harvest."},
 	"sawmill": {"name": "Sawmill", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 8.0,
-		"tip": "An assigned dwarf saws 1 wood into 2 beams, for wooden floors, traps and workshops."},
+		"tip": "An assigned dwarf saws 2 wood into 2 beams, for wooden floors, traps and workshops."},
 	"stonecutter": {"name": "Stonecutter", "size": Vector2i(3, 2), "cost": {"stone": 15, "beams": 4}, "time": 8.0,
-		"tip": "An assigned dwarf cuts 2 stone into a block or 3 stone into a boulder.\nAlways leaves 20 stone in the storage."},
+		"tip": "An assigned dwarf cuts 2 stone into a block or a boulder.\nAlways leaves 20 stone in the storage."},
 	"workshop": {"name": "Workshop", "size": Vector2i(3, 2), "cost": {"beams": 6, "blocks": 4}, "time": 10.0,
-		"tip": "An assigned dwarf turns 1 beam and 1 iron into a gear or into 12 bolts.\nAlways leaves 10 iron in the storage."},
+		"tip": "An assigned dwarf turns 2 beams and 2 iron into a gear or into 16 bolts.\nAlways leaves 10 iron in the storage."},
 	"smelter": {"name": "Smelter", "size": Vector2i(3, 2), "cost": {"stone": 25}, "time": 10.0,
 		"tip": "An assigned dwarf turns 2 iron ore and 1 coal into 1 iron."},
 	"forge": {"name": "Forge", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 10.0,
-		"tip": "An assigned dwarf makes better picks for harder rock."},
+		"tip": "An assigned dwarf makes better picks, one for each dwarf you order it for. Also makes simple bolts."},
 	"rockfall": {"name": "Rockfall", "size": Vector2i(2, 2), "cost": {"stone": 15}, "time": 8.0,
 		"tip": "Drops 2 stone on elves who climb or walk uphill below it. Works on its own.\nMust touch the outer crust beside a steep part of the path. Dwarves refill it from the storage."},
 	"thrower": {"name": "Bolt thrower", "size": Vector2i(2, 2), "cost": {"stone": 10, "iron": 2}, "time": 10.0,
@@ -34,7 +36,7 @@ const TYPES := {
 	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
 	"keep": {"name": "Keep", "size": Vector2i(1, 1), "cost": {}, "time": 30.0, "tip": ""},
 }
-const ORDER := ["storage", "house", "farm", "mine", "smelter", "forge"]
+const ORDER := ["storage", "house", "farm", "quarry", "mine", "smelter", "forge"]
 const CRAFT := ["grove", "sawmill", "stonecutter", "workshop"]
 const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor"]
 ## What a trap shoots with: goods, room for how many, use per shot.
@@ -48,24 +50,27 @@ const REPAIR_HP := 25.0
 ## Workplaces that turn goods into others. The worker fetches the input from a storage.
 const RECIPES := {
 	"smelter": [{"in": {"iron_ore": 2, "coal": 1}, "out": {"iron": 1}}],
-	"sawmill": [{"in": {"wood": 1}, "out": {"beams": 2}}],
-	"stonecutter": [{"in": {"stone": 2}, "out": {"blocks": 1}}, {"in": {"stone": 3}, "out": {"boulders": 1}}],
-	"workshop": [{"in": {"beams": 1, "iron": 1}, "out": {"gears": 1}}, {"in": {"beams": 1, "iron": 1}, "out": {"bolts": 12}}],
+	"sawmill": [{"in": {"wood": 2}, "out": {"beams": 2}}],
+	"stonecutter": [{"in": {"stone": 2}, "out": {"blocks": 1}}, {"in": {"stone": 2}, "out": {"boulders": 1}}],
+	"workshop": [{"in": {"beams": 2, "iron": 2}, "out": {"gears": 1}}, {"in": {"beams": 2, "iron": 2}, "out": {"bolts": 16}}],
 }
-const GROWS := {"farm": {"food": 4}, "grove": {"wood": 4}}
+## Workplaces that need no input and never run out.
+const GROWS := {"farm": {"food": 4}, "grove": {"wood": 4}, "quarry": {"stone": 2}}
 ## Production stops at this much in store, below the general limit.
 const STOCK := {"beams": 60, "blocks": 48, "boulders": 8, "gears": 8, "bolts": BOLT_STOCK}
 ## Recipes leave this much in store for other uses.
 const RESERVE := {"stone": 20, "iron": 10}
 ## Room that one unit takes in the basket, if not 1.
 const WEIGHT := {"boulders": 2}
-## Seconds per batch. Buildings listed here need an assigned dwarf.
-const WORK_TIME := {"mine": 4.0, "smelter": 5.0, "farm": 20.0, "forge": 12.0, "thrower": 1.1,
-	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 8.0}
-const TRIP := 3  ## batches a worker fetches at once
+## Seconds per batch. Buildings listed here need an assigned dwarf. Together with the recipes
+## these give the balance of the build tree: about two suppliers for each consumer.
+const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
+	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0}
+const TRIP := 3  ## batches a dwarf brings at once
+const OUT_CAP := 16  ## work stops when so many goods lie at the workplace
 const MINE_YIELD := [0, 2, 2, 1, 1]  ## units per batch, by ore kind
-## Price of the next pick, by current pick tier.
-const PICK_COST := [{"iron": 5, "stone": 10}, {"iron": 10, "coal": 10}, {"iron": 10, "crystal": 4}]
+## Price of one pick for one dwarf: iron, steel, crystal.
+const PICK_COST := [{}, {"iron": 2, "stone": 2}, {"iron": 2, "coal": 3}, {"iron": 2, "crystal": 2}]
 ## Stages of the keep. Reaching the last one completes the mountain.
 const KEEP := [
 	{"name": "Stone keep", "cost": {}},
@@ -80,12 +85,16 @@ var progress := 0.0  ## seconds of work done on the site or the current batch
 var stock := 0  ## batches of input waiting; forge: 1 while bolts are in the making
 var batch := 0  ## recipe the waiting input is for
 var make := -1  ## recipe the player wants, -1 for all in turn
+var out := {}  ## finished goods that wait for a dwarf to carry them away
+var porter: Dwarf  ## who is coming for them
+var pick := 0  ## forge: tier of the pick in the making
+var picks := []  ## forge: finished picks
 var kind := 0  ## mine: ore kind of the vein
 var ammo := 0  ## trapdoor: 1 while it is wound up
 var reload := 0.0
 var exit := Vector2.ZERO  ## opening in the crust, in cells
 var exit_s := -1.0  ## where on the elf path it is
-var supplier: Dwarf  ## who is fetching ammunition
+var supplier: Dwarf  ## who is fetching ammunition or input
 var refill := true  ## trap: dwarves bring ammunition
 var bolts_on := false  ## forge: make bolts while no pick is ordered
 var spent := false  ## mine: the vein is empty
@@ -126,9 +135,17 @@ func slack() -> bool:
 	return type == "trapdoor" and built and ammo == 0 and reload <= 0.0
 
 
-## Load with which the worker sets off for the storage.
-func trip() -> int:
-	return 4 if GROWS.has(type) else Dwarf.CARRY
+## Room that the goods take in a basket.
+static func weight(goods: Dictionary) -> int:
+	var n := 0
+	for k in goods:
+		n += goods[k] * WEIGHT.get(k, 1)
+	return n
+
+
+func put_out(goods: Dictionary) -> void:
+	for k in goods:
+		out[k] = out.get(k, 0) + goods[k]
 
 
 ## Goods the worker carries away from here.
@@ -149,11 +166,11 @@ func work_spot() -> Vector2i:
 
 
 func to_save() -> Dictionary:
-	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "make": make, "reload": reload, "kind": kind, "spent": spent, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
+	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "spent": spent, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
 
 
 static func from_save(d: Dictionary) -> Building:
 	var b := Building.new(d["type"], d["rect"])
-	for k in ["built", "progress", "stock", "batch", "make", "reload", "kind", "spent", "ammo", "refill", "bolts_on"]:
+	for k in ["built", "progress", "stock", "batch", "out", "pick", "picks", "make", "reload", "kind", "spent", "ammo", "refill", "bolts_on"]:
 		b.set(k, d.get(k, b.get(k)))
 	return b

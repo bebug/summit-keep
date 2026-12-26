@@ -3,14 +3,17 @@ extends RefCounted
 ## Hands out dig orders and construction sites. Every task goes to the dwarf who can be
 ## there first, by walking distance. Building sites and empty traps come before digging. A busy
 ## dwarf who will finish soon next to a task keeps it reserved, so nobody crosses the mountain
-## for it. The crews of bolt throwers help out while no elves are near.
+## for it. Dwarves whose workplace has nothing to do help out. Free dwarves also carry goods
+## between storages and workplaces; while there is something to dig, at most half of them do.
 
 const SITE_BONUS := 1000.0  ## construction comes before digging
+const ERRAND_BONUS := 600.0  ## so do goods that a workplace is waiting for
+const ERRAND_LOAD := 4  ## smaller piles are left to grow
 
 
-static func run(world: World, pick_tier: int, dwarves: Array, res: Dictionary) -> void:
-	var free := dwarves.filter(func(d: Dwarf): return not d.at_post() and d.supply == null)
-	if not free.any(func(d: Dwarf): return d.state == Dwarf.IDLE):
+static func run(world: World, game: Node, dwarves: Array, res: Dictionary) -> void:
+	var free := dwarves.filter(func(d: Dwarf): return d.is_free())
+	if not free.any(func(d: Dwarf): return d.can_take()):
 		return
 	var tasks := {}  # spot -> Array of order index (int) or Building
 	var sites := 0
@@ -26,16 +29,33 @@ static func run(world: World, pick_tier: int, dwarves: Array, res: Dictionary) -
 		elif b.refill and b.slack() and b.builder == null:
 			tasks.get_or_add(b.work_spot(), []).append(b)
 			sites += 1
+	var errands := 0
+	for b in world.buildings:
+		if not b.built:
+			continue
+		if b.worker and game.wants_goods(b):
+			tasks.get_or_add(b.work_spot(), []).append(["in", b, ERRAND_BONUS if b.stock == 0 else 0.0])
+			errands += 1
+		var pile := Building.weight(b.out)
+		if pile > 0 and b.porter == null and (pile >= ERRAND_LOAD or b.worker == null or not game.site_ready(b)):
+			tasks.get_or_add(b.work_spot(), []).append(["out", b, ERRAND_BONUS if pile >= Building.OUT_CAP * 0.6 else 0.0])
+			errands += 1
+	sites += errands
 	var keep: Building = world.keep_site
 	if keep and keep.builder == null:
 		tasks.get_or_add(keep.work_spot(), []).append(keep)
 		sites += 1
+	var best_pick := 0
+	for d: Dwarf in free:
+		best_pick = maxi(best_pick, d.tier)
+	var digging := false
 	for i: int in world.marked:
-		if world.claimed.has(i) or World.PICK_TIER[world.cell[i]] > pick_tier or not world.order_open(i):
+		if world.claimed.has(i) or World.PICK_TIER[world.cell[i]] > best_pick or not world.order_open(i):
 			continue
 		var s := world.job_spot(i % World.W, i / World.W)
 		if s.x >= 0:
 			tasks.get_or_add(s, []).append(i)
+			digging = true
 	if tasks.is_empty():
 		return
 	var offers := []  # [arrival time, dwarf, task]
@@ -43,12 +63,18 @@ static func run(world: World, pick_tier: int, dwarves: Array, res: Dictionary) -
 		_collect(world, d, tasks, free.size(), sites, offers)
 	offers.sort_custom(func(a, b): return a[0] < b[0])
 	var done := {}
+	var carriers := dwarves.filter(func(d: Dwarf): return d.supply != null or d.collecting != null).size()
+	var most := ceili((free.size() + carriers) * 0.5) if digging else dwarves.size()
 	for o in offers:
 		if done.has(o[1]) or done.has(o[2]):
 			continue
+		if o[2] is Array:
+			if carriers >= most:
+				continue
+			carriers += 1
 		done[o[1]] = true
 		done[o[2]] = true
-		if o[1].state == Dwarf.IDLE:
+		if o[1].can_take():
 			o[1].take(o[2])
 
 
@@ -67,6 +93,11 @@ static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites
 			if task is Building:
 				eta -= SITE_BONUS
 				sites -= 1
+			elif task is Array:
+				eta -= task[2]
+				sites -= 1
+			elif World.PICK_TIER[world.cell[task]] > d.tier:
+				continue
 			else:
 				want -= 1
 			offers.append([eta, d, task])
@@ -95,11 +126,15 @@ static func nearest_cell(world: World, from: Vector2i, targets: Array[Vector2i])
 	return Vector2i(-1, -1)
 
 
-## The dwarf without a workplace who is closest to the cell, or null.
+## The dwarf without a workplace who is closest to the cell, or null. Good picks stay with the diggers.
 static func nearest_free(world: World, dwarves: Array, cell: Vector2i) -> Dwarf:
 	var at := {}
+	var least := 9
 	for d: Dwarf in dwarves:
 		if d.home == null:
+			least = mini(least, d.tier)
+	for d: Dwarf in dwarves:
+		if d.home == null and d.tier == least:
 			at[d.cellp] = d
 	var seen := {cell: true}
 	var queue: Array[Vector2i] = [cell]

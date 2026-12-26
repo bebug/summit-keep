@@ -7,15 +7,16 @@ const BuildingsS := preload("res://src/buildings_view.gd")
 
 const BASE_CAP := 60
 const STORAGE_CAP := 60
-const START_DWARVES := 5
-const BEDS_PER_HOUSE := 2
+const START_DWARVES := 7
+const BEDS_PER_HOUSE := 3
+const KEEP_FREE := 3  ## finished workplaces only take a dwarf by themselves while more than this are free
 const DWARF_FOOD := 8
 ## Every stage of the keep adds this much.
 const KEEP_CAP := 30
 const KEEP_BEDS := 2
 const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on screen never hide the keep
 const AUTOSAVE_S := 120.0
-const SAVED := ["res", "pick_tier", "pick_speed", "pick_ordered", "keep_level", "clock"]
+const SAVED := ["res", "pick_queue", "keep_level", "clock"]
 
 ## What the scene starts with after a reload: {"load": data} or {"seed": number}.
 static var next_start := {}
@@ -30,17 +31,22 @@ var overlay: Node2D
 var dwarves: Array = []
 var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "food": 0,
 	"beams": 10, "blocks": 0, "iron": 0, "gears": 0, "boulders": 0, "bolts": 0}
-var pick_tier := 0
-var pick_speed := 1.0
+## The best pick of all dwarves. Setting it hands one to everybody.
+var pick_tier: int:
+	get:
+		return dwarves.reduce(func(n: int, d: Dwarf): return maxi(n, d.tier), 0)
+	set(v):
+		for d: Dwarf in dwarves:
+			d.tier = v
 var mode := "dig"
-var build_type := "storage"
+var build_type := ""  ## empty while the build tree is open
 var keep_level := 1  ## 1..Building.KEEP.size()
 var raid: Raid
 var menu: GameMenu
 var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
 var pan_dist := 0.0
-var pick_ordered := false  ## the next pick is paid for and waits for a forge
+var pick_queue := []  ## tiers of the picks that are paid for and wait for a forge
 var dwarf_layer: Node2D
 var selected: Building
 var dispatch_now := false
@@ -194,7 +200,9 @@ func _add_dwarf(c: Vector2i, look: int) -> Dwarf:
 func _restore_colony(d: Dictionary) -> void:
 	var fresh := res
 	for k: String in SAVED:
-		set(k, d[k])
+		set(k, d.get(k, get(k)))
+	if d.get("pick_ordered", false):
+		pick_queue = [d["pick_tier"] + 1]  # from the time when all dwarves shared one pick
 	res.merge(fresh)  # goods that are newer than the saved game
 	if d.has("raid"):
 		raid.restore(d["raid"])
@@ -210,7 +218,7 @@ func _restore_colony(d: Dictionary) -> void:
 			o.set_home(world.buildings[s["home"]])
 			o.home.worker = o
 		o.pack = s["pack"]
-		o.bringing = s["bringing"]
+		o.tier = s.get("tier", d.get("pick_tier", 0))
 
 
 func save_game(path := SaveGame.MANUAL) -> bool:
@@ -265,6 +273,7 @@ func _auto_plan() -> void:
 
 func set_mode(m: String) -> void:
 	mode = m
+	build_type = ""
 	drag_from = Vector2i(-1, -1)
 	if m != "dig":
 		selected = null
@@ -358,6 +367,11 @@ func demolish(b: Building) -> void:
 		var used: Dictionary = Building.RECIPES[b.type][b.batch]["in"]
 		for k in used:
 			back[k] = back.get(k, 0) + used[k] * b.stock
+	for k in b.out:
+		back[k] = back.get(k, 0) + b.out[k]
+	pick_queue.append_array(b.picks)
+	if b.pick > 0:
+		pick_queue.append(b.pick)
 	if Building.AMMO.has(b.type):
 		var kind: String = Building.AMMO[b.type]["res"]
 		back[kind] = back.get(kind, 0) + b.ammo
@@ -365,10 +379,14 @@ func demolish(b: Building) -> void:
 	add_gain(back, Vector2(b.work_spot()) * World.CELL)
 
 
-## True if a dwarf has something to do at this building.
+## True if the next batch can be made right now.
 func site_ready(b: Building) -> bool:
 	if not b.built:
 		return true
+	if b.type == "forge":
+		return b.stock > 0 or b.pick > 0 or not pick_queue.is_empty() or _wants_bolts(b)
+	if Building.weight(b.out) >= Building.OUT_CAP:
+		return false
 	if Building.RECIPES.has(b.type):
 		return b.stock > 0 and res[b.makes()] < cap()
 	if Building.GROWS.has(b.type):
@@ -380,37 +398,44 @@ func site_ready(b: Building) -> bool:
 			return not b.spent and res[World.ORE_KEY[b.kind]] < cap()
 		"thrower":
 			return b.ammo > 0 and raid.target(b) != null
-		"forge":
-			return b.stock > 0 or _pick_waits_for(b) or _wants_bolts(b)
 	return false
 
 
-## Only one forge works on an ordered pick.
-func _pick_waits_for(b: Building) -> bool:
-	return pick_ordered and not world.buildings.any(func(o: Building):
-		return o != b and o.type == "forge" and o.built and o.stock == 0 and o.progress > 0.0)
+## True if the worker should stay at the workplace, even if they have to wait a moment.
+func has_work(b: Building) -> bool:
+	if b.type == "thrower":
+		return not raid.quiet()
+	if b.type == "forge":
+		return site_ready(b)
+	if b.type == "mine" and b.spent or res[b.makes()] >= cap():
+		return false
+	return not Building.RECIPES.has(b.type) or b.stock > 0 or b.supplier != null or next_recipe(b) >= 0
 
 
 func _wants_bolts(b: Building) -> bool:
-	return b.bolts_on and can_afford(Building.BOLT_COST) and res["bolts"] < Building.BOLT_STOCK
+	return b.bolts_on and can_afford(Building.BOLT_COST) and res["bolts"] < Building.BOLT_STOCK and Building.weight(b.out) < Building.OUT_CAP
 
 
 ## Called when the worker arrives.
 func start_site(b: Building) -> bool:
 	if not site_ready(b):
 		return false
-	if b.built and b.type == "forge" and b.stock == 0 and b.progress == 0.0 and not _pick_waits_for(b):
-		_pay(Building.BOLT_COST)
-		b.stock = 1
+	if b.built and b.type == "forge" and b.stock == 0 and b.pick == 0:
+		if not pick_queue.is_empty():
+			b.pick = pick_queue.pop_front()
+		else:
+			_pay(Building.BOLT_COST)
+			b.stock = 1
 	return true
 
 
-## True if the worker should fetch input from a storage.
+## True if somebody should fetch input for this workplace.
 func wants_goods(b: Building) -> bool:
-	return Building.RECIPES.has(b.type) and b.stock == 0 and next_recipe(b) >= 0
+	return Building.RECIPES.has(b.type) and b.stock <= Building.TRIP and b.supplier == null and next_recipe(b) >= 0
 
 
 ## The recipe to work on: of those the player allows, the one whose product is scarcest. -1 for none.
+## While input for another recipe waits, that is used up first.
 func next_recipe(b: Building) -> int:
 	var best := -1
 	var least := 1.0
@@ -420,7 +445,7 @@ func next_recipe(b: Building) -> int:
 		if (b.make < 0 or b.make == k) and full < least and _can_use(Building.RECIPES[b.type][k]["in"]):
 			best = k
 			least = full
-	return best
+	return best if b.stock == 0 or best == b.batch else -1
 
 
 func stock_limit(k: String) -> int:
@@ -448,29 +473,32 @@ func nearest_depot(from: Vector2i) -> Vector2i:
 	return Dispatcher.nearest_cell(world, from, depots())
 
 
-## A dwarf stands at a storage: empty the basket, and load input for their workplace.
+## A dwarf stands at a storage and empties the basket.
 func unload(d: Dwarf) -> void:
 	add_gain(d.pack, d.position + Vector2(-20, -24))
 	d.pack = {}
-	if d.home == null or not wants_goods(d.home):
-		return
-	d.home.batch = next_recipe(d.home)
-	var goods: Dictionary = Building.RECIPES[d.home.type][d.home.batch]["in"]
-	while d.bringing < Building.TRIP and _can_use(goods):
+
+
+## Fills the basket for a trap or a workplace. False if there is nothing to bring.
+func load_goods(d: Dwarf, b: Building) -> bool:
+	if Building.AMMO.has(b.type):
+		var kind: String = Building.AMMO[b.type]["res"]
+		var n := mini(mini(b.basket(), b.ammo_room()), res[kind])
+		if n > 0:
+			res[kind] -= n
+			d.put_in_pack({kind: n})
+		return n > 0
+	d.batches = 0
+	var k := next_recipe(b)
+	if k < 0:
+		return false
+	b.batch = k
+	var goods: Dictionary = Building.RECIPES[b.type][k]["in"]
+	while d.batches < Building.TRIP and _can_use(goods):
 		_pay(goods)
 		d.put_in_pack(goods)
-		d.bringing += 1
-
-
-## Fills the basket for a trap. False if there is nothing to bring.
-func load_ammo(d: Dwarf, b: Building) -> bool:
-	var kind: String = Building.AMMO[b.type]["res"]
-	var n := mini(mini(b.basket(), b.ammo_room()), res[kind])
-	if n <= 0:
-		return false
-	res[kind] -= n
-	d.put_in_pack({kind: n})
-	return true
+		d.batches += 1
+	return d.batches > 0
 
 
 func cell_dug(c: Vector2i) -> void:
@@ -479,8 +507,8 @@ func cell_dug(c: Vector2i) -> void:
 		overlay.add_pop(Vector2(c) * World.CELL + Vector2(-20, -10), World.ORE_NAME[kind] + " vein found!", Color(1.0, 0.9, 0.6), 4.0)
 
 
-## `who` finished the work and takes the goods.
-func finish_site(b: Building, who: Dwarf) -> void:
+## Goods stay at the workplace until somebody carries them away.
+func finish_site(b: Building, _who: Dwarf) -> void:
 	var pos := Vector2(b.work_spot()) * World.CELL + Vector2(-8, -24)
 	b.progress = 0.0
 	if b == world.keep_site:
@@ -498,19 +526,21 @@ func finish_site(b: Building, who: Dwarf) -> void:
 		b.built = true
 		if b.type == "trapdoor":
 			b.ammo = 1
-		overlay.add_pop(pos, b.title() + (": assign a dwarf" if b.needs_worker() else " finished"), Color(1.0, 0.9, 0.6))
+		if b.needs_worker() and dwarves.filter(func(d: Dwarf): return d.home == null).size() > KEEP_FREE:
+			assign_worker(b)
+		overlay.add_pop(pos, b.title() + (": assign a dwarf" if b.needs_worker() and b.worker == null else " finished"), Color(1.0, 0.9, 0.6))
 		return
 	if Building.RECIPES.has(b.type):
 		b.stock -= 1
-		who.put_in_pack(Building.RECIPES[b.type][b.batch]["out"])
+		b.put_out(Building.RECIPES[b.type][b.batch]["out"])
 	elif Building.GROWS.has(b.type):
-		who.put_in_pack(Building.GROWS[b.type])
+		b.put_out(Building.GROWS[b.type])
 	match b.type:
 		"trapdoor":
 			b.ammo = 1
 		"mine":
 			var got := world.mine_vein(b.rect, Building.MINE_YIELD[b.kind])
-			who.put_in_pack({World.ORE_KEY[b.kind]: got})
+			b.put_out({World.ORE_KEY[b.kind]: got})
 			if world.vein_in(b.rect)["left"] == 0:
 				b.spent = true
 				release_worker(b)
@@ -518,14 +548,12 @@ func finish_site(b: Building, who: Dwarf) -> void:
 		"thrower":
 			raid.shoot(b)
 		"forge":
-			if b.stock > 0:
+			if b.pick > 0:
+				b.picks.append(b.pick)
+				b.pick = 0
+			elif b.stock > 0:
 				b.stock = 0
-				who.put_in_pack({"bolts": Building.BOLT_BATCH})
-				return
-			pick_ordered = false
-			pick_tier += 1
-			pick_speed += 0.25
-			overlay.add_pop(pos, World.PICK_NAME[pick_tier] + " ready", Color(1.0, 0.9, 0.6))
+				b.put_out({"bolts": Building.BOLT_BATCH})
 
 
 func assign_worker(b: Building) -> void:
@@ -594,14 +622,50 @@ func _start_keep_site(type := "keep") -> void:
 	world.keep_site = Building.new(type, Rect2i(world.depot(), Vector2i.ONE))
 
 
-func order_pick() -> void:
-	if can_order_pick():
-		_pay(Building.PICK_COST[pick_tier])
-		pick_ordered = true
+## Dwarves whose pick is worse than this and for whom none is on the way.
+func picks_missing(tier: int) -> int:
+	var n := dwarves.filter(func(d: Dwarf): return d.tier < tier and not (d.pick_from and d.pick_new >= tier)).size()
+	var coming := pick_queue.duplicate()
+	for b in world.buildings:
+		coming.append_array(b.picks)
+		coming.append(b.pick)
+	for d: Dwarf in dwarves:
+		if d.pick_from:
+			coming.erase(d.pick_new)
+	return n - coming.filter(func(t: int): return t >= tier).size()
 
 
-func can_order_pick() -> bool:
-	return pick_tier < Building.PICK_COST.size() and not pick_ordered and count_built("forge") > 0 and can_afford(Building.PICK_COST[pick_tier])
+## Every order is one pick for one dwarf. The next better kind needs somebody who has the one before.
+func order_pick(tier: int) -> void:
+	if can_order_pick(tier):
+		_pay(Building.PICK_COST[tier])
+		pick_queue.append(tier)
+
+
+func can_order_pick(tier: int) -> bool:
+	return pick_tier >= tier - 1 and count_built("forge") > 0 and picks_missing(tier) > 0 and can_afford(Building.PICK_COST[tier])
+
+
+## Tells dwarves about finished picks: diggers first, then miners, then everybody else.
+func _hand_out_picks() -> void:
+	for b in world.buildings:
+		for tier: int in b.picks:
+			if b.picks.count(tier) <= dwarves.filter(func(d: Dwarf): return d.pick_from == b and d.pick_new == tier).size():
+				continue
+			var best: Dwarf = null
+			var least := 999
+			for d: Dwarf in dwarves:
+				var rank := d.tier * 10 + (0 if d.home == null else (1 if d.home.type in ["mine", "quarry"] else 2))
+				if d.tier < tier and d.pick_from == null and rank < least:
+					best = d
+					least = rank
+			if best:
+				best.pick_from = b
+				best.pick_new = tier
+
+
+func got_pick(d: Dwarf) -> void:
+	overlay.add_pop(d.position + Vector2(-30, -24), "%s has a %s" % [d.dname, World.PICK_NAME[d.tier].to_lower()], Color(1.0, 0.9, 0.6))
 
 
 func _update_colony(dt: float) -> void:
@@ -609,7 +673,8 @@ func _update_colony(dt: float) -> void:
 	if dispatch_now or dispatch_t <= 0.0:
 		dispatch_now = false
 		dispatch_t = 0.3
-		Dispatcher.run(world, pick_tier, dwarves, res)
+		_hand_out_picks()
+		Dispatcher.run(world, self, dwarves, res)
 	if dwarves.size() < beds() and res["food"] >= DWARF_FOOD:
 		res["food"] -= DWARF_FOOD
 		_spawn_dwarf()
@@ -670,7 +735,7 @@ func _build_click() -> void:
 	if build_type == "floor":
 		drag_from = hover
 		drag_to = hover
-	elif world.get_c(hover.x, hover.y) != World.TUNNEL:
+	elif build_type == "" or world.get_c(hover.x, hover.y) != World.TUNNEL:
 		set_mode("dig")
 	elif try_build() and not Input.is_key_pressed(KEY_SHIFT):
 		set_mode("dig")
@@ -768,7 +833,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_X:
 				set_mode("cancel")
 			KEY_B:
-				set_mode("build")
+				set_mode("dig" if mode == "build" and build_type == "" else "build")
 			KEY_ESCAPE:
 				if mode == "dig" and selected == null:
 					menu.show_pause()
@@ -799,7 +864,7 @@ func _building_info(b: Building) -> String:
 			s = "Limit per resource: %d" % cap()
 		"house":
 			s = "Dwarves %d, beds %d.  Next dwarf: %d food" % [dwarves.size(), beds(), DWARF_FOOD]
-		"farm", "grove":
+		"farm", "grove", "quarry":
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
 		"trapdoor":
 			s = "Ready" if b.ammo > 0 else ("Waits for a dwarf to wind it up" if b.refill else "Not wound up")
@@ -810,10 +875,10 @@ func _building_info(b: Building) -> String:
 		"mine":
 			s = "The vein is empty" if b.spent else "%d %s left" % [world.vein_in(b.rect)["left"], Hud.RES_LABEL[World.ORE_KEY[b.kind]].to_lower()]
 		"forge":
-			if b.stock > 0:
+			if b.pick > 0:
+				s = "Working on: " + World.PICK_NAME[b.pick]
+			elif b.stock > 0:
 				s = "Making bolts"
-			elif pick_ordered:
-				s = "Working on: " + World.PICK_NAME[pick_tier + 1]
 			elif b.bolts_on:
 				s = "Enough bolts in store" if res["bolts"] >= Building.BOLT_STOCK else "Bolts need " + cost_text(Building.BOLT_COST)
 			else:
@@ -853,8 +918,8 @@ func _cell_info(c: Vector2i) -> String:
 		if world.ore[i] > 0:
 			s += " with " + World.ORE_NAME[world.ore[i]]
 		var need: int = World.PICK_TIER[t]
-		var ok := "" if need <= pick_tier else "  (you lack it)"
-		return s + "\nDig %.1f s  -  needs %s%s" % [World.DIG_TIME[t] / pick_speed, World.PICK_NAME[need], ok]
+		var ok := "" if need <= pick_tier else "  (nobody has it)"
+		return s + "\nDig %.1f s  -  needs %s%s" % [World.DIG_TIME[t] / (1.0 + Dwarf.PICK_BONUS * pick_tier), World.PICK_NAME[need], ok]
 	if t == World.TUNNEL and world.vein[i] > 0:
 		return "%s vein, %d left in this spot\nBuild a mine on it" % [World.ORE_NAME[world.vein[i]], world.rich[i]]
 	if world.has_fit(c, World.BEAM):
@@ -893,14 +958,14 @@ func _process(dt: float) -> void:
 	sky_mat.set_shader_parameter("screen", vp)
 	var busy := 0
 	for d in dwarves:
-		if d.state != Dwarf.IDLE:
+		if d.state != Dwarf.IDLE and not d.strolling:
 			busy += 1
 	if frame % 6 == 0:
 		var too_hard := 0
 		for i in world.marked:
 			if World.PICK_TIER[world.cell[i]] > pick_tier:
 				too_hard += 1
-		var st := "Dwarves %d/%d busy   Orders %d   %s" % [busy, dwarves.size(), world.marked.size(), World.PICK_NAME[pick_tier]]
+		var st := "Dwarves %d/%d busy   Orders %d   Best: %s" % [busy, dwarves.size(), world.marked.size(), World.PICK_NAME[pick_tier]]
 		if too_hard > 0:
 			st += "\n%d orders need a better pick" % too_hard
 		hud.refresh(res, st, _cell_info(hover))

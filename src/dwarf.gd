@@ -11,6 +11,27 @@ const CLIMB_TIME := STEP_TIME / CLIMB_FACTOR
 const CARRY := 8  ## units that fit into the basket
 const BUILD_TIME := 0.35  ## seconds to put up one ladder or plank
 
+const PATIENCE := 2.5  ## seconds a worker waits for a carrier before going themselves
+const PICK_BONUS := 0.25  ## speed gained per pick tier
+const PICK_PIC := ["pickaxe_0", "pickaxe", "pickaxe_2", "pickaxe_3"]
+## The digger's helmet shows the pick from afar: leather, iron, blue steel, crystal.
+const HELMET := [Color(0.72, 0.56, 0.42), Color(1.0, 1.0, 1.0), Color(0.55, 0.72, 1.15), Color(0.50, 1.15, 1.15)]
+## Look of the professions, by workplace: tool, how it moves, tunic, and apron if there is one.
+const JOBS := {
+	"mine": {"name": "Miner", "tool": "pick", "move": "swing", "tunic": Color(0.80, 0.52, 0.22)},
+	"quarry": {"name": "Quarryman", "tool": "hammer", "move": "swing", "tunic": Color(0.62, 0.60, 0.58)},
+	"farm": {"name": "Farmer", "tool": "hoe", "move": "swing", "tunic": Color(0.42, 0.66, 0.86)},
+	"grove": {"name": "Woodcutter", "tool": "axe", "move": "swing", "tunic": Color(0.40, 0.62, 0.30)},
+	"sawmill": {"name": "Sawyer", "tool": "saw", "move": "stir", "tunic": Color(0.86, 0.62, 0.34), "apron": Color(0.62, 0.40, 0.24)},
+	"stonecutter": {"name": "Stonecutter", "tool": "hammer", "move": "swing", "tunic": Color(0.72, 0.74, 0.80), "apron": Color(0.95, 0.93, 0.88)},
+	"smelter": {"name": "Smelter", "tool": "tongs", "move": "stir", "tunic": Color(0.80, 0.36, 0.20), "apron": Color(0.36, 0.26, 0.24)},
+	"forge": {"name": "Smith", "tool": "hammer", "move": "swing", "tunic": Color(0.90, 0.88, 0.82), "apron": Color(0.48, 0.30, 0.20)},
+	"workshop": {"name": "Mechanic", "tool": "wrench", "move": "stir", "tunic": Color(0.36, 0.50, 0.78), "apron": Color(0.80, 0.66, 0.36)},
+	"thrower": {"name": "Gunner", "tool": "", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},
+	"pitch": {"name": "Pitch cooker", "tool": "ladle", "move": "stir", "tunic": Color(0.34, 0.30, 0.36), "apron": Color(0.70, 0.42, 0.22)},
+	"powder": {"name": "Powder maker", "tool": "ladle", "move": "stir", "tunic": Color(0.56, 0.36, 0.68), "apron": Color(0.92, 0.84, 0.42)},
+}
+
 const NAMES := ["Grimma", "Torvik", "Baela", "Hodd", "Runa", "Kesk", "Ulla", "Brann", "Sigga", "Dorn"]
 
 var world: World
@@ -37,10 +58,19 @@ var climbing := false
 var look := 0  ## decides name and colours
 var pack := {}  ## goods in the basket
 var hauling := false  ## on the way to a storage
-var bringing := 0  ## batches of input for our workplace in the basket
+var tier := 0  ## our own pick
+var pick_from: Building  ## forge where a new pick waits for us
+var pick_new := 0
+var fetching_pick := false
+var batches := 0  ## input for a workplace in the basket
+var collecting: Building  ## workplace whose goods we carry away
+var strolling := false  ## off duty
+var rest_t := 1.0
+var mug := false
+var patience := 0.0
 var idle_t := 0.0
-var supply: Building  ## trap we fetch ammunition for
-var delivering := false  ## the ammunition is in the basket
+var supply: Building  ## trap or workplace we fetch goods for
+var delivering := false  ## they are in the basket
 
 
 func setup(w: World, g: Node, c: Vector2i, n: int) -> void:
@@ -73,16 +103,23 @@ func _process(dt: float) -> void:
 		state = FALL
 	match state:
 		IDLE:
-			if at_post():
+			if pick_from:
+				_fetch_pick()
+			elif at_post():
+				rest_t = 1.0
 				think -= dt
 				if think <= 0.0:
 					think = 0.2
 					_tend_home()
 			else:
 				idle_t += dt
-				if idle_t > 0.35 and not pack.is_empty():
-					idle_t = 0.0
-					_haul()
+				rest_t -= dt
+				if not pack.is_empty():
+					if idle_t > 0.35:
+						idle_t = 0.0
+						_haul()
+				elif rest_t <= 0.0:
+					_stroll()
 		WALK:
 			_walk(dt)
 		WORK:
@@ -91,6 +128,9 @@ func _process(dt: float) -> void:
 			_fall(dt)
 	if state != IDLE:
 		idle_t = 0.0
+		if not strolling:
+			rest_t = 1.0
+			mug = false
 	climbing = state == FALL or (state == WALK and not path.is_empty() and path[0].x == cellp.x)
 	queue_redraw()
 
@@ -104,6 +144,11 @@ func _release() -> void:
 	site = null
 	hauling = false
 	delivering = false
+	strolling = false
+	fetching_pick = false
+	if collecting and collecting.porter == self:
+		collecting.porter = null
+	collecting = null
 	if supply and supply.supplier == self:
 		supply.supplier = null
 	supply = null
@@ -112,6 +157,12 @@ func _release() -> void:
 func _job_valid() -> bool:
 	if hauling:
 		return true
+	if strolling:
+		return not at_post() and pick_from == null
+	if fetching_pick:
+		return pick_from != null and world.buildings.has(pick_from)
+	if collecting:
+		return world.buildings.has(collecting)
 	if delivering:
 		return world.buildings.has(supply)
 	if site:
@@ -119,12 +170,27 @@ func _job_valid() -> bool:
 	return job >= 0 and world.marked.has(job)
 
 
-## Takes a dig order (cell index) or a construction site.
+func is_free() -> bool:
+	return not at_post() and supply == null and collecting == null and pick_from == null
+
+
+func can_take() -> bool:
+	return state == IDLE or strolling
+
+
+## Takes a dig order (cell index), a construction site, or an errand: ["in" or "out", workplace].
 func take(task: Variant) -> void:
+	if task is Array:
+		if task[0] == "in":
+			_bring_to(task[1])
+		elif load_size() >= CARRY:
+			_haul()
+		elif _go(task[1].work_spot()):
+			collecting = task[1]
+			collecting.porter = self
+		return
 	if task is Building and task.built and Building.AMMO.has(task.type):
-		_haul()
-		if hauling:
-			_supply(task)
+		_bring_to(task)
 	elif task is Building:
 		if _go(task.work_spot()):
 			site = task
@@ -136,17 +202,17 @@ func take(task: Variant) -> void:
 
 ## Where and in how many seconds this dwarf can start something new.
 func free_cell() -> Vector2i:
-	return path[-1] if state == WALK and not path.is_empty() else cellp
+	return path[-1] if state == WALK and not strolling and not path.is_empty() else cellp
 
 
 func free_in() -> float:
-	if state == IDLE or state == FALL:
+	if state == IDLE or state == FALL or strolling:
 		return 0.0
 	var left := 0.0
 	if site:
 		left = site.work_need() - site.progress
 	elif job >= 0:
-		left = world.order_time(job) / game.pick_speed - (work_t if state == WORK else 0.0)
+		left = world.order_time(job) / dig_speed() - (work_t if state == WORK else 0.0)
 	if state == WALK:
 		left += path.size() * CLIMB_TIME
 	return maxf(left, 0.0)
@@ -155,49 +221,86 @@ func free_in() -> float:
 ## Assigns the dwarf to a building for good; null sends them back to digging.
 func set_home(b: Building) -> void:
 	home = b
-	bringing = 0
+	patience = 0.0
 	_release()
 	if state == WORK:
 		state = IDLE
 
 
-## True while the workplace needs us. Bolt throwers only do when elves are near.
+func dig_speed() -> float:
+	return 1.0 + PICK_BONUS * tier
+
+
+## True while the workplace has something to do. Otherwise we help the others.
 func at_post() -> bool:
-	return home != null and not (home.type == "thrower" and game.raid.quiet())
+	return home != null and game.has_work(home)
 
 
-## An assigned dwarf walks to their building and works whenever there is something to do.
+## An assigned dwarf works at their building. Others bring the input and carry the goods away;
+## if nobody comes for a while, they do it themselves.
 func _tend_home() -> void:
-	var there := cellp == home.work_spot()
-	if bringing > 0:
-		if there:
-			home.stock += bringing
-			bringing = 0
-			pack.clear()
-	elif not pack.is_empty() and (load_size() >= home.trip() or has_foreign_goods() or not game.site_ready(home)):
+	if not pack.is_empty():
 		_haul()
-		return
-	elif game.wants_goods(home):
-		_haul()
-		return
-	if cellp != home.work_spot():
+	elif cellp != home.work_spot():
 		if _go(home.work_spot()):
 			site = home
 	elif game.site_ready(home):
+		patience = 0.0
 		site = home
 		_start_work()
+	else:
+		patience += 0.2
+		if patience < PATIENCE:
+			return
+		patience = 0.0
+		if Building.weight(home.out) >= Building.OUT_CAP:
+			if home.porter == null:
+				_take_goods(home)
+		elif game.wants_goods(home):
+			_bring_to(home)
+
+
+## Off duty: walks somewhere and has a drink.
+func _stroll() -> void:
+	rest_t = randf_range(2.0, 6.0)
+	mug = false
+	var spots: Array[Vector2i] = [world.depot() + Vector2i(randi_range(-4, 4), 0)]
+	for b in world.buildings:
+		if b.built and b.type in ["house", "storage", "farm"]:
+			spots.append(b.work_spot() + Vector2i(randi_range(-1, 1), 0))
+	var to: Vector2i = spots.pick_random()
+	if world.get_c(to.x, to.y) == World.TUNNEL and world.supported(to) and _go(to):
+		strolling = true
+
+
+func _fetch_pick() -> void:
+	if not world.buildings.has(pick_from) or not pick_from.picks.has(pick_new) or not _go(pick_from.work_spot()):
+		pick_from = null
+		return
+	fetching_pick = true
+
+
+## Walks to a storage first, then with the goods to the workplace or trap.
+func _bring_to(b: Building) -> void:
+	_haul()
+	if hauling:
+		_supply(b)
+
+
+## Fills the basket at a workplace and carries it to a storage.
+func _take_goods(b: Building) -> void:
+	for k: String in b.out.keys():
+		var n := mini(b.out[k], (CARRY - load_size()) / Building.WEIGHT.get(k, 1))
+		if n > 0:
+			put_in_pack({k: n})
+			b.out[k] -= n
+			if b.out[k] == 0:
+				b.out.erase(k)
+	_haul()
 
 
 func load_size() -> int:
-	var n := 0
-	for k in pack:
-		n += pack[k] * Building.WEIGHT.get(k, 1)
-	return n
-
-
-## Goods from an earlier job, which would only be carried around at the workplace.
-func has_foreign_goods() -> bool:
-	return pack.keys().any(func(k: String): return k != home.makes())
+	return Building.weight(pack)
 
 
 func put_in_pack(gain: Dictionary) -> void:
@@ -221,9 +324,14 @@ func _go(spot: Vector2i) -> bool:
 	var p := world.astar.get_id_path(cellp, spot)
 	if p.is_empty() and cellp != spot:
 		return false
+	# called off between two cells while strolling: go back first unless the way leads on
+	var next := path[0] if state == WALK and not path.is_empty() else cellp
 	path.clear()
 	for k in range(1, p.size()):
 		path.append(p[k])
+	strolling = false
+	if next != cellp and (path.is_empty() or path[0] != next):
+		path.push_front(cellp)
 	step_ready = false
 	build_t = 0.0
 	state = WALK
@@ -255,7 +363,7 @@ func _walk(dt: float) -> void:
 		return
 	if not step_ready:
 		step_ready = true
-		if world.prepare_step(cellp, path[0]):
+		if path[0] != cellp and world.prepare_step(cellp, path[0]):
 			build_t = BUILD_TIME
 			return
 	var target := _cell_pos(path[0])
@@ -276,12 +384,40 @@ func _walk(dt: float) -> void:
 
 
 func _start_work() -> void:
+	if strolling:
+		_release()
+		state = IDLE
+		mug = randf() < 0.6
+		return
+	if fetching_pick:
+		if pick_from.picks.has(pick_new):
+			pick_from.picks.erase(pick_new)
+			tier = pick_new
+			game.got_pick(self)
+		pick_from = null
+		_release()
+		state = IDLE
+		game.dispatch_now = true
+		return
+	if collecting:
+		var from := collecting
+		_release()
+		state = IDLE
+		_take_goods(from)
+		return
 	if delivering:
-		for k in pack:
-			supply.ammo += pack[k]
+		var b := supply
+		if Building.AMMO.has(b.type):
+			for k in pack:
+				b.ammo += pack[k]
+		else:
+			b.stock += batches
 		pack = {}
 		_release()
 		state = IDLE
+		if self != b.worker and b.porter == null and not b.out.is_empty():
+			_take_goods(b)  # no way back with an empty basket
+			return
 		think = 0.0
 		game.dispatch_now = true
 		return
@@ -290,7 +426,7 @@ func _start_work() -> void:
 		_release()
 		game.unload(self)
 		state = IDLE
-		if trap and world.buildings.has(trap) and game.load_ammo(self, trap) and _go(trap.work_spot()):
+		if trap and world.buildings.has(trap) and game.load_goods(self, trap) and _go(trap.work_spot()):
 			_supply(trap)
 			delivering = true
 			return
@@ -313,7 +449,7 @@ func _start_work() -> void:
 	if dig_dir.x != 0:
 		facing = dig_dir.x
 	work_t = 0.0
-	work_need = world.order_time(job) / game.pick_speed
+	work_need = world.order_time(job) / dig_speed()
 	state = WORK
 
 
@@ -323,7 +459,7 @@ func _work(dt: float) -> void:
 		state = IDLE
 		return
 	if site:
-		site.progress += dt
+		site.progress += dt * (dig_speed() if site.built and site.type in ["mine", "quarry"] else 1.0)
 		if not site.built and fmod(anim, 0.42) < dt:
 			game.spawn_chips(position + Vector2(facing * 8.0, -8.0), World.MANTLE, 2)
 		if site.progress >= site.work_need():
@@ -368,17 +504,27 @@ func _part(name: String, at: Vector2, pivot := Vector2.ZERO, ang := 0.0, tint :=
 func _arm(at: Vector2, ang: float, tool: String) -> void:
 	if tool != "":
 		_part(tool, at, SHOULDER, ang)
-	_part("sleeve", at, SHOULDER, ang, tunic)
+	_part("sleeve", at, SHOULDER, ang, JOBS[home.type]["tunic"] if home else tunic)
 	_part("hand", at, SHOULDER, ang)
 
 
 func tool_is_hammer() -> bool:
 	if site:
-		return not (site.built and site.type in ["mine", "grove"])
+		return not (site.built and site.type == "mine")
 	return job >= 0 and world.cell[job] == World.TUNNEL
 
 
+## Tool in the hand. At work it is the one for the task, otherwise the one of the profession.
+func _tool() -> String:
+	var name: String = JOBS[home.type]["tool"] if home else "pick"
+	if state == WORK and not (site and site == home and site.built):
+		name = "hammer" if tool_is_hammer() else "pick"
+	return PICK_PIC[tier] if name == "pick" else name
+
+
 func _draw() -> void:
+	var look_of: Dictionary = JOBS[home.type] if home else {}
+	var cloth: Color = look_of.get("tunic", tunic)
 	var walking := state == WALK
 	var stride := sin(anim * 12.0) * 0.55 if walking else 0.0
 	var by := Vector2(0, -absf(sin(anim * 12.0)) * 1.1 if walking else sin(anim * 2.0) * 0.25)
@@ -394,22 +540,31 @@ func _draw() -> void:
 				most = k
 		_part("load", by, Vector2.ZERO, 0.0, Hud.RES_COL[most].lightened(0.25))
 		_part("basket", by)
-	_part("tunic", by, Vector2.ZERO, 0.0, tunic)
+	_part("tunic", by, Vector2.ZERO, 0.0, cloth)
+	if look_of.has("apron"):
+		_part("apron", by, Vector2.ZERO, 0.0, look_of["apron"])
 	_part("belt", by)
 	_part("head", by)
+	if home:
+		_part("hat_" + home.type, by)
+	else:
+		_part("hat_digger", by, Vector2.ZERO, 0.0, HELMET[tier])
 	_part("beard", by, Vector2(1.5, -10), sin(anim * 2.6) * 0.04, beard)
 	if climbing:
 		_arm(by, -1.25 - sin(anim * 9.0) * 0.35, "")
-	elif state == WORK and site and site.built and site.type in ["farm", "thrower"]:
-		_arm(by, 0.2 + sin(anim * 5.0) * 0.25, "")  # tending the mushrooms by hand
+	elif state == WORK and site and site == home and look_of["move"] == "stir":
+		_arm(by, 0.2 + sin(anim * 5.0) * 0.25, _tool())
 	elif state == WORK:
 		var aim := clampf(dig_dir.y, -1, 1) * 0.6
-		_arm(by, aim - 1.1 + 1.7 * absf(sin(anim * 6.5)), "hammer" if tool_is_hammer() else "pickaxe")
+		_arm(by, aim - 1.1 + 1.7 * absf(sin(anim * 6.5)), _tool())
+	elif mug and state == IDLE:
+		_arm(by, -0.15 - 0.75 * maxf(sin(anim * 1.4), 0.0), "mug")
 	else:
-		_arm(by, 0.75 - stride * 0.3, "pickaxe")
+		_arm(by, 0.75 - stride * 0.3, _tool())
 	draw_set_transform(Vector2.ZERO)
-	Art.put_glow(self, Vector2(3.6 * facing, -14.6) + by, 9.0, Color(1.0, 0.86, 0.45, 0.35))
+	if home == null or home.type == "mine":
+		Art.put_glow(self, Vector2(3.6 * facing, -14.6) + by, 9.0, Color(1.0, 0.86, 0.45, 0.35))
 
 
 func to_save() -> Dictionary:
-	return {"cell": cellp, "look": look, "pack": pack.duplicate(), "bringing": bringing, "home": world.buildings.find(home)}
+	return {"cell": cellp, "look": look, "pack": pack.duplicate(), "tier": tier, "home": world.buildings.find(home)}
