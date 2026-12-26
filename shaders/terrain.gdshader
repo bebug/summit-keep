@@ -55,11 +55,22 @@ bool sky_at(sampler2D tx, vec2 c) {
 
 const int GRASS = 8;
 const int ORE = 9;
+const vec3 VEIN[5] = { vec3(0.0), vec3(0.10, 0.09, 0.13), vec3(0.62, 0.27, 0.13), vec3(0.95, 0.66, 0.16), vec3(0.22, 0.68, 0.80) };
 const float TILE = 16.0;  // cells per painted tile
 
 // Rock types 1..8 use the layers 0..7.
 vec3 painted(sampler2DArray tx, int layer, vec2 p, vec2 dx, vec2 dy) {
 	return textureGrad(tx, vec3(p / TILE, float(layer)), dx / TILE, dy / TILE).rgb;
+}
+
+// Lumps of one ore cell, mirrored at random.
+vec4 lumps(sampler2DArray tx, int kind, vec2 q, vec2 dx, vec2 dy) {
+	vec2 cp = floor(q);
+	vec2 f = q - cp;
+	if (h21(cp + 3.0) > 0.5) f.x = 1.0 - f.x;
+	if (h21(cp + 5.0) > 0.5 && kind != 4) f.y = 1.0 - f.y;
+	vec2 quarter = vec2(float((kind - 1) % 2), float((kind - 1) / 2));
+	return textureGrad(tx, vec3((quarter + clamp(f, 0.01, 0.99)) * 0.5, float(ORE)), dx * 0.5, dy * 0.5);
 }
 
 void fragment() {
@@ -155,6 +166,25 @@ void fragment() {
 	} else if (t == 7) {
 		// hewn back wall, sunk behind the rock around it
 		vec3 base = painted(art, 6, p, px, py) * wash * 0.78;
+		// uncovered vein: a band of ore in the wall with lumps sticking out
+		ivec4 vc = C(TEXTURE, q);
+		ivec4 around[4] = { c00, c10, c01, c11 };
+		float w_vein = 0.0;
+		int kind = 0;
+		for (int i = 0; i < 4; i++) {
+			if (around[i].r == 7 && around[i].g > 0) { w_vein += bil[i]; kind = around[i].g; }
+		}
+		if (kind > 0) {
+			float streak = smoothstep(0.35, 0.6, fbm(vec2(p.x * 0.7 + p.y * 0.9, p.y * 2.6 - p.x * 1.2)) + dab * 0.5);
+			float band = smoothstep(0.42, 0.56, w_vein + dab * 0.3);
+			base = mix(base, VEIN[kind] * (0.55 + dot(base, vec3(0.8))), band * (0.35 + 0.5 * streak));
+			if (vc.r == 7 && vc.g > 0) {
+				vec4 lump = lumps(art, vc.g, q, px, py);
+				float glint = vc.g >= 3 ? 1.1 + 0.18 * sin(TIME * 2.2 + floor(q.x) * 1.7 + floor(q.y)) : 1.0;
+				base = mix(base, base * 0.5, smoothstep(0.0, 0.6, lump.a));
+				base = mix(base, lump.rgb * glint, lump.a);
+			}
+		}
 		float near_rock = smoothstep(0.0, 0.5, sol);
 		base *= 1.0 - near_rock * (0.5 + 0.25 * max(facing * -1.0, 0.0));
 		base *= mix(vec3(0.50, 0.46, 0.66), vec3(2.0, 1.55, 1.05), lit);
@@ -174,11 +204,7 @@ void fragment() {
 		}
 		if (seen && c.g > 0) {
 			vec2 cp = floor(q);
-			vec2 f = q - cp;
-			if (h21(cp + 3.0) > 0.5) f.x = 1.0 - f.x;
-			if (h21(cp + 5.0) > 0.5 && c.g != 4) f.y = 1.0 - f.y;
-			vec2 quarter = vec2(float((c.g - 1) % 2), float((c.g - 1) / 2));
-			vec4 lump = textureGrad(art, vec3((quarter + clamp(f, 0.01, 0.99)) * 0.5, float(ORE)), px * 0.5, py * 0.5);
+			vec4 lump = lumps(art, c.g, q, px, py);
 			base = mix(base, base * 0.55, smoothstep(0.0, 0.6, lump.a));
 			base = mix(base, lump.rgb * (c.g >= 3 ? 1.12 + 0.12 * sin(TIME * 2.5 + cp.x * 1.7) : 1.0), lump.a);
 		}

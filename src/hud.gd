@@ -1,6 +1,6 @@
 class_name Hud
 extends CanvasLayer
-## Parchment UI: resources on top, tools at the bottom, cell info bottom-left.
+## Painted UI: resources on top, tools at the bottom, cell info bottom-left.
 
 const INK := Color(0.16, 0.11, 0.08)
 const RES_ORDER := ["stone", "coal", "iron_ore", "iron", "gold", "crystal", "food"]
@@ -8,6 +8,10 @@ const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "i
 const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3)}
 
 var main: Node
+var theme: Theme
+var keep_btn: Button
+var flash_t := 0.0
+var flash_text := ""
 var res_labels := {}
 var info: Label
 var status: Label
@@ -21,16 +25,17 @@ var work_label: Label
 var work_btn: Button
 
 
-func _sb(bg: Color, border := INK, w := 2) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(w)
-	sb.set_corner_radius_all(7)
-	sb.set_content_margin_all(8)
-	sb.shadow_color = Color(0, 0, 0, 0.25)
-	sb.shadow_size = 3
-	sb.shadow_offset = Vector2(2, 3)
+static func icon(name: String) -> Texture2D:
+	return load("res://art/ui/%s.png" % name)
+
+
+## Painted board, stretched between its corners.
+func _board(name: String, pad: float, tint := Color.WHITE) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = icon(name)
+	sb.set_texture_margin_all(14)
+	sb.set_content_margin_all(pad)
+	sb.modulate_color = tint
 	return sb
 
 
@@ -38,14 +43,18 @@ func setup(m: Node) -> void:
 	main = m
 	layer = 60
 	var th := Theme.new()
+	theme = th
 	th.default_font_size = 19
-	th.set_stylebox("panel", "PanelContainer", _sb(Color(0.95, 0.89, 0.76, 0.96)))
-	th.set_stylebox("normal", "Button", _sb(Color(0.9, 0.82, 0.66), INK, 2))
-	th.set_stylebox("hover", "Button", _sb(Color(0.98, 0.9, 0.72), INK, 2))
-	th.set_stylebox("pressed", "Button", _sb(Color(0.78, 0.55, 0.3), INK, 2))
-	th.set_stylebox("hover_pressed", "Button", _sb(Color(0.82, 0.6, 0.34), INK, 2))
+	th.set_stylebox("panel", "PanelContainer", _board("panel", 17))
+	th.set_stylebox("normal", "Button", _board("button", 9))
+	th.set_stylebox("hover", "Button", _board("button_hover", 9))
+	th.set_stylebox("pressed", "Button", _board("button_on", 9))
+	th.set_stylebox("hover_pressed", "Button", _board("button_on", 9, Color(1.1, 1.08, 1.0)))
 	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	th.set_stylebox("disabled", "Button", _sb(Color(0.85, 0.79, 0.68), Color(INK, 0.4), 2))
+	th.set_stylebox("disabled", "Button", _board("button", 9, Color(0.86, 0.84, 0.84, 0.85)))
+	th.set_stylebox("panel", "TooltipPanel", _board("panel", 10))
+	th.set_color("font_color", "TooltipLabel", INK)
+	th.set_constant("icon_max_width", "Button", 42)
 	th.set_color("font_disabled_color", "Button", Color(INK, 0.5))
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		th.set_color(k, "Button", INK)
@@ -73,10 +82,12 @@ func setup(m: Node) -> void:
 	rp.add_child(rh)
 	for k in RES_ORDER:
 		var box := HBoxContainer.new()
-		var ic := ColorRect.new()
-		ic.custom_minimum_size = Vector2(14, 14)
-		ic.color = RES_COL[k]
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var ic := TextureRect.new()
+		ic.texture = icon(k)
+		ic.custom_minimum_size = Vector2(30, 30)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		box.add_child(ic)
 		var l := Label.new()
 		l.text = "%s 0" % RES_LABEL[k]
@@ -91,6 +102,13 @@ func setup(m: Node) -> void:
 	top.add_child(stp)
 	status = Label.new()
 	stp.add_child(status)
+	var mb := Button.new()
+	mb.icon = icon("menu")
+	mb.tooltip_text = "Menu: save, load, new mountain  [Esc]"
+	mb.focus_mode = Control.FOCUS_NONE
+	mb.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	mb.pressed.connect(func(): main.menu.show_pause())
+	top.add_child(mb)
 
 	var mid := Control.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -125,7 +143,8 @@ func setup(m: Node) -> void:
 		b.text = t[1]
 		b.toggle_mode = true
 		b.button_group = grp
-		b.custom_minimum_size = Vector2(130, 44)
+		b.icon = icon(t[0])
+		b.custom_minimum_size = Vector2(150, 52)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(main.set_mode.bind(t[0]))
 		th2.add_child(b)
@@ -139,7 +158,7 @@ func setup(m: Node) -> void:
 		b.text = s[1]
 		b.toggle_mode = true
 		b.button_group = sgrp
-		b.custom_minimum_size = Vector2(52, 44)
+		b.custom_minimum_size = Vector2(52, 52)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(main.set_speed.bind(s[0]))
 		th2.add_child(b)
@@ -161,19 +180,36 @@ func _add_build_row(col: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 8)
 	build_row.add_child(row)
 	var grp := ButtonGroup.new()
+	var fl := _build_button(row, "Wood floor\nfree")
+	fl.icon = Art.tex("beam")
+	fl.tooltip_text = "Drag it across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side."
+	_add_type_button(fl, grp, "floor")
 	for type in Building.ORDER:
 		var def: Dictionary = Building.TYPES[type]
 		var b := _build_button(row, "%s\n%s" % [def["name"], main.cost_text(def["cost"])])
 		b.tooltip_text = "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
-		b.toggle_mode = true
-		b.button_group = grp
-		b.button_pressed = type == main.build_type
-		b.pressed.connect(func(): main.build_type = type)
-		build_btns[type] = b
+		b.icon = Art.tex(type)
+		_add_type_button(b, grp, type)
 	row.add_child(VSeparator.new())
 	pick_btn = _build_button(row, "")
-	pick_btn.custom_minimum_size.x = 210
+	pick_btn.icon = icon("dig")
 	pick_btn.pressed.connect(main.order_pick)
+	keep_btn = _build_button(row, "")
+	keep_btn.pressed.connect(main.order_keep)
+
+
+func _add_type_button(b: Button, grp: ButtonGroup, type: String) -> void:
+	b.toggle_mode = true
+	b.button_group = grp
+	b.button_pressed = type == main.build_type
+	b.pressed.connect(func(): main.build_type = type)
+	build_btns[type] = b
+
+
+## Short message in the info box.
+func flash(text: String) -> void:
+	flash_text = text
+	flash_t = Time.get_ticks_msec() + 2500.0
 
 
 ## Shown for the selected building: who works there, and a button to change that.
@@ -209,6 +245,8 @@ func _refresh_work_panel() -> void:
 	var who := "No workers needed"
 	if not b.built:
 		who = "Under construction"
+	elif b.spent:
+		who = "The vein is empty"
 	elif b.needs_worker():
 		who = "Worker: " + (b.worker.dname if b.worker else "none")
 	work_label.text = b.title() + "\n" + who
@@ -218,7 +256,8 @@ func _refresh_work_panel() -> void:
 func _build_button(row: HBoxContainer, text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(150, 62)
+	b.custom_minimum_size = Vector2(120, 66)
+	b.add_theme_font_size_override("font_size", 16)
 	b.focus_mode = Control.FOCUS_NONE
 	row.add_child(b)
 	return b
@@ -226,7 +265,7 @@ func _build_button(row: HBoxContainer, text: String) -> Button:
 
 func _refresh_build_row() -> void:
 	for type in build_btns:
-		build_btns[type].modulate.a = 1.0 if main.can_afford(Building.TYPES[type]["cost"]) else 0.5
+		build_btns[type].modulate.a = 1.0 if type == "floor" or main.can_afford(Building.TYPES[type]["cost"]) else 0.5
 	var tier: int = main.pick_tier
 	if tier >= Building.PICK_COST.size():
 		pick_btn.text = "Best pick made"
@@ -236,6 +275,16 @@ func _refresh_build_row() -> void:
 		pick_btn.text = "Forge %s\n%s" % [World.PICK_NAME[tier + 1].to_lower(), main.cost_text(Building.PICK_COST[tier])]
 	pick_btn.tooltip_text = "" if main.count_built("forge") > 0 else "Build a forge first."
 	pick_btn.disabled = not main.can_order_pick()
+	var level: int = main.keep_level
+	keep_btn.icon = Art.tex("keep" if level == 1 else "keep_%d" % level)
+	keep_btn.disabled = not main.can_order_keep()
+	if level >= Building.KEEP.size():
+		keep_btn.text = "Keep\ncompleted"
+	elif main.world.keep_site:
+		keep_btn.text = "%s\nunder construction" % Building.KEEP[level]["name"]
+	else:
+		keep_btn.text = "%s\n%s" % [Building.KEEP[level]["name"], main.cost_text(Building.KEEP[level]["cost"])]
+		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nThe last stage completes the mountain." % [main.KEEP_CAP, main.KEEP_BEDS]
 
 
 func show_mode(m: String) -> void:
@@ -254,7 +303,7 @@ func refresh(res: Dictionary, st: String, inf: String) -> void:
 	for k in res_labels:
 		res_labels[k].text = "%s %d/%d" % [RES_LABEL[k], res[k], main.cap()]
 	status.text = st
-	info.text = inf
+	info.text = flash_text if Time.get_ticks_msec() < flash_t else inf
 	_refresh_work_panel()
 	if build_row.visible:
 		_refresh_build_row()

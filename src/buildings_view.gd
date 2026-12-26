@@ -4,7 +4,7 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "smelter": "frame_smelter", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "smelter": "frame_smelter", "forge": "frame_room"}
 
 var main: Node
 var world: World
@@ -19,7 +19,7 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	if ghost:
-		if main.mode == "build":
+		if main.mode == "build" and main.build_type != "floor":
 			var r: Rect2i = main.ghost_rect()
 			var ok: bool = main.build_error(r) == ""
 			_building(main.build_type, r, true, null)
@@ -45,7 +45,8 @@ func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
 	var rock: Color = ROCK[under] if world.is_solid(under) else ROCK[World.LIME]
 	if built:
 		Art.put(self, type)
-		Art.put(self, FRAME[type], Vector2.ZERO, rock)
+		if FRAME[type] != "":
+			Art.put(self, FRAME[type], Vector2.ZERO, rock)
 		_life(type, b)
 	else:
 		_site(r, b.progress / b.work_need(), rock)
@@ -67,7 +68,7 @@ func _life(type: String, b: Building) -> void:
 					Art.put_glow(self, p + Vector2(0, -4), 8.0 * g, Color(0.45, 0.85, 0.95, 0.25))
 					Art.put(self, "mushroom_red" if k % 2 == 0 else "mushroom_blue", p, Color.WHITE, 0.92 * g)
 		"smelter":
-			if b and b.loaded:
+			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(0, -8), 30.0, Color(1.0, 0.5, 0.18, 0.55))
 				for x in [-5.0, 5.0, 0.0]:
 					Art.put_flame(self, Vector2(x, -4.5), 0.8 if x != 0.0 else 1.05, t + x)

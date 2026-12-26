@@ -17,8 +17,12 @@ static func run(world: World, pick_tier: int, dwarves: Array) -> void:
 		if not b.built and b.builder == null:
 			tasks.get_or_add(b.work_spot(), []).append(b)
 			sites += 1
+	var keep: Building = world.keep_site
+	if keep and keep.builder == null:
+		tasks.get_or_add(keep.work_spot(), []).append(keep)
+		sites += 1
 	for i: int in world.marked:
-		if world.claimed.has(i) or World.PICK_TIER[world.cell[i]] > pick_tier:
+		if world.claimed.has(i) or World.PICK_TIER[world.cell[i]] > pick_tier or not world.order_open(i):
 			continue
 		var s := world.job_spot(i % World.W, i / World.W)
 		if s.x >= 0:
@@ -62,6 +66,24 @@ static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites
 			if not time.has(n) and world.get_c(n.x, n.y) == World.TUNNEL:
 				time[n] = time[c] + (Dwarf.STEP_TIME if dir.y == 0 else Dwarf.CLIMB_TIME)
 				queue.append(n)
+
+
+## The target cell with the shortest way through the tunnels, or (-1,-1).
+static func nearest_cell(world: World, from: Vector2i, targets: Array[Vector2i]) -> Vector2i:
+	var seen := {from: true}
+	var queue: Array[Vector2i] = [from]
+	var head := 0
+	while head < queue.size():
+		var c := queue[head]
+		head += 1
+		if targets.has(c):
+			return c
+		for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
+			var n: Vector2i = c + dir
+			if not seen.has(n) and world.get_c(n.x, n.y) == World.TUNNEL:
+				seen[n] = true
+				queue.append(n)
+	return Vector2i(-1, -1)
 
 
 ## The dwarf without a workplace who is closest to the cell, or null.

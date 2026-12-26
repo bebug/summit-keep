@@ -12,7 +12,8 @@ func _process(_dt: float) -> void:
 
 
 func _draw() -> void:
-	for flag in [World.LADDER, World.PLANK, World.LAMP]:
+	Art.put(self, "crates", Vector2(world.depot().x - 0.6, world.hall.end.y) * World.CELL)
+	for flag in [World.LADDER, World.PLANK, World.BEAM, World.LAMP]:
 		for i in world.fit.size():
 			if world.fit[i] & flag:
 				var c := Vector2i(i % World.W, i / World.W)
@@ -22,8 +23,23 @@ func _draw() -> void:
 						_ladder(c, p)
 					World.PLANK:
 						_plank(p)
+					World.BEAM:
+						_beam(c, p, Color.WHITE)
 					World.LAMP:
 						_lamp(c, p)
+	for i: int in world.marked:
+		if world.cell[i] == World.TUNNEL:
+			var c := Vector2i(i % World.W, i / World.W)
+			_beam(c, Vector2(c) * World.CELL, Color(1.0, 0.85, 0.5, 0.45))
+
+
+func _beam(c: Vector2i, p: Vector2, tint: Color) -> void:
+	Art.put(self, "beam", p, tint)
+	for side in [-1, 1]:
+		if world.is_solid(world.get_c(c.x + side, c.y)):
+			draw_set_transform(p + Vector2(0.0 if side < 0 else World.CELL, 0), 0.0, Vector2(-side, 1))
+			Art.put(self, "brace", Vector2.ZERO, tint)
+			draw_set_transform(Vector2.ZERO)
 
 
 func _ladder(c: Vector2i, p: Vector2) -> void:

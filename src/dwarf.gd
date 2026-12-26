@@ -8,6 +8,7 @@ const SPEED := 3.4  ## cells per second on flat ground
 const CLIMB_FACTOR := 0.6
 const STEP_TIME := 1.0 / SPEED
 const CLIMB_TIME := STEP_TIME / CLIMB_FACTOR
+const CARRY := 8  ## units that fit into the basket
 const BUILD_TIME := 0.35  ## seconds to put up one ladder or plank
 
 const NAMES := ["Grimma", "Torvik", "Baela", "Hodd", "Runa", "Kesk", "Ulla", "Brann", "Sigga", "Dorn"]
@@ -33,11 +34,17 @@ var jit := 0.0
 var step_ready := false
 var build_t := 0.0
 var climbing := false
+var look := 0  ## decides name and colours
+var pack := {}  ## goods in the basket
+var hauling := false  ## on the way to a storage
+var bringing := 0  ## batches for our smelter in the basket
+var idle_t := 0.0
 
 
 func setup(w: World, g: Node, c: Vector2i, n: int) -> void:
 	world = w
 	game = g
+	look = n
 	cellp = c
 	position = _cell_pos(c)
 	dname = NAMES[n % NAMES.size()]
@@ -69,12 +76,19 @@ func _process(dt: float) -> void:
 				if think <= 0.0:
 					think = 0.2
 					_tend_home()
+			else:
+				idle_t += dt
+				if idle_t > 0.7 and not pack.is_empty():
+					idle_t = 0.0
+					_haul()
 		WALK:
 			_walk(dt)
 		WORK:
 			_work(dt)
 		FALL:
 			_fall(dt)
+	if state != IDLE:
+		idle_t = 0.0
 	climbing = state == FALL or (state == WALK and not path.is_empty() and path[0].x == cellp.x)
 	queue_redraw()
 
@@ -86,11 +100,14 @@ func _release() -> void:
 	if site and site.builder == self:
 		site.builder = null
 	site = null
+	hauling = false
 
 
 func _job_valid() -> bool:
+	if hauling:
+		return true
 	if site:
-		return world.buildings.has(site)
+		return world.buildings.has(site) or site == world.keep_site
 	return job >= 0 and world.marked.has(job)
 
 
@@ -117,7 +134,7 @@ func free_in() -> float:
 	if site:
 		left = site.work_need() - site.progress
 	elif job >= 0:
-		left = World.DIG_TIME[world.cell[job]] / game.pick_speed - (work_t if state == WORK else 0.0)
+		left = world.order_time(job) / game.pick_speed - (work_t if state == WORK else 0.0)
 	if state == WALK:
 		left += path.size() * CLIMB_TIME
 	return maxf(left, 0.0)
@@ -126,6 +143,7 @@ func free_in() -> float:
 ## Assigns the dwarf to a building for good; null sends them back to digging.
 func set_home(b: Building) -> void:
 	home = b
+	bringing = 0
 	_release()
 	if state == WORK:
 		state = IDLE
@@ -133,12 +151,43 @@ func set_home(b: Building) -> void:
 
 ## An assigned dwarf walks to their building and works whenever there is something to do.
 func _tend_home() -> void:
+	var there := cellp == home.work_spot()
+	if bringing > 0:
+		if there:
+			home.stock += bringing
+			bringing = 0
+			pack.clear()
+	elif not pack.is_empty() and (load_size() >= home.trip() or not game.site_ready(home)):
+		_haul()
+		return
+	elif game.wants_ore(home):
+		_haul()
+		return
 	if cellp != home.work_spot():
 		if _go(home.work_spot()):
 			site = home
 	elif game.site_ready(home):
 		site = home
 		_start_work()
+
+
+func load_size() -> int:
+	var n := 0
+	for k in pack:
+		n += pack[k]
+	return n
+
+
+func put_in_pack(gain: Dictionary) -> void:
+	for k in gain:
+		pack[k] = pack.get(k, 0) + gain[k]
+
+
+## Carries the basket to the nearest storage.
+func _haul() -> void:
+	var spot: Vector2i = game.nearest_depot(cellp)
+	if spot.x >= 0 and _go(spot):
+		hauling = true
 
 
 func _go(spot: Vector2i) -> bool:
@@ -200,6 +249,13 @@ func _walk(dt: float) -> void:
 
 
 func _start_work() -> void:
+	if hauling:
+		_release()
+		game.unload(self)
+		state = IDLE
+		think = 0.0
+		game.dispatch_now = true
+		return
 	if site:
 		if not game.start_site(site):
 			_release()
@@ -214,7 +270,7 @@ func _start_work() -> void:
 	if dig_dir.x != 0:
 		facing = dig_dir.x
 	work_t = 0.0
-	work_need = World.DIG_TIME[world.cell[job]] / game.pick_speed
+	work_need = world.order_time(job) / game.pick_speed
 	state = WORK
 
 
@@ -228,7 +284,7 @@ func _work(dt: float) -> void:
 		if not site.built and fmod(anim, 0.42) < dt:
 			game.spawn_chips(position + Vector2(facing * 8.0, -8.0), World.MANTLE, 2)
 		if site.progress >= site.work_need():
-			game.finish_site(site)
+			game.finish_site(site, self)
 			_release()
 			state = IDLE
 			think = 0.0
@@ -241,11 +297,16 @@ func _work(dt: float) -> void:
 		game.spawn_chips(Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL), world.cell[job], 3)
 	if work_t >= work_need:
 		var t := world.cell[job]
-		var gain := world.dig(x, y)
-		game.add_gain(gain, Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL))
-		game.spawn_chips(Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL), t, 10)
+		if t == World.TUNNEL:
+			world.lay_floor(job)
+		else:
+			put_in_pack(world.dig(x, y))
+			game.cell_dug(Vector2i(x, y))
+			game.spawn_chips(Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL), t, 10)
 		job = -1
 		state = IDLE
+		if load_size() >= CARRY:
+			_haul()
 		think = 0.0
 		game.dispatch_now = true
 
@@ -268,6 +329,12 @@ func _arm(at: Vector2, ang: float, tool: String) -> void:
 	_part("hand", at, SHOULDER, ang)
 
 
+func tool_is_hammer() -> bool:
+	if site:
+		return not (site.built and site.type == "mine")
+	return job >= 0 and world.cell[job] == World.TUNNEL
+
+
 func _draw() -> void:
 	var walking := state == WALK
 	var stride := sin(anim * 12.0) * 0.55 if walking else 0.0
@@ -277,6 +344,13 @@ func _draw() -> void:
 	_part("leg_front", Vector2.ZERO, Vector2(1.7, HIP), -stride)
 	if climbing:
 		_arm(by, -1.25 + sin(anim * 9.0) * 0.35, "")
+	if not pack.is_empty():
+		var most: String = pack.keys()[0]
+		for k: String in pack:
+			if pack[k] > pack[most]:
+				most = k
+		_part("load", by, Vector2.ZERO, 0.0, Hud.RES_COL[most].lightened(0.25))
+		_part("basket", by)
 	_part("tunic", by, Vector2.ZERO, 0.0, tunic)
 	_part("belt", by)
 	_part("head", by)
@@ -287,8 +361,12 @@ func _draw() -> void:
 		_arm(by, 0.2 + sin(anim * 5.0) * 0.25, "")  # tending the mushrooms by hand
 	elif state == WORK:
 		var aim := clampf(dig_dir.y, -1, 1) * 0.6
-		_arm(by, aim - 1.1 + 1.7 * absf(sin(anim * 6.5)), "hammer" if site else "pickaxe")
+		_arm(by, aim - 1.1 + 1.7 * absf(sin(anim * 6.5)), "hammer" if tool_is_hammer() else "pickaxe")
 	else:
 		_arm(by, 0.75 - stride * 0.3, "pickaxe")
 	draw_set_transform(Vector2.ZERO)
 	Art.put_glow(self, Vector2(3.6 * facing, -14.6) + by, 9.0, Color(1.0, 0.86, 0.45, 0.35))
+
+
+func to_save() -> Dictionary:
+	return {"cell": cellp, "look": look, "pack": pack.duplicate(), "bringing": bringing, "home": world.buildings.find(home)}

@@ -10,6 +10,14 @@ const STORAGE_CAP := 60
 const START_DWARVES := 5
 const BEDS_PER_HOUSE := 2
 const DWARF_FOOD := 8
+## Every stage of the keep adds this much.
+const KEEP_CAP := 30
+const KEEP_BEDS := 2
+const AUTOSAVE_S := 120.0
+const SAVED := ["res", "pick_tier", "pick_speed", "pick_ordered", "keep_level", "clock"]
+
+## What the scene starts with after a reload: {"load": data} or {"seed": number}.
+static var next_start := {}
 
 var world := World.new()
 var terrain: Sprite2D
@@ -24,6 +32,11 @@ var pick_tier := 0
 var pick_speed := 1.0
 var mode := "dig"
 var build_type := "storage"
+var keep_level := 1  ## 1..Building.KEEP.size()
+var menu: GameMenu
+var playing := false  ## false while the start menu is open
+var autosave_t := 0.0
+var pan_dist := 0.0
 var pick_ordered := false  ## the next pick is paid for and waits for a forge
 var dwarf_layer: Node2D
 var selected: Building
@@ -33,6 +46,7 @@ var drag_from := Vector2i(-1, -1)
 var drag_to := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var panning := false
+var mouse_at := Vector2.ZERO
 var speed := 1.0
 var args := {}
 var frame := 0
@@ -48,8 +62,14 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var t0 := Time.get_ticks_msec()
-	world.generate(int(args.get("seed", "7")))
-	print("world generated in %d ms: %s" % [Time.get_ticks_msec() - t0, world.stats()])
+	var start := next_start
+	next_start = {}
+	var saved: Dictionary = start.get("load", {})
+	if saved.is_empty():
+		world.generate(int(args.get("seed", start.get("seed", 7))))
+	else:
+		world.restore(saved["world"])
+	print("world ready in %d ms: %s" % [Time.get_ticks_msec() - t0, world.stats()])
 
 	var sky_layer := CanvasLayer.new()
 	sky_layer.layer = -10
@@ -85,8 +105,11 @@ func _ready() -> void:
 	dwarf_layer = Node2D.new()
 	dwarf_layer.name = "Dwarves"
 	add_child(dwarf_layer)
-	for n in START_DWARVES:
-		_spawn_dwarf()
+	if saved.is_empty():
+		for n in START_DWARVES:
+			_spawn_dwarf()
+	else:
+		_restore_colony(saved)
 	_add_buildings_view(true)
 
 	overlay = OverlayS.new()
@@ -100,6 +123,9 @@ func _ready() -> void:
 	if args.has("cam"):
 		var cp: PackedStringArray = args["cam"].split(",")
 		cam.position = Vector2(float(cp[0]), float(cp[1])) * World.CELL
+	if not saved.is_empty():
+		cam.position = saved["cam"]
+		cam.zoom = Vector2.ONE * saved["zoom"]
 	add_child(cam)
 	cam.make_current()
 
@@ -117,11 +143,20 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
+	menu = GameMenu.new()
+	add_child(menu)
+	menu.setup(self, hud.theme)
 
 	if args.has("auto"):
 		_auto_plan()
 	if args.has("speed"):
 		set_speed(float(args["speed"]))
+	else:
+		set_speed(1.0)
+	if args.is_empty() and start.is_empty() and SaveGame.newest() != "":
+		menu.show_start()
+	else:
+		playing = true
 
 
 func _add_buildings_view(ghost: bool) -> void:
@@ -139,10 +174,65 @@ func _spawn_dwarf() -> void:
 	var c := Vector2i(world.hall.position.x + 2 + (n % 5) * 2, world.hall.end.y - 1)
 	while world.get_c(c.x, c.y) != World.TUNNEL:
 		c.x -= 1
+	_add_dwarf(c, n)
+
+
+func _add_dwarf(c: Vector2i, look: int) -> Dwarf:
 	var d := Dwarf.new()
-	d.setup(world, self, c, n)
+	d.setup(world, self, c, look)
 	dwarf_layer.add_child(d)
 	dwarves.append(d)
+	return d
+
+
+func _restore_colony(d: Dictionary) -> void:
+	for k: String in SAVED:
+		set(k, d[k])
+	if d["keep_progress"] >= 0.0:
+		_start_keep_site()
+		world.keep_site.progress = d["keep_progress"]
+	for s: Dictionary in d["dwarves"]:
+		var o := _add_dwarf(s["cell"], s["look"])
+		if s["home"] >= 0:
+			o.set_home(world.buildings[s["home"]])
+			o.home.worker = o
+		o.pack = s["pack"]
+		o.bringing = s["bringing"]
+
+
+func save_game(path := SaveGame.MANUAL) -> bool:
+	autosave_t = 0.0
+	return SaveGame.write(self, path)
+
+
+func load_game(path: String) -> bool:
+	var d := SaveGame.read(path)
+	if d.is_empty():
+		return false
+	_restart({"load": d})
+	return true
+
+
+func new_mountain() -> void:
+	_restart({"seed": randi() % 100000})
+
+
+func _restart(start: Dictionary) -> void:
+	next_start = start
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene.call_deferred()
+
+
+func save_and_quit() -> void:
+	if save_game(SaveGame.AUTO):
+		get_tree().quit()
+	else:
+		menu.show_pause("Could not save the game")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and playing and args.is_empty():
+		save_game(SaveGame.AUTO)
 
 
 ## Scripted designations for headless tests and screenshots.
@@ -185,11 +275,11 @@ func count_built(type: String) -> int:
 
 
 func cap() -> int:
-	return BASE_CAP + STORAGE_CAP * count_built("storage")
+	return BASE_CAP + STORAGE_CAP * count_built("storage") + KEEP_CAP * (keep_level - 1)
 
 
 func beds() -> int:
-	return START_DWARVES + BEDS_PER_HOUSE * count_built("house")
+	return START_DWARVES + BEDS_PER_HOUSE * count_built("house") + KEEP_BEDS * (keep_level - 1)
 
 
 func can_afford(cost: Dictionary) -> bool:
@@ -213,12 +303,14 @@ static func cost_text(cost: Dictionary) -> String:
 
 ## The mouse points at the middle of the building's floor row.
 func ghost_rect() -> Rect2i:
+	if build_type == "floor":
+		return Rect2i(hover, Vector2i.ONE)
 	var size: Vector2i = Building.TYPES[build_type]["size"]
 	return Rect2i(hover - Vector2i(size.x / 2, size.y - 1), size)
 
 
 func build_error(r: Rect2i) -> String:
-	var err := world.place_error(r)
+	var err := world.place_error(r, build_type)
 	if err == "" and not can_afford(Building.TYPES[build_type]["cost"]):
 		err = "Needs " + cost_text(Building.TYPES[build_type]["cost"])
 	return err
@@ -244,8 +336,9 @@ func demolish(b: Building) -> void:
 	var back := {}
 	for k in Building.TYPES[b.type]["cost"]:
 		back[k] = int(Building.TYPES[b.type]["cost"][k] * (0.5 if b.built else 1.0))
-	if b.loaded:
-		back.merge(Building.SMELT_IN)
+	for k in Building.SMELT_IN:
+		if b.stock > 0:
+			back[k] = Building.SMELT_IN[k] * b.stock
 	world.remove_building(b)
 	add_gain(back, Vector2(b.work_spot()) * World.CELL)
 
@@ -256,7 +349,9 @@ func site_ready(b: Building) -> bool:
 		return true
 	match b.type:
 		"smelter":
-			return b.loaded or (can_afford(Building.SMELT_IN) and res["iron"] < cap())
+			return b.stock > 0 and res["iron"] < cap()
+		"mine":
+			return not b.spent and res[World.ORE_KEY[b.kind]] < cap()
 		"farm":
 			return res["food"] < cap()
 		"forge":
@@ -269,29 +364,71 @@ func site_ready(b: Building) -> bool:
 	return false
 
 
-## Called when the worker arrives. Loads the furnace.
+## Called when the worker arrives.
 func start_site(b: Building) -> bool:
-	if not site_ready(b):
-		return false
-	if b.built and b.type == "smelter" and not b.loaded:
+	return site_ready(b)
+
+
+## True if the smelter dwarf should fetch ore and coal.
+func wants_ore(b: Building) -> bool:
+	return b.type == "smelter" and b.stock == 0 and can_afford(Building.SMELT_IN) and res["iron"] < cap()
+
+
+## Where dwarves can drop goods: the hall and every storage.
+func nearest_depot(from: Vector2i) -> Vector2i:
+	var targets: Array[Vector2i] = [world.depot()]
+	for b in world.buildings:
+		if b.built and b.type == "storage":
+			targets.append(b.work_spot())
+	return Dispatcher.nearest_cell(world, from, targets)
+
+
+## A dwarf stands at a storage: empty the basket, and load ore for their smelter.
+func unload(d: Dwarf) -> void:
+	add_gain(d.pack, d.position + Vector2(-20, -24))
+	d.pack = {}
+	if d.home == null or not wants_ore(d.home):
+		return
+	while d.bringing < Building.SMELT_TRIP and can_afford(Building.SMELT_IN):
 		_pay(Building.SMELT_IN)
-		b.loaded = true
-	return true
+		d.put_in_pack(Building.SMELT_IN)
+		d.bringing += 1
 
 
-func finish_site(b: Building) -> void:
+func cell_dug(c: Vector2i) -> void:
+	if world.is_new_vein(c):
+		var kind: int = world.vein[world.idx(c.x, c.y)]
+		overlay.add_pop(Vector2(c) * World.CELL + Vector2(-20, -10), World.ORE_NAME[kind] + " vein found!", Color(1.0, 0.9, 0.6), 4.0)
+
+
+## `who` finished the work and takes the goods.
+func finish_site(b: Building, who: Dwarf) -> void:
 	var pos := Vector2(b.work_spot()) * World.CELL + Vector2(-8, -24)
 	b.progress = 0.0
+	if b == world.keep_site:
+		world.keep_site = null
+		keep_level += 1
+		overlay.add_pop(pos, Building.KEEP[keep_level - 1]["name"] + " finished", Color(1.0, 0.9, 0.6), 4.0)
+		if keep_level == Building.KEEP.size():
+			menu.show_win()
+		return
 	if not b.built:
 		b.built = true
 		overlay.add_pop(pos, b.title() + (": assign a dwarf" if b.needs_worker() else " finished"), Color(1.0, 0.9, 0.6))
 		return
 	match b.type:
 		"smelter":
-			b.loaded = false
-			add_gain({"iron": 1}, pos)
+			b.stock -= 1
+			who.put_in_pack({"iron": 1})
 		"farm":
-			add_gain({"food": Building.HARVEST}, pos)
+			who.put_in_pack({"food": Building.HARVEST})
+		"mine":
+			var got := world.mine_vein(b.rect, Building.MINE_YIELD[b.kind])
+			who.put_in_pack({World.ORE_KEY[b.kind]: got})
+			if world.vein_in(b.rect)["left"] == 0:
+				b.spent = true
+				release_worker(b)
+				overlay.add_pop(pos, World.ORE_NAME[b.kind] + " mine is empty", Color(1.0, 0.9, 0.6), 4.0)
 		"forge":
 			pick_ordered = false
 			pick_tier += 1
@@ -314,6 +451,20 @@ func release_worker(b: Building) -> void:
 	if b.worker:
 		b.worker.set_home(null)
 		b.worker = null
+
+
+func can_order_keep() -> bool:
+	return keep_level < Building.KEEP.size() and world.keep_site == null and can_afford(Building.KEEP[keep_level]["cost"])
+
+
+func order_keep() -> void:
+	if can_order_keep():
+		_pay(Building.KEEP[keep_level]["cost"])
+		_start_keep_site()
+
+
+func _start_keep_site() -> void:
+	world.keep_site = Building.new("keep", Rect2i(world.depot(), Vector2i.ONE))
 
 
 func order_pick() -> void:
@@ -342,14 +493,13 @@ func add_gain(gain: Dictionary, pos: Vector2) -> void:
 	var dy := 0.0
 	var limit := cap()
 	for k in gain:
-		if res[k] + gain[k] > limit:
-			res[k] = maxi(res[k], limit)
+		var fits := clampi(limit - res[k], 0, gain[k])
+		res[k] += fits
+		if fits < gain[k]:
 			overlay.add_pop(pos + Vector2(0, dy), Hud.RES_LABEL[k] + " storage full", Color(1.0, 0.55, 0.45))
 			dy -= 12.0
-			continue
-		res[k] += gain[k]
-		if k != "stone":
-			overlay.add_pop(pos + Vector2(0, dy), "+%d %s" % [gain[k], Hud.RES_LABEL[k]], Hud.RES_COL[k].lightened(0.3))
+		if fits > 0:
+			overlay.add_pop(pos + Vector2(0, dy), "+%d %s" % [fits, Hud.RES_LABEL[k]], Hud.RES_COL[k].lightened(0.3))
 			dy -= 12.0
 
 
@@ -358,7 +508,7 @@ func spawn_chips(pos: Vector2, rock: int, n: int) -> void:
 
 
 func mouse_cell() -> Vector2i:
-	var p := get_global_mouse_position() / World.CELL
+	var p := get_canvas_transform().affine_inverse() * mouse_at / World.CELL
 	return Vector2i(floori(p.x), floori(p.y))
 
 
@@ -367,6 +517,8 @@ func _apply_rect() -> void:
 	var b := drag_to
 	if mode == "cancel":
 		_cancel_buildings(a, b)
+		if a == b:
+			world.remove_floor(a)
 	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
 		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
 			world.set_mark(x, y, mode == "dig")
@@ -381,12 +533,39 @@ func _cancel_buildings(a: Vector2i, b: Vector2i) -> void:
 			demolish(o)
 
 
+## A click in build mode builds and returns to digging; Shift keeps building.
+## A click on rock or sky just leaves the build menu.
+func _build_click() -> void:
+	hover = mouse_cell()
+	if build_type == "floor":
+		drag_from = hover
+		drag_to = hover
+	elif world.get_c(hover.x, hover.y) != World.TUNNEL:
+		set_mode("dig")
+	elif try_build() and not Input.is_key_pressed(KEY_SHIFT):
+		set_mode("dig")
+
+
+func _lay_floor() -> void:
+	var cells := world.floor_cells(drag_from, drag_to)
+	world.order_floor(cells)
+	if cells.is_empty() and (drag_from != drag_to or world.get_c(drag_from.x, drag_from.y) == World.TUNNEL):
+		overlay.add_pop(Vector2(drag_from) * World.CELL, "A floor needs rock or floor beside it", Color(1.0, 0.55, 0.45))
+	elif not Input.is_key_pressed(KEY_SHIFT):
+		set_mode("dig")
+
+
 func _zoom_at(f: float, screen_pos: Vector2) -> void:
 	var vp := get_viewport_rect().size
 	var before := cam.position + (screen_pos - vp * 0.5) / cam.zoom.x
 	var z := clampf(cam.zoom.x * f, 0.35, 5.0)
 	cam.zoom = Vector2(z, z)
 	cam.position = before - (screen_pos - vp * 0.5) / z
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		mouse_at = e.position
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -398,25 +577,39 @@ func _unhandled_input(e: InputEvent) -> void:
 			_zoom_at(1.0 / 1.12, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			panning = mb.pressed
+			if mb.pressed:
+				pan_dist = 0.0
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and pan_dist < 6.0:
+				selected = null
+				set_mode("dig")
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed and mode == "build":
-				hover = mouse_cell()
-				try_build()
+				_build_click()
 			elif mb.pressed:
 				drag_from = mouse_cell()
 				drag_to = drag_from
 			elif drag_from.x >= 0:
 				if mode == "dig" and drag_from == drag_to:
 					selected = world.occupied.get(drag_from)
-				_apply_rect()
+				if mode == "build":
+					_lay_floor()
+				else:
+					_apply_rect()
 				drag_from = Vector2i(-1, -1)
 	elif e is InputEventMouseMotion:
 		var mm := e as InputEventMouseMotion
 		if panning:
 			cam.position -= mm.relative / cam.zoom.x
+			pan_dist += mm.relative.length()
 		if drag_from.x >= 0:
 			drag_to = mouse_cell()
+			if mode == "build":
+				drag_to.y = drag_from.y  # floors are level
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if menu.visible:
+			if e.keycode == KEY_ESCAPE and playing:
+				menu.close()
+			return
 		match e.keycode:
 			KEY_E:
 				set_mode("dig")
@@ -425,8 +618,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_B:
 				set_mode("build")
 			KEY_ESCAPE:
+				if mode == "dig" and selected == null:
+					menu.show_pause()
 				selected = null
 				set_mode("dig")
+			KEY_F5:
+				hud.flash("Game saved" if save_game() else "Could not save the game")
 			KEY_SPACE:
 				set_speed(1.0 if speed == 0.0 else 0.0)
 			KEY_1:
@@ -450,8 +647,10 @@ func _building_info(b: Building) -> String:
 			s = "Dwarves %d, beds %d.  Next dwarf: %d food" % [dwarves.size(), beds(), DWARF_FOOD]
 		"farm":
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
+		"mine":
+			s = "The vein is empty" if b.spent else "%d %s left" % [world.vein_in(b.rect)["left"], Hud.RES_LABEL[World.ORE_KEY[b.kind]].to_lower()]
 		"smelter":
-			s = "Smelting" if b.loaded else ("Starting" if site_ready(b) else "Needs " + cost_text(Building.SMELT_IN))
+			s = "Smelting" if b.stock > 0 else ("Fetching ore" if can_afford(Building.SMELT_IN) else "Needs " + cost_text(Building.SMELT_IN))
 		"forge":
 			s = "Working on: " + World.PICK_NAME[pick_tier + 1] if pick_ordered else "Order a pick in the build menu"
 	return b.title() + "\n" + s
@@ -475,6 +674,10 @@ func _cell_info(c: Vector2i) -> String:
 		var need: int = World.PICK_TIER[t]
 		var ok := "" if need <= pick_tier else "  (you lack it)"
 		return s + "\nDig %.1f s  -  needs %s%s" % [World.DIG_TIME[t] / pick_speed, World.PICK_NAME[need], ok]
+	if t == World.TUNNEL and world.vein[i] > 0:
+		return "%s vein, %d left in this spot\nBuild a mine on it" % [World.ORE_NAME[world.vein[i]], world.rich[i]]
+	if world.has_fit(c, World.BEAM):
+		return "Wooden floor"
 	return s
 
 
@@ -491,11 +694,16 @@ func _process(dt: float) -> void:
 		pan.y -= 1
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		pan.y += 1
-	cam.position += pan * 900.0 * rdt / cam.zoom.x
+	if not menu.visible:
+		cam.position += pan * 900.0 * rdt / cam.zoom.x
 	var wsize := Vector2(World.W, World.H) * World.CELL
 	cam.position = cam.position.clamp(Vector2.ZERO, wsize)
 	hover = mouse_cell()
 	_update_colony(dt)
+	if playing and args.is_empty() and not menu.visible:
+		autosave_t += rdt
+		if autosave_t > AUTOSAVE_S:
+			save_game(SaveGame.AUTO)
 	world.flush()
 	tmat.set_shader_parameter("px_per_cell", World.CELL * cam.zoom.x)
 	var vp := get_viewport_rect().size

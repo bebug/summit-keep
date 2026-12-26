@@ -401,6 +401,44 @@ def b_forge(rng):
     return s.finish(rng, 0.8, rough=0.25)
 
 
+def b_mine(rng):
+    """Timber portal with rails and a cart. The back stays open: the vein shows through."""
+    s = building()
+    s.add(s.box(-23, -1.6, 46, 1.6, 0.4), STEEL * 0.7, bevel=0.6)
+    for k in range(9):
+        s.add(s.box(-22 + k * 5.2, -1.0, 2.6, 1.4, 0.3), WOOD_D, bevel=0.5)
+    for x, lean in ((-20, 1.6), (20, -1.6)):
+        s.add(s.line(x, -1.5, x + lean, -27, 2.0), WOOD, bevel=1.7, shadow=1.4)
+        s.add(s.line(x + lean, -18, x + lean * 5.2, -27, 1.1), WOOD_D * 1.2, bevel=0.9, shadow=0.8)
+        for y in (-6, -22):
+            s.add(s.line(x - 2, y, x + 2.4, y - 0.6, 0.7), rgb("d8b87a"), bevel=0.5)
+    s.add(s.box(-24, -30.5, 48, 4.4, 1), WOOD, bevel=1.8, shadow=1.6)
+    for x in (-18.4, 18.4):
+        s.add(s.circle(x, -28.3, 0.9), STEEL, bevel=0.7)
+    # cart
+    for x, r, c in [(7.6, 2.0, 1.0), (10.6, 2.4, 0.9), (13.6, 1.9, 1.05)]:
+        s.add(s.circle(x, -10.2, r), rgb("8a8088") * c, bevel=1.5)
+    s.add(s.poly([(4, -10), (17.4, -10), (15.6, -3), (5.8, -3)]), WOOD_D * 1.25, bevel=1.3, shadow=1.2)
+    s.add(s.box(3.6, -10.6, 14.2, 1.5, 0.5), STEEL * 0.8, bevel=0.7)
+    for x in (7.4, 14):
+        s.add(s.circle(x, -2.6, 1.9), STEEL * 0.62, bevel=1.1, shadow=0.5)
+        s.add(s.circle(x, -2.6, 0.6), GOLD, bevel=0.5)
+    return s.finish(rng, 0.75, rough=0.25)
+
+
+def b_crates(rng):
+    """Drop-off point in the hall."""
+    s = Sheet(30, 20, 15, 18, 12)
+    for x, y, w in [(-13, 0, 9.5), (-3.2, 0, 8), (-10, -9.5, 7)]:
+        s.add(s.box(x, y - w, w, w, 0.6), WOOD, bevel=1.1, shadow=1)
+        s.add(s.box(x + 1.4, y - w + 1.4, w - 2.8, w - 2.8, 0.3), WOOD_D, bevel=0.7)
+        s.add(s.line(x + 1.6, y - 1.6, x + w - 1.6, y - w + 1.6, 0.6), WOOD, bevel=0.5)
+    s.add(s.ellipse(9, -4.6, 3.9, 4.8), WOOD_D * 1.3, bevel=3, shadow=1)
+    for y in (-7.2, -2.4):
+        s.add(s.box(5.3, y, 7.4, 1.0, 0.3), STEEL * 0.75, bevel=0.5)
+    return s.finish(rng, 0.7, rough=0.2)
+
+
 def b_rubble(rng):
     s = Sheet(48, 8, 24, 7, 8)
     for _ in range(22):
@@ -458,7 +496,8 @@ def b_smoke(rng):
 
 # --- keep and tunnel fittings
 
-def k_keep(rng):
+def keep(rng, level):
+    """The keep and its three expansions, all on the same ground."""
     s = Sheet(108, 136, 54, 128, 8)
 
     def wall(x0, x1, top, slope, seed_col):
@@ -483,15 +522,33 @@ def k_keep(rng):
         for k in range(n):
             s.add(s.box(x0 - 3 + k * 2 * w, top - 11, w, 8, 0.9), STONE * (1.04 - 0.09 * k), bevel=1.9)
 
+    tiles = rgb("b8452f") if level < 4 else rgb("e0a832")
+    shingle = rgb("c4543a") if level < 4 else rgb("f4c04a")
+    if level >= 2:  # second turret on the left
+        wall(-49, -34, -44, 1.5, STONE * 0.96)
+        s.add(s.box(-51, -47, 19, 4, 1), WOOD_D, bevel=1.5, shadow=2)
+        cone = s.poly([(-53, -44), (-30, -44), (-36, -60), (-41.5, -74), (-47, -60)])
+        s.add(cone, tiles, bevel=6, shadow=2)
+        for r in range(4):
+            for k in range(6):
+                s.add(s.ellipse(-53 + k * 4.4 + (r % 2) * 2.2, -48 - r * 6, 2.5, 2.6), shingle * rng.uniform(0.82, 1.12), bevel=1.4, amount=0.7, clip=cone, alpha=0.7)
+        s.add(s.circle(-41.5, -75, 1.7), GOLD, bevel=1.4)
+    if level >= 3:  # golden roof on the main tower
+        wall(-22, 14, -100, 1, STONE * 1.02)
+        s.add(s.box(-25, -102, 42, 4, 1), WOOD_D, bevel=1.5, shadow=2)
+        dome = s.poly([(-26, -100), (18, -100), (10, -110), (0, -119), (-4, -126), (-8, -119), (-18, -110)])
+        s.add(dome, rgb("e0a832"), bevel=7, shadow=2)
+        for x in (-17, -10.5, -4, 2.5, 9):
+            s.add(s.line(x, -100, -4 + (x + 4) * 0.15, -122, 0.5), rgb("a8741e"), bevel=0.4, amount=0.4, clip=dome)
     # side turret with a pointed roof
     wall(22, 40, -58, 2.5, STONE * 0.94)
     s.add(s.box(19.5, -61, 23, 4, 1), WOOD_D, bevel=1.5, shadow=2)
     roof = s.poly([(17, -58), (45, -58), (37, -76), (31, -94), (25, -76)])
-    s.add(roof, rgb("b8452f"), bevel=7, shadow=2)
+    s.add(roof, tiles, bevel=7, shadow=2)
     for r in range(5):
         y = -62 - r * 6
         for k in range(7):
-            s.add(s.ellipse(17 + k * 4.4 + (r % 2) * 2.2, y, 2.5, 2.6), rgb("c4543a") * rng.uniform(0.82, 1.12), bevel=1.4, amount=0.7, clip=roof, alpha=0.7)
+            s.add(s.ellipse(17 + k * 4.4 + (r % 2) * 2.2, y, 2.5, 2.6), shingle * rng.uniform(0.82, 1.12), bevel=1.4, amount=0.7, clip=roof, alpha=0.7)
     s.add(s.circle(31, -95, 1.7), GOLD, bevel=1.4)
     # main tower
     wall(-33, 25, -88, 4, STONE)
@@ -506,12 +563,27 @@ def k_keep(rng):
         s.add(s.box(-13, y, 14, 2, 0.8), STEEL * 0.7, bevel=0.9, shadow=0.6, clip=door)
     s.add(s.circle(2, -14, 1.4), GOLD, bevel=1.1, shadow=0.5)
     # windows
-    for x, y in [(-20, -52), (12, -52), (-4, -72), (31, -42)]:
+    for x, y in [(-20, -52), (12, -52), (-4, -72), (31, -42)] + [(-41.5, -28)] * (level >= 2):
         s.add(s.poly([(x - 4.6, y + 7), (x + 4.6, y + 7), (x + 4.6, y - 3), (x + 2.6, y - 6.8), (x, y - 8.2), (x - 2.6, y - 6.8), (x - 4.6, y - 3)]), STONE * 1.1, bevel=1.6, shadow=1.2)
         s.add(s.poly([(x - 2.7, y + 5.2), (x + 2.7, y + 5.2), (x + 2.7, y - 2.6), (x, y - 5.8), (x - 2.7, y - 2.6)]), GLOW, bevel=1, amount=0.2)
         s.tone(s.circle(x, y + 1, 1), rgb("fff4c0"), 0.8, 3)
         s.add(s.box(x - 0.4, y - 6, 0.8, 11), WOOD_D, bevel=0.4)
         s.add(s.box(x - 2.8, y - 0.6, 5.6, 0.8), WOOD_D, bevel=0.4)
+    if level >= 2:  # banners
+        for x in (-28, 19):
+            cloth = s.poly([(x - 3.6, -44), (x + 3.6, -44), (x + 3.6, -22), (x, -17), (x - 3.6, -22)])
+            s.add(cloth, rgb("c43a30"), bevel=1.2, shadow=1.2)
+            s.add(np.abs(cloth + 1.0) - 0.35, GOLD, bevel=0.5)
+            s.add(s.circle(x, -33, 1.7), GOLD, bevel=1.2)
+            s.add(s.box(x - 4.6, -45.4, 9.2, 1.6, 0.6), WOOD_D, bevel=0.7)
+    if level >= 3:  # gilded battlements
+        s.add(s.box(-37, -86.4, 66, 1.9, 0.7), GOLD, bevel=0.9, shadow=0.8)
+        s.add(np.abs(s.arch(-4, 25, 33)) - 0.7, GOLD, bevel=0.8, clip=s.y + 1)
+    if level >= 4:  # crystals on the plinth
+        for x, h in [(-40, 19), (-35, 13), (37, 15), (43, 22)]:
+            s.add(s.poly([(x - 2.6, 0), (x + 2.6, 0), (x + 3, -h * 0.7), (x + 0.4, -h), (x - 2.8, -h * 0.72)]), rgb("5fd0e4"), bevel=2.2, shadow=1.5)
+        s.add(s.poly([(-4, -46), (-9, -40), (-4, -34), (1, -40)]) - 0.8, GOLD, bevel=1.2, shadow=1)
+        s.add(s.poly([(-4, -45), (-8, -40), (-4, -35), (0, -40)]), rgb("5fd0e4"), bevel=2)
     # plinth
     s.add(s.poly([(-46, 6), (50, 6), (46, -7), (-42, -7)]), STONE_D, bevel=3, shadow=2.5)
     for k in range(8):
@@ -524,6 +596,22 @@ def k_keep(rng):
             s.add(s.ellipse(x, y, rng.uniform(1.3, 2.3), rng.uniform(1.0, 1.7)), rgb("5f8a3c") * rng.uniform(0.7, 1.25), bevel=1.2)
     s.tone(s.ellipse(-26, -70, 6, 26), rgb("ffe6a8"), 0.22, 12)
     return s.finish(rng, 1.15, rough=0.3, keep=0.25)
+
+
+def k_keep(rng):
+    return keep(rng, 1)
+
+
+def k_keep_2(rng):
+    return keep(rng, 2)
+
+
+def k_keep_3(rng):
+    return keep(rng, 3)
+
+
+def k_keep_4(rng):
+    return keep(rng, 4)
 
 
 def k_flag(rng):
@@ -556,6 +644,26 @@ def f_plank(rng):
     for x in (1.5, 14.5):
         s.add(s.circle(x, 1.2, 0.5), STEEL, bevel=0.4)
     return s.finish(rng, 0.5, rough=0.2)
+
+
+def f_beam(rng):
+    """Wooden floor, one cell, continues seamlessly to both sides. Dwarves walk on the upper edge."""
+    s = Sheet(16, 8, 0, 1, 16)
+    s.add(s.box(-6, 2.0, 28, 2.6, 0.2), WOOD_D, bevel=1.0)
+    for x in (2.6, 10.6):
+        s.add(s.box(x, 1.8, 2.8, 4.4, 0.5), WOOD_D * 1.15, bevel=0.9, shadow=0.5)
+    for k in range(-1, 5):
+        s.add(s.box(k * 4 + 0.15, -0.6, 3.7, 2.9, 0.5), WOOD * [1.0, 1.1, 0.92, 1.04][k % 4], bevel=0.8)
+        s.add(s.circle(k * 4 + 2, 0.8, 0.32), STEEL * 0.8, bevel=0.3)
+    return s.finish(rng, 0.5, rough=0.12)
+
+
+def f_brace(rng):
+    """Slanted support under the end of a floor; the rock is on the left."""
+    s = Sheet(14, 14, 1, 1, 16)
+    s.add(s.line(0.6, 11, 9.6, 2.4, 1.15), WOOD_D * 1.15, bevel=1, shadow=0.5)
+    s.add(s.circle(1.4, 10.4, 0.5), STEEL, bevel=0.4)
+    return s.finish(rng, 0.5, rough=0.15)
 
 
 def f_lamp(rng):
@@ -680,8 +788,131 @@ def d_hammer(rng):
     return tool(rng, head)
 
 
+def d_basket(rng):
+    """Carried on the back."""
+    s = dwarf()
+    s.add(s.poly([(-9.6, -10.2), (-3.9, -10.2), (-4.4, -3.6), (-8.6, -3.6)]) - 0.3, WOOD, bevel=1.6)
+    for y in (-8.2, -6.4, -4.8):
+        s.add(s.box(-9.5, y, 5.4, 0.45), WOOD_D, bevel=0.3, amount=0.4)
+    s.add(s.box(-10, -10.9, 6.6, 1.2, 0.5), rgb("d8b87a"), bevel=0.6)
+    return s.finish(rng, 0.32, rough=0.12)
+
+
+def d_load(rng):
+    """What lies in the basket. Light grey, tinted by the goods."""
+    s = dwarf()
+    for x, y, r in [(-8.4, -11.4, 1.4), (-5.0, -11.5, 1.3), (-6.7, -12.5, 1.6)]:
+        s.add(s.poly([(x + np.cos(k * 1.05) * r * rng.uniform(0.85, 1.15), y + np.sin(k * 1.05) * r * rng.uniform(0.85, 1.1)) for k in range(6)]), rgb("e0dcd8"), bevel=1.0)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+# --- user interface: panels are stretched between their corners, icons are square
+
+def slab(rng, w, h, face, edge, rim, relief=0.18):
+    """Board with a frame, 4 px per unit."""
+    s = Sheet(w, h, 0, 0, 4)
+    s.add(s.box(0.5, 0.5, w - 1, h - 1, 2.4), edge, bevel=1.6)
+    s.add(s.box(rim, rim, w - 2 * rim, h - 2 * rim, 1.4), face, bevel=0.8, amount=0.5)
+    return s.finish(rng, 0.9, rough=0.12, relief=relief, jitter=0.025, keep=0.4)
+
+
+def u_panel(rng):
+    return slab(rng, 96, 40, rgb("ecdcb4"), WOOD_D, 2.2, 0.12)
+
+
+def u_button(rng):
+    return slab(rng, 48, 20, rgb("d8b47c"), rgb("7a5030"), 1.5)
+
+
+def u_button_hover(rng):
+    return slab(rng, 48, 20, rgb("eccb92"), rgb("8a5c36"), 1.5)
+
+
+def u_button_on(rng):
+    return slab(rng, 48, 20, rgb("d88a3c"), rgb("5c3820"), 1.9)
+
+
+def icon():
+    return Sheet(16, 16, 8, 8, 8)
+
+
+def lumps(rng, col, sides=7):
+    s = icon()
+    for x, y, r in [(-3.0, 2.6, 3.3), (3.3, 2.9, 3.0), (0.4, -2.4, 3.6)]:
+        turn = rng.uniform(0, 1)
+        s.add(s.poly([(x + np.cos(turn + k * 2 * np.pi / sides) * r * rng.uniform(0.88, 1.12), y + np.sin(turn + k * 2 * np.pi / sides) * r * rng.uniform(0.85, 1.05)) for k in range(sides)]), rgb(col), bevel=1.8, shadow=0.8)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
+def u_stone(rng):
+    return lumps(rng, "b0a49a")
+
+
+def u_coal(rng):
+    return lumps(rng, "3a343e", 6)
+
+
+def u_iron_ore(rng):
+    return lumps(rng, "c0673a")
+
+
+def u_gold(rng):
+    return lumps(rng, "f0b83c", 8)
+
+
+def u_iron(rng):
+    s = icon()
+    for x, y in [(-6.6, 1.0), (0.2, 1.0), (-3.2, -4.4)]:
+        s.add(s.poly([(x, y + 4.6), (x + 6.8, y + 4.6), (x + 5.6, y), (x + 1.2, y)]), STEEL, bevel=1.4, shadow=0.7)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
+def u_crystal(rng):
+    s = icon()
+    for x, h, lean in [(-3.8, 7.5, -1.6), (3.8, 8.5, 1.6), (0, 12.5, 0)]:
+        s.add(s.poly([(x - 1.9, 6), (x + 1.9, 6), (x + 2.2 + lean, 6 - h * 0.7), (x + lean, 6 - h), (x - 2.2 + lean, 6 - h * 0.7)]), rgb("5fd0e4"), bevel=1.7, shadow=0.7)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
+def u_food(rng):
+    s = icon()
+    s.add(s.poly([(-1.8, 6.4), (2.0, 6.4), (1.5, -1), (-1.4, -1)]) - 0.4, rgb("f2e4c8"), bevel=1.6)
+    s.add(s.poly([(np.cos(np.pi + np.pi * k / 14) * 6.6, 0.6 + np.sin(np.pi + np.pi * k / 14) * 6.6) for k in range(15)] + [(4, 1.9), (-4, 1.9)]), rgb("d8503c"), bevel=3, shadow=0.8)
+    for x, y, r in [(-2.8, -2.6, 1.1), (1.4, -3.9, 0.95), (3.6, -1.2, 0.85)]:
+        s.add(s.circle(x, y, r), rgb("fff4d8"), bevel=0.7)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
+def u_dig(rng):
+    s = icon()
+    s.add(s.line(-4.8, 6.2, 3.4, -4.0, 1.0), WOOD, bevel=0.9)
+    s.add(s.poly([(-4.4, -5.4), (0.4, -6.4), (4.6, -5.2), (6.6, -1.2), (6.6, 3.6), (4.6, -0.6), (1.8, -3.2)]) - 0.3, STEEL, bevel=1.1, shadow=0.8)
+    return s.finish(rng, 0.55, rough=0.15)
+
+
+def u_build(rng):
+    s = icon()
+    s.add(s.line(-4.8, 6.2, 2.6, -2.6, 1.1), WOOD, bevel=1)
+    s.add(s.poly([(-2.6, -4.2), (1.2, -7.2), (6.8, -0.6), (3.0, 2.4)]) - 0.3, STEEL, bevel=1.6, shadow=0.8)
+    return s.finish(rng, 0.55, rough=0.15)
+
+
+def u_cancel(rng):
+    s = icon()
+    for k in (-1, 1):
+        s.add(s.line(-4.6, -4.6 * k, 4.6, 4.6 * k, 1.6), rgb("c43a30"), bevel=1.4, shadow=0.5)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
+def u_menu(rng):
+    s = icon()
+    for y in (-4.6, 0, 4.6):
+        s.add(s.box(-6, y - 1.2, 12, 2.4, 0.8), WOOD_D, bevel=1.1)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
 JOBS = {}
-for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf"}.items():
+for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf", "u_": "ui"}.items():
     for key, fn in list(globals().items()):
         if key.startswith(prefix) and callable(fn):
             JOBS["%s/%s.png" % (folder, key[2:])] = fn

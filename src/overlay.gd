@@ -18,7 +18,7 @@ func _process(dt: float) -> void:
 		c["l"] = c["l"] - dt
 	chips = chips.filter(func(c): return c.l > 0.0)
 	for p in pops:
-		p["p"] = p["p"] + Vector2(0.0, -22.0 * dt)
+		p["p"] = p["p"] + Vector2(0.0, -22.0 * dt * minf(1.4 / maxf(p["l"], 0.1), 1.0))
 		p["l"] = p["l"] - dt
 	pops = pops.filter(func(p): return p.l > 0.0)
 	queue_redraw()
@@ -29,14 +29,15 @@ func add_chips(pos: Vector2, rock: int, n: int) -> void:
 		chips.append({"p": pos + Vector2(randf_range(-5, 5), randf_range(-5, 5)), "v": Vector2(randf_range(-70, 70), randf_range(-140, -20)), "l": randf_range(0.3, 0.7), "c": CHIP_COL[rock], "s": randf_range(1.0, 2.4)})
 
 
-func add_pop(pos: Vector2, text: String, col: Color) -> void:
-	pops.append({"p": pos, "t": text, "c": col, "l": 1.4})
+func add_pop(pos: Vector2, text: String, col: Color, secs := 1.4) -> void:
+	pops.append({"p": pos, "t": text, "c": col, "l": secs})
 
 
 func _draw_keep() -> void:
 	var at := Vector2((world.peak_x + 0.5) * World.CELL, world.floor_row[world.peak_x] * World.CELL)
 	# flag on the main tower, cut into strips that wave
-	var pole := at + Vector2(-4, -92)
+	var level: int = main.keep_level
+	var pole := at + Vector2(-4, -92 if level < 3 else -124)
 	draw_line(pole, pole + Vector2(0, -52), Color(0.3, 0.2, 0.16), 2.4, true)
 	var tex := Art.tex("flag")
 	var r: Rect2 = Art.AREA["flag"]
@@ -48,7 +49,11 @@ func _draw_keep() -> void:
 		var tint := Color.WHITE * (1.0 + 0.16 * cos(t * 4.0 - u * 5.0) * minf(u * 3.0, 1.0))
 		draw_texture_rect_region(tex, Rect2(pole + Vector2(0, -40) + r.position + Vector2(u * r.size.x, wave), part),
 			Rect2(u * tex.get_width(), 0, tex.get_width() / float(n), tex.get_height()), Color(tint, 1.0))
-	Art.put(self, "keep", at)
+	Art.put(self, "keep" if level == 1 else "keep_%d" % level, at)
+	if world.keep_site:
+		var f := world.keep_site.progress / world.keep_site.work_need()
+		draw_rect(Rect2(at + Vector2(-34, 12), Vector2(60, 5)), Color(0.16, 0.10, 0.12))
+		draw_rect(Rect2(at + Vector2(-33, 13), Vector2(58 * clampf(f, 0.0, 1.0), 3)), Color(1.0, 0.78, 0.3))
 	for w: Vector2 in [Vector2(-24, -51), Vector2(8, -51), Vector2(-8, -71), Vector2(31, -41)]:
 		Art.put_glow(self, at + w, 15.0, Color(1.0, 0.75, 0.35, 0.22 + 0.06 * sin(t * 2.3 + w.x)))
 
@@ -63,10 +68,13 @@ func _draw() -> void:
 		var a: Vector2i = main.drag_from
 		var b: Vector2i = main.drag_to
 		var r := Rect2(Vector2(mini(a.x, b.x), mini(a.y, b.y)) * cs, Vector2(absi(a.x - b.x) + 1, absi(a.y - b.y) + 1) * cs)
-		var col := Color(1.0, 0.8, 0.3) if main.mode == "dig" else Color(0.9, 0.3, 0.25)
+		var col := Color(1.0, 0.8, 0.3) if main.mode != "cancel" else Color(0.9, 0.3, 0.25)
 		draw_rect(r, Color(col, 0.18))
 		draw_rect(r, col, false, 2.0)
-	elif main.mode != "build":
+		if main.mode == "build":
+			for c: Vector2i in world.floor_cells(a, b):
+				Art.put(self, "beam", Vector2(c) * cs, Color(0.7, 1.0, 0.7, 0.85))
+	elif main.mode != "build" or main.build_type == "floor":
 		var h: Vector2i = main.hover
 		if world.inb(h.x, h.y):
 			draw_rect(Rect2(Vector2(h) * cs, Vector2(cs, cs)), Color(1, 1, 1, 0.55), false, 1.5)

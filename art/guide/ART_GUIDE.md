@@ -48,27 +48,42 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 | farm | 576 x 320 | Empty beds, mushrooms are placed by the game |
 | niche | 448 x 320 | Empty hollow, used while building |
 | frame_room, frame_house, frame_smelter, frame_farm | as the room | Stone frame around the opening, separate layer. **Paint in light grey**, the game tints it like the rock |
+| mine | 448 x 320 | Timber frame with cart. **Leave the back transparent**, the vein shows through |
+| crates | 360 x 240 | Drop-off point in the hall |
 | rubble | 384 x 64 | Heap at building sites. **Light grey**, tinted |
 | mushroom_red, mushroom_blue | 192 x 192 | Fully grown, the game scales them |
 | flame | 768 x 256 | Four animation frames side by side |
 | smoke | 192 x 192 | One puff |
 | keep | 864 x 1088 | Tower on the summit, without flag |
+| keep_2, keep_3, keep_4 | 864 x 1088 | The three expansions: second turret, golden roof, gold and crystal. Keep walls, door and windows in the same place |
 | flag | 640 x 384 | Pole side on the left, the game makes it wave |
 | ladder | 256 x 256 | One cell, repeats **top to bottom** |
+| beam | 256 x 128 | Wooden floor, one cell, repeats **left to right**. Dwarves walk on its upper edge |
+| brace | 224 x 224 | Slanted support at the end of a floor, rock on the left. The game mirrors it |
 | plank, lamp, vacancy | 352 x 96, 160 x 224, 288 x 352 | Bridge, lantern, "nobody works here" bubble |
 
 ## Dwarf: `art/sprites/dwarf/`, 448 x 448 each
 
-A puppet from ten parts. All share the same canvas: stack them as layers and the parts fit together.
+A puppet from twelve parts. All share the same canvas: stack them as layers and the parts fit together.
 The dwarf faces right; the game mirrors, tints and moves the parts.
 
-Stacking order, back to front: leg_back, leg_front, tunic, belt, head, beard, pickaxe or hammer, sleeve, hand.
+Stacking order, back to front: leg_back, leg_front, load, basket, tunic, belt, head, beard, pickaxe or hammer, sleeve, hand.
 
 | Part | Note |
 |---|---|
 | tunic, sleeve, beard | **Paint in light grey**, every dwarf gets their own colours |
+| basket, load | On the back when the dwarf carries something. **Paint load in light grey**, it is tinted by the goods |
 | sleeve, hand, pickaxe, hammer | Turn around the shoulder at x 224, y 246 |
 | leg_back, leg_front | Turn around the hip at x 194 / 251, y 317. Paint a little beyond the joint so that no gap opens |
+
+## User interface: `art/ui/`
+
+| File | Size | What |
+|---|---|---|
+| panel | 384 x 160 | Background of all boxes. **Keep this exact size**: the game stretches it between its corners (14 px) |
+| button, button_hover, button_on | 192 x 80 | Normal, mouse over, active. **Keep this exact size**, same corners. Dark text must stay readable |
+| stone, coal, iron_ore, iron, gold, crystal, food | 128 x 128 | Resource icons, shown at 30 px |
+| dig, build, cancel, menu | 128 x 128 | Tool icons, shown at 42 px |
 
 ## Painting templates again
 

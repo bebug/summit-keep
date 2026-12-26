@@ -45,6 +45,7 @@ const KEEP_HALF := 3  ## level ground on each side of the keep, in cells
 const LADDER := 1
 const PLANK := 2
 const LAMP := 4
+const BEAM := 8  ## wooden floor on the upper edge of its cell
 const LAMP_SPACING := 6
 const LIGHT_RANGE := 8
 
@@ -52,10 +53,25 @@ const LIGHT_RANGE := 8
 const DIG_SPOTS := [
 	Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1),
 	Vector2i(0, 2), Vector2i(-1, 1), Vector2i(1, 1)]
+## The same for laying floor: also from the finished part next to it.
+const BEAM_SPOTS := [
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 0),
+	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(0, -1)]
+const BEAM_TIME := 1.2
+
+## Veins: large deposits that show only on the back wall of a dug tunnel. Index = ore kind.
+const VEIN_ROCK := [[], [LIME, GRANITE], [LIME, GRANITE], [GRANITE, BASALT, DEEP], [BASALT, DEEP]]
+const VEIN_COUNT := [0, 12, 12, 12, 8]
+const VEIN_RICH := [0, 14, 12, 8, 4]  ## units per cell
+const VEIN_TIER := [0, 0, 0, 1, 2]  ## the first vein of a kind can be reached with this pick
+const VEIN_GAP := 9
+const MINE_CELLS := 2  ## a mine must cover at least this many vein cells
 
 var cell := PackedByteArray()
 var ore := PackedByteArray()
-var mark := PackedByteArray()
+var vein := PackedByteArray()  ## ore kind of the deposit in this cell
+var rich := PackedByteArray()  ## units left in it
+var mark := PackedByteArray()  ## dig order; on a tunnel cell: order for a wooden floor
 var seen := PackedByteArray()
 var fit := PackedByteArray()
 var fit_version := 0
@@ -64,12 +80,13 @@ var light_img: Image
 var light_tex: ImageTexture
 var light_dirty := false
 var buildings: Array[Building] = []
+var keep_site: Building  ## expansion of the keep in progress, worked on from the hall
 var occupied := {}  ## cell -> Building
 var floor_row := PackedInt32Array()
 var top_row := PackedInt32Array()
 var peak_x := 182
 var keep_cell := Vector2i.ZERO
-var hall := Rect2i()
+var hall := Rect2i(176, 17, 12, 3)  ## under the summit, see peak_x
 var img: Image
 var tex: ImageTexture
 var astar := TunnelPath.new()
@@ -77,6 +94,11 @@ var marked := {}
 var claimed := {}
 var backdrop := {}  ## open cell in front of the cave wall -> darkness 0..1
 var dirty := false
+
+
+## Where goods are dropped off in the hall.
+func depot() -> Vector2i:
+	return Vector2i(hall.position.x + hall.size.x / 2, hall.end.y - 1)
 
 
 func idx(x: int, y: int) -> int:
@@ -140,11 +162,15 @@ func generate(seed_: int) -> void:
 
 	cell.resize(W * H)
 	ore.resize(W * H)
+	vein.resize(W * H)
+	rich.resize(W * H)
 	mark.resize(W * H)
 	seen.resize(W * H)
 	fit.resize(W * H)
 	cell.fill(AIR)
 	ore.fill(0)
+	vein.fill(0)
+	rich.fill(0)
 	mark.fill(0)
 	seen.fill(0)
 	fit.fill(0)
@@ -228,7 +254,6 @@ func generate(seed_: int) -> void:
 	_build_backdrop()
 
 	# keep hall under the summit
-	hall = Rect2i(peak_x - 6, 17, 12, 3)
 	for y in range(hall.position.y, hall.end.y):
 		for x in range(hall.position.x, hall.end.x):
 			if cell[idx(x, y)] != MANTLE:
@@ -240,6 +265,7 @@ func generate(seed_: int) -> void:
 	_ensure_ore(1, GRANITE, ORE_COAL, 25, seed_)
 	_ensure_ore(1, GRANITE, ORE_IRON, 25, seed_)
 	_ensure_ore(2, BASALT, ORE_CRYSTAL, 8, seed_)
+	_place_veins(seed_)
 	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
 	for y in range(hall.position.y - 1, hall.end.y + 1):
 		for x in range(hall.position.x - 1, hall.end.x + 1):
@@ -251,27 +277,115 @@ func generate(seed_: int) -> void:
 		_add_lamp(Vector2i(x, hall.position.y + 1))
 
 
-## Adds small veins until `want` ore cells can be reached from the hall with the given pick.
-func _ensure_ore(tier: int, rock: int, kind: int, want: int, seed_: int) -> void:
+## Cells that can be reached from the hall by digging with the given pick, nearest first.
+func _diggable(tier: int) -> Array[Vector2i]:
 	var start := hall.position + hall.size / 2
 	var visited := {start: true}
 	var queue: Array[Vector2i] = [start]
-	var free: Array[Vector2i] = []
-	var have := 0
 	var head := 0
 	while head < queue.size():
 		var c := queue[head]
 		head += 1
-		var i := idx(c.x, c.y)
-		if ore[i] == kind:
-			have += 1
-		elif cell[i] == rock and ore[i] == 0:
-			free.append(c)
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var n: Vector2i = c + d
 			if inb(n.x, n.y) and not visited.has(n) and PICK_TIER[cell[idx(n.x, n.y)]] <= tier and cell[idx(n.x, n.y)] != AIR:
 				visited[n] = true
 				queue.append(n)
+	return queue
+
+
+## Scatters veins through the mountain. The first of each kind is not far from the hall.
+func _place_veins(seed_: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 57 + 5
+	var centres: Array[Vector2i] = []
+	for kind: int in [ORE_COAL, ORE_IRON, ORE_GOLD, ORE_CRYSTAL]:
+		var near := _diggable(VEIN_TIER[kind]).filter(func(c: Vector2i): return _vein_fits(c, kind, centres))
+		if not near.is_empty():
+			_add_vein(near[rng.randi_range(0, near.size() / 6)], kind, rng, centres)
+		var tries := 0
+		var left: int = VEIN_COUNT[kind] - 1
+		while left > 0 and tries < 4000:
+			tries += 1
+			var c := Vector2i(rng.randi_range(6, W - 7), rng.randi_range(20, H - 6))
+			if _vein_fits(c, kind, centres):
+				_add_vein(c, kind, rng, centres)
+				left -= 1
+
+
+func _vein_fits(c: Vector2i, kind: int, centres: Array[Vector2i]) -> bool:
+	if hall.grow(4).has_point(c):
+		return false
+	# room for a mine, with a floor below it
+	for y in range(c.y - 1, c.y + 3):
+		for x in range(c.x - 2, c.x + 3):
+			if not VEIN_ROCK[kind].has(get_c(x, y)):
+				return false
+	return not centres.any(func(o: Vector2i): return Vector2(o - c).length() < VEIN_GAP)
+
+
+## A solid core of 3 x 2 cells with a ragged rim, and a few loose lumps around it as a hint.
+func _add_vein(c: Vector2i, kind: int, rng: RandomNumberGenerator, centres: Array[Vector2i]) -> void:
+	centres.append(c)
+	for y in range(-1, 3):
+		for x in range(-3, 4):
+			var i := idx(c.x + x, c.y + y)
+			if absi(x) > 1 or y < 0 or y > 1:
+				if rng.randf() > 0.38 or not VEIN_ROCK[kind].has(cell[i]):
+					continue
+			vein[i] = kind
+			rich[i] = VEIN_RICH[kind] + rng.randi_range(-1, 2)
+	for k in 5:
+		var a := rng.randf() * TAU
+		var p := c + Vector2i((Vector2.from_angle(a) * rng.randf_range(3.5, 5.0)).round())
+		if inb(p.x, p.y) and VEIN_ROCK[kind].has(get_c(p.x, p.y)) and ore[idx(p.x, p.y)] == 0:
+			ore[idx(p.x, p.y)] = kind
+
+
+## Uncovered deposit inside the rectangle: ore kind, cells and units left.
+func vein_in(r: Rect2i) -> Dictionary:
+	var out := {"kind": 0, "cells": 0, "left": 0}
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if get_c(x, y) == TUNNEL and vein[idx(x, y)] > 0:
+				out["kind"] = vein[idx(x, y)]
+				out["cells"] += 1
+				out["left"] += rich[idx(x, y)]
+	return out
+
+
+## Takes up to `n` units out of the vein. Empty cells turn into plain wall.
+func mine_vein(r: Rect2i, n: int) -> int:
+	var got := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var i := idx(x, y)
+			if got >= n or vein[i] == 0 or cell[i] != TUNNEL:
+				continue
+			var part := mini(n - got, rich[i])
+			got += part
+			rich[i] -= part
+			if rich[i] == 0:
+				vein[i] = 0
+				_px(x, y)
+	return got
+
+
+## True if this freshly dug cell is the first visible one of its vein.
+func is_new_vein(c: Vector2i) -> bool:
+	return vein[idx(c.x, c.y)] > 0 and vein_in(Rect2i(c - Vector2i(6, 4), Vector2i(13, 9)))["cells"] == 1
+
+
+## Adds loose ore until `want` cells can be reached from the hall with the given pick.
+func _ensure_ore(tier: int, rock: int, kind: int, want: int, seed_: int) -> void:
+	var free: Array[Vector2i] = []
+	var have := 0
+	for c in _diggable(tier):
+		var i := idx(c.x, c.y)
+		if ore[i] == kind:
+			have += 1
+		elif cell[i] == rock and ore[i] == 0:
+			free.append(c)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_ * 31 + kind * 7 + tier
 	while have < want and not free.is_empty():
@@ -343,7 +457,7 @@ func _px(x: int, y: int) -> void:
 	if backdrop.has(Vector2i(x, y)):
 		img.set_pixel(x, y, Color8(CAVE_WALL, int(backdrop[Vector2i(x, y)] * 255.0), 0, 255))
 		return
-	img.set_pixel(x, y, Color8(cell[i], ore[i], mark[i], 255 if seen[i] else 0))
+	img.set_pixel(x, y, Color8(cell[i], vein[i] if cell[i] == TUNNEL else ore[i], mark[i], 255 if seen[i] else 0))
 	dirty = true
 
 
@@ -376,14 +490,86 @@ func set_mark(x: int, y: int, on: bool) -> void:
 		marked.erase(i)
 	else:
 		return
+	if cell[i] == TUNNEL:
+		fit_version += 1  # a planned floor is drawn with the fittings
 	_px(x, y)
+
+
+## Seconds of work with the stone pick.
+func order_time(i: int) -> float:
+	return BEAM_TIME if cell[i] == TUNNEL else DIG_TIME[cell[i]]
+
+
+## Floors grow from the rock outwards, so an order waits until its neighbour can carry it.
+func order_open(i: int) -> bool:
+	return cell[i] != TUNNEL or _carries(i % W - 1, i / W, false) or _carries(i % W + 1, i / W, false)
+
+
+func _carries(x: int, y: int, planned: bool) -> bool:
+	if has_fit(Vector2i(x, y), BEAM):
+		return true
+	return is_solid(get_c(x, y)) or (planned and inb(x, y) and cell[idx(x, y)] == TUNNEL and mark[idx(x, y)] > 0)
+
+
+## Cells of the dragged rectangle that can get a wooden floor. Every piece must reach
+## rock or an existing floor on at least one side.
+func floor_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+		var run: Array[Vector2i] = []
+		var held := false
+		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 2):
+			var c := Vector2i(x, y)
+			if x <= maxi(a.x, b.x) and _floor_free(c):
+				if run.is_empty():
+					held = _carries(x - 1, y, true)
+				run.append(c)
+			elif not run.is_empty():
+				if held or _carries(x, y, true):
+					out.append_array(run)
+				run = []
+	return out
+
+
+func _floor_free(c: Vector2i) -> bool:
+	if get_c(c.x, c.y) != TUNNEL or get_c(c.x, c.y - 1) != TUNNEL or has_fit(c, BEAM) or mark[idx(c.x, c.y)]:
+		return false
+	# a floor may rest on the roof of a building, but not run through it
+	return not occupied.has(c) or occupied[c].rect.position.y == c.y
+
+
+func order_floor(cells: Array[Vector2i]) -> void:
+	for c in cells:
+		mark[idx(c.x, c.y)] = 1
+		marked[idx(c.x, c.y)] = true
+	fit_version += 1
+
+
+func lay_floor(i: int) -> void:
+	var c := Vector2i(i % W, i / W)
+	set_mark(c.x, c.y, false)
+	claimed.erase(i)
+	add_fit(c, BEAM)
+	fit[i - W] &= ~PLANK
+
+
+## Returns false if there is no floor here or something stands on it.
+func remove_floor(c: Vector2i) -> bool:
+	if not has_fit(c, BEAM):
+		return false
+	var on: Building = occupied.get(c + Vector2i.UP)
+	if on and on.rect.end.y == c.y:
+		return false
+	fit[idx(c.x, c.y)] &= ~BEAM
+	fit_version += 1
+	return true
 
 
 ## Tunnel cell from which a dwarf can dig the given cell, or (-1,-1).
 ## Prefers cells with footing, so that few ladders are needed.
 func job_spot(x: int, y: int) -> Vector2i:
 	var fallback := Vector2i(-1, -1)
-	for d: Vector2i in DIG_SPOTS:
+	for d: Vector2i in (BEAM_SPOTS if get_c(x, y) == TUNNEL else DIG_SPOTS):
 		var s := Vector2i(x, y) + d
 		if get_c(s.x, s.y) != TUNNEL:
 			continue
@@ -401,10 +587,10 @@ func has_fit(c: Vector2i, flag: int) -> bool:
 	return inb(c.x, c.y) and (fit[idx(c.x, c.y)] & flag) != 0
 
 
-## True if a dwarf can stand in this cell: rock, a ladder or a plank carries it.
+## True if a dwarf can stand in this cell: rock, a floor, a ladder or a plank carries it.
 func supported(c: Vector2i) -> bool:
 	var below := c + Vector2i.DOWN
-	return is_solid(get_c(below.x, below.y)) or has_fit(below, LADDER) or has_fit(c, LADDER | PLANK)
+	return is_solid(get_c(below.x, below.y)) or has_fit(below, LADDER | BEAM) or has_fit(c, LADDER | PLANK)
 
 
 func add_fit(c: Vector2i, flag: int) -> void:
@@ -415,29 +601,35 @@ func add_fit(c: Vector2i, flag: int) -> void:
 
 
 ## Why a building cannot stand here, or "" if it can.
-func place_error(r: Rect2i) -> String:
+func place_error(r: Rect2i, type := "") -> String:
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			if get_c(x, y) != TUNNEL:
 				return "Needs a dug chamber of %d x %d cells" % [r.size.x, r.size.y]
 			if occupied.has(Vector2i(x, y)):
 				return "Another building is in the way"
+			if y > r.position.y and (has_fit(Vector2i(x, y), BEAM) or mark[idx(x, y)]):
+				return "A wooden floor is in the way"
 	for x in range(r.position.x, r.end.x):
-		if not is_solid(get_c(x, r.end.y)):
-			return "Needs solid floor"
-		if has_fit(Vector2i(x, r.position.y), LADDER) and has_fit(Vector2i(x, r.position.y - 1), LADDER):
-			return "Would block a ladder"
+		if not is_solid(get_c(x, r.end.y)) and not has_fit(Vector2i(x, r.end.y), BEAM):
+			return "Needs a floor of rock or wood"
+	if type == "mine" and vein_in(r)["cells"] < MINE_CELLS:
+		return "Needs an uncovered vein"
 	return ""
 
 
-## Starts a construction site. Scaffolding inside the chamber is cleared away.
+## Starts a construction site. Scaffolding inside the chamber is cleared away,
+## but a ladder that leads up through the roof stays: the building goes behind it.
 func place(type: String, r: Rect2i) -> Building:
 	var b := Building.new(type, r)
+	b.kind = vein_in(r)["kind"] if type == "mine" else 0
 	buildings.append(b)
-	for y in range(r.position.y, r.end.y):
-		for x in range(r.position.x, r.end.x):
+	for x in range(r.position.x, r.end.x):
+		var top := Vector2i(x, r.position.y)
+		var shaft := has_fit(top, LADDER) and has_fit(top + Vector2i.UP, LADDER)
+		for y in range(r.position.y, r.end.y):
 			occupied[Vector2i(x, y)] = b
-			fit[idx(x, y)] &= ~(LADDER | PLANK)
+			fit[idx(x, y)] &= ~(PLANK if shaft else LADDER | PLANK)
 	for x in range(r.position.x, r.end.x):
 		set_mark(x, r.end.y, false)
 	fit_version += 1
@@ -556,6 +748,39 @@ func flush() -> void:
 	if light_dirty:
 		light_tex.update(light_img)
 		light_dirty = false
+
+
+const SAVED := ["cell", "ore", "vein", "rich", "mark", "seen", "fit", "floor_row", "top_row"]
+
+
+func to_save() -> Dictionary:
+	var d := {"lamps": lamps.duplicate(), "buildings": buildings.map(func(b: Building): return b.to_save())}
+	for k: String in SAVED:
+		d[k] = get(k)
+	return d
+
+
+## Counterpart to generate(): builds the world from a saved game.
+func restore(d: Dictionary) -> void:
+	for k: String in SAVED:
+		set(k, d[k])
+	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
+	_build_backdrop()
+	_build_astar()
+	_build_image()
+	for i in W * H:
+		if mark[i]:
+			marked[i] = true
+	for c: Vector2i in d["lamps"]:
+		lamps.append(c)
+		_spread_light(c)
+	for s: Dictionary in d["buildings"]:
+		var b := Building.from_save(s)
+		buildings.append(b)
+		for y in range(b.rect.position.y, b.rect.end.y):
+			for x in range(b.rect.position.x, b.rect.end.x):
+				occupied[Vector2i(x, y)] = b
+	fit_version += 1
 
 
 func stats() -> Dictionary:

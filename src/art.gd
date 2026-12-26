@@ -16,11 +16,14 @@ const FLAME_FRAMES := 4
 const AREA := {
 	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
 	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
+	"mine": ROOM, "crates": Rect2(-15, -18, 30, 20),
+	"beam": Rect2(0, -1, 16, 8), "brace": Rect2(-1, -1, 14, 14),
 	"farm": WIDE_ROOM, "frame_farm": WIDE_ROOM,
 	"rubble": Rect2(-24, -7, 48, 8),
 	"mushroom_red": Rect2(-6, -11, 12, 12), "mushroom_blue": Rect2(-6, -11, 12, 12),
 	"flame": Rect2(-6, -15, 12, 16), "smoke": Rect2(-6, -6, 12, 12),
-	"keep": Rect2(-54, -128, 108, 136), "flag": Rect2(-1, -12, 40, 24),
+	"keep": Rect2(-54, -128, 108, 136), "keep_2": Rect2(-54, -128, 108, 136), "keep_3": Rect2(-54, -128, 108, 136), "keep_4": Rect2(-54, -128, 108, 136),
+	"flag": Rect2(-1, -12, 40, 24),
 	"ladder": Rect2(0, 0, 16, 16), "plank": Rect2(-3, -2, 22, 6),
 	"lamp": Rect2(-5, -6, 10, 14), "vacancy": Rect2(-9, -9, 18, 22),
 }
