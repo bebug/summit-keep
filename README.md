@@ -45,8 +45,8 @@ Each mission caps the tech level.
 | M2 | Rooms and buildings, economy chain, better picks | done |
 | M2b | Save/load, veins and mines, wooden floors, hauling, expansion of the keep, painted UI | done |
 | M3a | Elves, waves, keep hit points, defeat, rockfall and bolt thrower | done |
-| M3b | Mushroom wood, sawmill, stonecutter, workshop; rolling boulder and trapdoor | next |
-| M3c | Pitch, powder and crystal traps, special elves | open |
+| M3b | Mushroom wood, sawmill, stonecutter, workshop; rolling boulder and trapdoor | done |
+| M3c | Pitch, powder and crystal traps, special elves | next |
 | M3d | Regular meals, brewery, more loot, balance | open |
 | M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
 
@@ -79,9 +79,9 @@ Each mission caps the tech level.
 ### What M2b contains
 - **Veins.** 44 large deposits (coal, iron, gold, crystal) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it.
 - **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It yields exactly what lies in these cells (about 14 coal, 12 iron ore, 8 gold or 4 crystal per cell). Then it is empty and its dwarf is free again.
-- **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs only working time.
-- **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered. The smelter dwarf fetches ore and coal there.
-- **Keep.** Three expansions, paid with stone, gold, iron and crystal. Each adds 30 storage per resource and 2 beds. The last one completes the mountain; you can keep playing.
+- **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
+- **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered. The dwarves of smelter, sawmill, stonecutter and workshop fetch their input there.
+- **Keep.** Three expansions, paid with stone, blocks, gold, iron and crystal. Each adds 30 storage per resource and 2 beds. The last one completes the mountain; you can keep playing.
 - **Saved games.** One manual save and one autosave (every 2 minutes and on quitting) in `user://`. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
 
 ### What M3a contains
@@ -97,6 +97,27 @@ Each mission caps the tech level.
 | Bolt thrower | 10 stone, 2 iron | 1 bolt per shot, holds 24 | 13 damage to the elf closest to the keep, 10 cells reach, needs free sight. Needs an assigned dwarf, who helps elsewhere between the waves |
 
 - **Ammunition.** Dwarves bring full baskets (8) from the hall or storage. "Refill" on a trap switches that off to save goods. Bolts come from the forge: click it and switch bolts on (1 iron + 1 coal = 8 bolts, stops at 48).
+### What M3b contains
+- **Crafts.** Four more workplaces, each run by an assigned dwarf.
+
+| Building | Cells | Cost | Effect |
+|---|---|---|---|
+| Giant mushrooms | 3x3 | 15 stone | 4 wood per harvest |
+| Sawmill | 3x2 | 20 stone | 1 wood = 2 beams |
+| Stonecutter | 3x2 | 15 stone, 4 beams | 2 stone = 1 block, 3 stone = 1 boulder. Leaves 20 stone in store |
+| Workshop | 3x2 | 6 beams, 4 blocks | 1 beam + 1 iron = 1 gear or 12 bolts. Leaves 10 iron in store |
+
+- **Products.** Stonecutter and workshop make whatever is scarcest. Click the building to fix one product. Production stops at 60 beams, 48 blocks, 8 boulders, 8 gears and 48 bolts. Recipes are data in `Building.RECIPES`.
+- **Two more traps**, also in 2x2 chambers behind the crust:
+
+| Trap | Cost | Ammunition | Effect |
+|---|---|---|---|
+| Rolling boulder | 10 stone, 4 beams, 1 gear | 1 boulder per shot, holds 4 | Rolls up to 34 cells down the path and hits every elf on its way for 24. Only at the top of a long slope |
+| Trapdoor | 6 beams, 2 gears | none, a dwarf winds it up again | Stays open for 4 seconds; elves who step on it take 40 damage and lose 3 seconds. Only right below a level part of the path |
+
+- The forge still makes bolts from iron and coal, for the time before the workshop. The workshop gets more out of the iron.
+- Saved games from before M3b load and get 10 beams.
+
 - Numbers are constants at the top of `src/raid.gd`, `src/elf.gd` and `src/building.gd`.
 
 Not yet verified: mouse feel, balance with real players (only with a scripted one).
@@ -108,7 +129,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Left drag | Mark rectangle (dig / cancel) |
 | Left click in build mode | Build, then back to digging. Hold Shift to keep building. On rock or sky: just back to digging |
 | Right click | Back to digging |
-| Click a building | Select it: assign or release its dwarf, bolts, refill |
+| Click a building | Select it: assign or release its dwarf, product, bolts, refill |
 | E / B / X | Tool: dig / build / cancel |
 | Esc | Back to digging; again: menu |
 | F5 | Save |

@@ -20,7 +20,7 @@ exploration. Defense comes from what you dig towards.
   - path below (cave roof / overhang): rockfall, stalactites
   - path to the side (vertical wall the elves climb): pitch, lava fountain, bolt thrower
   - path below a slope: rolling boulders
-  - path above (floor): trapdoor/spikes (later)
+  - path above (floor): trapdoor with spikes
 - **Spoil is ammo.** Dug stone feeds rockfall/boulder traps; dwarves haul it.
 - **Rock layers** need time and pick tier: soil, limestone (stone pick), granite (iron
   pick), basalt (steel pick), deep stone (crystal pick).
@@ -41,5 +41,5 @@ Each mission caps the tech level.
 ## Milestones
 - M1 terrain, rendering, camera, dig designation, dwarves  <- current
 - M2 rooms/buildings, economy chain, pick research, save/load
-- M3 elves, waves, path, embrasure traps, keep HP, win/lose (first part done, see README)
+- M3 elves, waves, path, embrasure traps, keep HP, win/lose (M3a and M3b done, see README)
 - M4 mission select, 2-flank map, balance, sound, Windows export

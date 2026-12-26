@@ -4,7 +4,7 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "smelter": "frame_smelter", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "grove": "frame_grove", "sawmill": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
 
 var main: Node
 var world: World
@@ -42,8 +42,11 @@ func _draw() -> void:
 ## Where a trap would reach.
 func _aim(type: String, r: Rect2i) -> void:
 	var raid: Raid = main.raid
-	var e := raid.trap_exit(r)
+	var e := raid.trap_exit(r, type)
 	if e["s"] < 0.0:
+		return
+	if type == "trapdoor":
+		raid.draw_hatch(self, e["s"], true, Color(1.0, 0.95, 0.8, 0.9))
 		return
 	var from := (Vector2(e["cell"]) + Vector2(0.5, 0.5)) * World.CELL
 	Art.put(self, "embrasure", from)
@@ -51,8 +54,9 @@ func _aim(type: String, r: Rect2i) -> void:
 		draw_circle(from, Raid.BOLT_RANGE * World.CELL, Color(1.0, 0.8, 0.3, 0.10))
 		draw_arc(from, Raid.BOLT_RANGE * World.CELL, 0, TAU, 64, Color(1.0, 0.8, 0.3, 0.7), 1.5)
 	else:
+		var reach := Raid.ROLL_REACH if type == "roller" else Raid.ROCK_REACH
 		for k in 24:
-			var a: float = e["s"] - k * Raid.ROCK_REACH / 24.0
+			var a: float = e["s"] - k * reach / 24.0
 			if a > 0.0:
 				draw_circle(raid.at(a) * World.CELL + Vector2(0, -5), 2.6, Color(1.0, 0.8, 0.3, 1.0 - k / 30.0))
 
@@ -87,7 +91,17 @@ func _life(type: String, b: Building) -> void:
 					var p := Vector2(-row[1] * 0.5 + (k + 0.5) * row[1] / row[2], row[0])
 					Art.put_glow(self, p + Vector2(0, -4), 8.0 * g, Color(0.45, 0.85, 0.95, 0.25))
 					Art.put(self, "mushroom_red" if k % 2 == 0 else "mushroom_blue", p, Color.WHITE, 0.92 * g)
-		"rockfall", "thrower":
+		"grove":
+			var f := b.progress / b.work_need() if b else 1.0
+			for g: Array in [[7.0, 0.62, 0.3], [-12.0, 0.86, 0.0], [13.0, 0.78, 0.15]]:
+				var size: float = g[1] * clampf(f * 1.2 - g[2], 0.2, 1.0)
+				Art.put_glow(self, Vector2(g[0], -28.0 * size), 16.0 * size, Color(1.0, 0.7, 0.4, 0.16))
+				Art.put(self, "giant", Vector2(g[0], -3.0), Color.WHITE, size)
+		"trapdoor":
+			if b:
+				draw_circle(Vector2(0, 3.2), 2.6, INK)
+				draw_circle(Vector2(0, 3.2), 1.8, Color(0.45, 0.85, 0.35) if b.ammo > 0 else Color(0.95, 0.3, 0.2))
+		"rockfall", "thrower", "roller":
 			if b:
 				var full: float = float(b.ammo) / Building.AMMO[type]["cap"]
 				draw_rect(Rect2(-13, 1.5, 26, 3), INK)
@@ -110,10 +124,11 @@ func _life(type: String, b: Building) -> void:
 func _site(r: Rect2i, f: float, rock: Color) -> void:
 	var w := r.size.x * World.CELL - 8.0
 	var h := r.size.y * World.CELL - 5.0
+	var high := h / 27.0
 	var g := 0.3 + 0.7 * clampf(f, 0.0, 1.0)
 	var wide := w / 41.0
 	var o := Vector2(r.position.x + r.size.x * 0.5, r.end.y) * World.CELL
-	draw_set_transform(o, 0.0, Vector2(wide * g, g))
+	draw_set_transform(o, 0.0, Vector2(wide * g, high * g))
 	Art.put(self, "niche")
 	Art.put(self, "frame_room", Vector2.ZERO, rock)
 	draw_set_transform(o, 0.0, Vector2(wide, 1.0))

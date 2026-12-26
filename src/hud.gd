@@ -3,9 +3,13 @@ extends CanvasLayer
 ## Painted UI: resources on top, tools at the bottom, cell info bottom-left.
 
 const INK := Color(0.16, 0.11, 0.08)
-const RES_ORDER := ["stone", "coal", "iron_ore", "iron", "gold", "crystal", "food", "bolts"]
-const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts"}
-const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35)}
+## Two rows: what the mountain gives, and what is made of it.
+const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "gold", "crystal", "food", "blocks", "beams", "iron", "gears", "boulders", "bolts"]
+const RES_COLUMNS := 7
+const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts",
+	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears"}
+const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35),
+	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25)}
 
 var main: Node
 var theme: Theme
@@ -15,6 +19,7 @@ var hp_label: Label
 var horn_btn: Button
 var repair_btn: Button
 var bolts_btn: Button
+var make_btn: Button
 var refill_btn: Button
 var flash_t := 0.0
 var flash_text := ""
@@ -83,8 +88,10 @@ func setup(m: Node) -> void:
 	col.add_child(top)
 	var rp := PanelContainer.new()
 	top.add_child(rp)
-	var rh := HBoxContainer.new()
-	rh.add_theme_constant_override("separation", 18)
+	var rh := GridContainer.new()
+	rh.columns = RES_COLUMNS
+	rh.add_theme_constant_override("h_separation", 18)
+	rh.add_theme_constant_override("v_separation", 2)
 	rp.add_child(rh)
 	for k in RES_ORDER:
 		var box := HBoxContainer.new()
@@ -192,22 +199,26 @@ func _add_build_row(col: VBoxContainer) -> void:
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 8)
 	rows.add_child(row2)
+	var row3 := HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 8)
+	rows.add_child(row3)
 	var grp := ButtonGroup.new()
-	var fl := _build_button(row, "Wood floor\nfree")
+	var fl := _build_button(row, "Wood floor\n1 beam per cell")
 	fl.icon = Art.tex("beam")
 	fl.tooltip_text = "Drag it across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side."
 	_add_type_button(fl, grp, "floor")
-	for type: String in Building.ORDER + Building.DEFENCE:
+	for type: String in Building.ORDER + Building.CRAFT + Building.DEFENCE:
 		var def: Dictionary = Building.TYPES[type]
-		var b := _build_button(row2 if Building.DEFENCE.has(type) else row, "%s\n%s" % [def["name"], main.cost_text(def["cost"])])
+		var b := _build_button(row3 if Building.DEFENCE.has(type) else (row2 if Building.CRAFT.has(type) else row), "%s\n%s" % [def["name"], main.cost_text(def["cost"])])
 		b.tooltip_text = "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
 		b.icon = Art.tex(type)
 		_add_type_button(b, grp, type)
 	row2.add_child(VSeparator.new())
+	row3.add_child(VSeparator.new())
 	pick_btn = _build_button(row2, "")
 	pick_btn.icon = icon("dig")
 	pick_btn.pressed.connect(main.order_pick)
-	keep_btn = _build_button(row2, "")
+	keep_btn = _build_button(row3, "")
 	keep_btn.pressed.connect(main.order_keep)
 
 
@@ -287,12 +298,21 @@ func _add_work_panel(col: VBoxContainer) -> void:
 	work_btn = _build_button(box, "")
 	work_btn.pressed.connect(_on_work_btn)
 	refill_btn = _build_button(box, "")
-	refill_btn.tooltip_text = "Switch it off to save stone or bolts for something else."
+	refill_btn.tooltip_text = "Whether dwarves bring ammunition here or wind up the trapdoor.\nSwitch it off to save goods or work for something else."
 	refill_btn.pressed.connect(func(): main.selected.refill = not main.selected.refill)
+	make_btn = _build_button(box, "")
+	make_btn.tooltip_text = "Click to choose the product. With \"all\" the dwarf makes what is scarcest."
+	make_btn.pressed.connect(_on_make_btn)
 	bolts_btn = _build_button(box, "")
 	bolts_btn.icon = icon("bolts")
 	bolts_btn.tooltip_text = "%s make %d bolts. Stops at %d in store. Ordered picks come first." % [main.cost_text(Building.BOLT_COST), Building.BOLT_BATCH, Building.BOLT_STOCK]
 	bolts_btn.pressed.connect(func(): main.selected.bolts_on = not main.selected.bolts_on)
+
+
+func _on_make_btn() -> void:
+	var b: Building = main.selected
+	if b:
+		b.make = b.make + 1 if b.make + 1 < Building.RECIPES[b.type].size() else -1
 
 
 func _on_work_btn() -> void:
@@ -310,7 +330,13 @@ func _refresh_work_panel() -> void:
 		return
 	work_btn.visible = b.needs_worker()
 	refill_btn.visible = b.built and Building.DEFENCE.has(b.type)
-	refill_btn.text = "Refill: on" if b.refill else "Refill: off"
+	var what := "Wind up" if b.type == "trapdoor" else "Refill"
+	refill_btn.text = what + (": on" if b.refill else ": off")
+	make_btn.visible = b.built and Building.RECIPES.has(b.type) and Building.RECIPES[b.type].size() > 1
+	if make_btn.visible:
+		var outs: Array = Building.RECIPES[b.type].map(func(r: Dictionary): return r["out"].keys()[0])
+		make_btn.text = "Makes: all" if b.make < 0 else "Makes only\n%s" % RES_LABEL[outs[b.make]].to_lower()
+		make_btn.icon = null if b.make < 0 else icon(outs[b.make])
 	bolts_btn.visible = b.built and b.type == "forge"
 	bolts_btn.text = "Bolts: on" if b.bolts_on else "Bolts: off"
 	var who := "No workers needed"
@@ -336,7 +362,7 @@ func _build_button(row: HBoxContainer, text: String) -> Button:
 
 func _refresh_build_row() -> void:
 	for type in build_btns:
-		build_btns[type].modulate.a = 1.0 if type == "floor" or main.can_afford(Building.TYPES[type]["cost"]) else 0.5
+		build_btns[type].modulate.a = 1.0 if main.can_afford({"beams": 1} if type == "floor" else Building.TYPES[type]["cost"]) else 0.5
 	var tier: int = main.pick_tier
 	if tier >= Building.PICK_COST.size():
 		pick_btn.text = "Best pick made"

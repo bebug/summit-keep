@@ -28,7 +28,8 @@ var cam: Camera2D
 var hud: Hud
 var overlay: Node2D
 var dwarves: Array = []
-var res := {"stone": 20, "coal": 0, "iron_ore": 0, "iron": 0, "gold": 0, "crystal": 0, "food": 0, "bolts": 0}
+var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "food": 0,
+	"beams": 10, "blocks": 0, "iron": 0, "gears": 0, "boulders": 0, "bolts": 0}
 var pick_tier := 0
 var pick_speed := 1.0
 var mode := "dig"
@@ -191,9 +192,10 @@ func _add_dwarf(c: Vector2i, look: int) -> Dwarf:
 
 
 func _restore_colony(d: Dictionary) -> void:
+	var fresh := res
 	for k: String in SAVED:
 		set(k, d[k])
-	res.merge({"bolts": 0})  # games saved before there were elves
+	res.merge(fresh)  # goods that are newer than the saved game
 	if d.has("raid"):
 		raid.restore(d["raid"])
 	for b in world.buildings:
@@ -308,7 +310,8 @@ func _pay(cost: Dictionary) -> void:
 static func cost_text(cost: Dictionary) -> String:
 	var parts := []
 	for k in cost:
-		parts.append("%d %s" % [cost[k], Hud.RES_LABEL[k].to_lower()])
+		var word: String = Hud.RES_LABEL[k].to_lower()
+		parts.append("%d %s" % [cost[k], word.trim_suffix("s") if cost[k] == 1 else word])
 	return ", ".join(parts)
 
 
@@ -351,10 +354,11 @@ func demolish(b: Building) -> void:
 	var back := {}
 	for k in Building.TYPES[b.type]["cost"]:
 		back[k] = int(Building.TYPES[b.type]["cost"][k] * (0.5 if b.built else 1.0))
-	for k in Building.SMELT_IN:
-		if b.stock > 0 and b.type == "smelter":
-			back[k] = Building.SMELT_IN[k] * b.stock
-	if b.ammo > 0:
+	if Building.RECIPES.has(b.type):
+		var used: Dictionary = Building.RECIPES[b.type][b.batch]["in"]
+		for k in used:
+			back[k] = back.get(k, 0) + used[k] * b.stock
+	if Building.AMMO.has(b.type):
 		var kind: String = Building.AMMO[b.type]["res"]
 		back[kind] = back.get(kind, 0) + b.ammo
 	world.remove_building(b)
@@ -365,13 +369,15 @@ func demolish(b: Building) -> void:
 func site_ready(b: Building) -> bool:
 	if not b.built:
 		return true
+	if Building.RECIPES.has(b.type):
+		return b.stock > 0 and res[b.makes()] < cap()
+	if Building.GROWS.has(b.type):
+		return res[b.makes()] < cap()
 	match b.type:
-		"smelter":
-			return b.stock > 0 and res["iron"] < cap()
+		"trapdoor":
+			return b.slack()
 		"mine":
 			return not b.spent and res[World.ORE_KEY[b.kind]] < cap()
-		"farm":
-			return res["food"] < cap()
 		"thrower":
 			return b.ammo > 0 and raid.target(b) != null
 		"forge":
@@ -399,9 +405,30 @@ func start_site(b: Building) -> bool:
 	return true
 
 
-## True if the smelter dwarf should fetch ore and coal.
-func wants_ore(b: Building) -> bool:
-	return b.type == "smelter" and b.stock == 0 and can_afford(Building.SMELT_IN) and res["iron"] < cap()
+## True if the worker should fetch input from a storage.
+func wants_goods(b: Building) -> bool:
+	return Building.RECIPES.has(b.type) and b.stock == 0 and next_recipe(b) >= 0
+
+
+## The recipe to work on: of those the player allows, the one whose product is scarcest. -1 for none.
+func next_recipe(b: Building) -> int:
+	var best := -1
+	var least := 1.0
+	for k in Building.RECIPES[b.type].size():
+		var out: String = Building.RECIPES[b.type][k]["out"].keys()[0]
+		var full: float = float(res[out]) / stock_limit(out)
+		if (b.make < 0 or b.make == k) and full < least and _can_use(Building.RECIPES[b.type][k]["in"]):
+			best = k
+			least = full
+	return best
+
+
+func stock_limit(k: String) -> int:
+	return mini(cap(), Building.STOCK.get(k, cap()))
+
+
+func _can_use(goods: Dictionary) -> bool:
+	return goods.keys().all(func(k: String): return res[k] - Building.RESERVE.get(k, 0) >= goods[k])
 
 
 func is_depot(c: Vector2i) -> bool:
@@ -421,22 +448,24 @@ func nearest_depot(from: Vector2i) -> Vector2i:
 	return Dispatcher.nearest_cell(world, from, depots())
 
 
-## A dwarf stands at a storage: empty the basket, and load ore for their smelter.
+## A dwarf stands at a storage: empty the basket, and load input for their workplace.
 func unload(d: Dwarf) -> void:
 	add_gain(d.pack, d.position + Vector2(-20, -24))
 	d.pack = {}
-	if d.home == null or not wants_ore(d.home):
+	if d.home == null or not wants_goods(d.home):
 		return
-	while d.bringing < Building.SMELT_TRIP and can_afford(Building.SMELT_IN):
-		_pay(Building.SMELT_IN)
-		d.put_in_pack(Building.SMELT_IN)
+	d.home.batch = next_recipe(d.home)
+	var goods: Dictionary = Building.RECIPES[d.home.type][d.home.batch]["in"]
+	while d.bringing < Building.TRIP and _can_use(goods):
+		_pay(goods)
+		d.put_in_pack(goods)
 		d.bringing += 1
 
 
 ## Fills the basket for a trap. False if there is nothing to bring.
 func load_ammo(d: Dwarf, b: Building) -> bool:
 	var kind: String = Building.AMMO[b.type]["res"]
-	var n := mini(mini(Dwarf.CARRY, b.ammo_room()), res[kind])
+	var n := mini(mini(b.basket(), b.ammo_room()), res[kind])
 	if n <= 0:
 		return false
 	res[kind] -= n
@@ -467,14 +496,18 @@ func finish_site(b: Building, who: Dwarf) -> void:
 		return
 	if not b.built:
 		b.built = true
+		if b.type == "trapdoor":
+			b.ammo = 1
 		overlay.add_pop(pos, b.title() + (": assign a dwarf" if b.needs_worker() else " finished"), Color(1.0, 0.9, 0.6))
 		return
+	if Building.RECIPES.has(b.type):
+		b.stock -= 1
+		who.put_in_pack(Building.RECIPES[b.type][b.batch]["out"])
+	elif Building.GROWS.has(b.type):
+		who.put_in_pack(Building.GROWS[b.type])
 	match b.type:
-		"smelter":
-			b.stock -= 1
-			who.put_in_pack({"iron": 1})
-		"farm":
-			who.put_in_pack({"food": Building.HARVEST})
+		"trapdoor":
+			b.ammo = 1
 		"mine":
 			var got := world.mine_vein(b.rect, Building.MINE_YIELD[b.kind])
 			who.put_in_pack({World.ORE_KEY[b.kind]: got})
@@ -611,8 +644,11 @@ func _apply_rect() -> void:
 	var b := drag_to
 	if mode == "cancel":
 		_cancel_buildings(a, b)
-		if a == b:
-			world.remove_floor(a)
+		var beams := world.planned_floors(a, b)
+		if a == b and world.remove_floor(a):
+			beams += 1
+		if beams > 0:
+			add_gain({"beams": beams}, Vector2(a) * World.CELL)
 	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
 		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
 			world.set_mark(x, y, mode == "dig")
@@ -642,6 +678,11 @@ func _build_click() -> void:
 
 func _lay_floor() -> void:
 	var cells := world.floor_cells(drag_from, drag_to)
+	var cost := {"beams": cells.size()}
+	if not can_afford(cost):
+		overlay.add_pop(Vector2(drag_from) * World.CELL, "Needs " + cost_text(cost), Color(1.0, 0.55, 0.45))
+		return
+	_pay(cost)
 	world.order_floor(cells)
 	if cells.is_empty() and (drag_from != drag_to or world.get_c(drag_from.x, drag_from.y) == World.TUNNEL):
 		overlay.add_pop(Vector2(drag_from) * World.CELL, "A floor needs rock or floor beside it", Color(1.0, 0.55, 0.45))
@@ -751,21 +792,23 @@ func _building_info(b: Building) -> String:
 	var s := "Ready"
 	if b.needs_worker() and b.worker == null:
 		return b.title() + "\nStands still: click it and assign a dwarf"
+	if Building.RECIPES.has(b.type):
+		return b.title() + "\n" + _craft_info(b)
 	match b.type:
 		"storage":
 			s = "Limit per resource: %d" % cap()
 		"house":
 			s = "Dwarves %d, beds %d.  Next dwarf: %d food" % [dwarves.size(), beds(), DWARF_FOOD]
-		"farm":
+		"farm", "grove":
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
-		"rockfall", "thrower":
+		"trapdoor":
+			s = "Ready" if b.ammo > 0 else ("Waits for a dwarf to wind it up" if b.refill else "Not wound up")
+		"rockfall", "thrower", "roller":
 			s = "%s: %d/%d" % [Hud.RES_LABEL[Building.AMMO[b.type]["res"]], b.ammo, Building.AMMO[b.type]["cap"]]
 			if b.ammo < Building.AMMO[b.type]["shot"]:
 				s += "  -  out of ammunition"
 		"mine":
 			s = "The vein is empty" if b.spent else "%d %s left" % [world.vein_in(b.rect)["left"], Hud.RES_LABEL[World.ORE_KEY[b.kind]].to_lower()]
-		"smelter":
-			s = "Smelting" if b.stock > 0 else ("Fetching ore" if can_afford(Building.SMELT_IN) else "Needs " + cost_text(Building.SMELT_IN))
 		"forge":
 			if b.stock > 0:
 				s = "Making bolts"
@@ -776,6 +819,22 @@ func _building_info(b: Building) -> String:
 			else:
 				s = "Order a pick, or click it and switch on bolts"
 	return b.title() + "\n" + s
+
+
+func _craft_info(b: Building) -> String:
+	if b.stock > 0:
+		return "Making " + Hud.RES_LABEL[b.makes()].to_lower()
+	if next_recipe(b) >= 0:
+		return "Fetching goods"
+	for r: Dictionary in ([Building.RECIPES[b.type][b.make]] if b.make >= 0 else Building.RECIPES[b.type]):
+		var out: String = r["out"].keys()[0]
+		if res[out] < stock_limit(out):
+			var s := "Needs " + cost_text(r["in"])
+			for k in r["in"]:
+				if Building.RESERVE.has(k):
+					s += "  (%d stay in store)" % Building.RESERVE[k]
+			return s
+	return "Enough in store"
 
 
 func _cell_info(c: Vector2i) -> String:

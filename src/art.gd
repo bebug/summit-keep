@@ -10,6 +10,7 @@ const TERRAIN_SIZE := 1024
 
 const ROOM := Rect2(-28, -36, 56, 40)
 const WIDE_ROOM := Rect2(-36, -36, 72, 40)
+const TALL_ROOM := Rect2(-28, -52, 56, 56)
 const DWARF := Rect2(-14, -24, 28, 28)
 const ELF := Rect2(-14, -32, 32, 36)
 const TRAP := Rect2(-20, -36, 40, 40)
@@ -18,7 +19,10 @@ const FLAME_FRAMES := 4
 const AREA := {
 	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
 	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
-	"rockfall": TRAP, "thrower": TRAP, "embrasure": Rect2(-10, -10, 20, 20),
+	"sawmill": ROOM, "stonecutter": ROOM, "workshop": ROOM,
+	"grove": TALL_ROOM, "frame_grove": TALL_ROOM, "giant": Rect2(-12, -38, 24, 40),
+	"rockfall": TRAP, "thrower": TRAP, "roller": TRAP, "trapdoor": TRAP,
+	"hatch": Rect2(-14, -4, 28, 10), "hatch_open": Rect2(-14, -4, 28, 20), "embrasure": Rect2(-10, -10, 20, 20),
 	"boulder": Rect2(-6, -6, 12, 12), "bolt": Rect2(-10, -3, 20, 6), "arrow": Rect2(-7, -2, 14, 4),
 	"mine": ROOM, "crates": Rect2(-15, -18, 30, 20),
 	"beam": Rect2(0, -1, 16, 8), "brace": Rect2(-1, -1, 14, 14),

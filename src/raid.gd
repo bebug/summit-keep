@@ -35,6 +35,17 @@ const ROCK_REACH := 16.0  ## cells a rock rolls at most
 const ROCK_WAIT := 9.0  ## fires when an elf is this close below the opening
 const ROCK_DROP := 4.0  ## needed descent over the last 7 cells of path
 
+const ROLL_DAMAGE := 24.0
+const ROLL_RELOAD := 12.0
+const ROLL_REACH := 34.0
+const ROLL_WAIT := 14.0
+const ROLL_DROP := 7.0  ## needed descent over the last 16 cells of path
+const PIT_REACH := 0.7  ## a trapdoor takes elves this close to its middle
+const PIT_DAMAGE := 40.0
+const PIT_OPEN := 4.0  ## seconds a trapdoor stays open
+const PIT_TIME := 3.0  ## to climb out again
+const PIT_SLOPE := 0.25  ## steepest path a trapdoor fits into
+
 var world: World
 var main: Node
 var pts := PackedVector2Array()  ## path in cells, feet position
@@ -158,8 +169,15 @@ func _process(dt: float) -> void:
 	for b: Building in world.buildings:
 		if b.type == "rockfall" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= Building.AMMO["rockfall"]["shot"] and _elf_below(b):
+			if b.reload <= 0.0 and b.ammo >= Building.AMMO["rockfall"]["shot"] and _elf_below(b, ROCK_WAIT):
 				_drop_rocks(b)
+		elif b.type == "roller" and b.built:
+			b.reload -= dt
+			if b.reload <= 0.0 and b.ammo > 0 and _elf_below(b, ROLL_WAIT):
+				_roll(b)
+		elif b.type == "trapdoor" and b.built:
+			b.reload = maxf(b.reload - dt, 0.0)
+			_run_trapdoor(b)
 	_move_rocks(dt)
 	_move_bolts(dt)
 	for p in puffs:
@@ -176,6 +194,11 @@ func _run_wave(dt: float) -> void:
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
+		if e.pit > 0.0:
+			e.pit -= dt
+			if e.pit <= 0.0:
+				e.s += PIT_REACH + 0.2  # out on the far side
+			continue
 		if e.held:
 			continue
 		if e.s < length:
@@ -308,11 +331,13 @@ func draw_guards(on: CanvasItem) -> void:
 # --- traps
 
 ## Way of the path point the trap opens to, or -1. Only the outer crust may lie between.
-func trap_exit(r: Rect2i) -> Dictionary:
+func trap_exit(r: Rect2i, type := "") -> Dictionary:
+	if type == "trapdoor":
+		return _hatch_spot(r)
 	var best := {"s": -1.0}
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			for dir in [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1)]:
+			for dir in ([Vector2i(-1, 0), Vector2i(-1, -1)] if type == "roller" else [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1)]):
 				var c := Vector2i(x, y)
 				for k in CRUST:
 					c += dir
@@ -326,24 +351,72 @@ func trap_exit(r: Rect2i) -> Dictionary:
 	return best
 
 
+## Place for a trapdoor in the path right above the chamber.
+func _hatch_spot(r: Rect2i) -> Dictionary:
+	for x in range(r.position.x, r.end.x):
+		var c := Vector2i(x, r.position.y)
+		for k in CRUST:
+			c.y -= 1
+			var t := world.get_c(c.x, c.y)
+			if t == World.AIR:
+				if k > 0 and beside.has(c):
+					# the way at the middle of this cell
+					var s: float = beside[c]
+					while at(s).x < x + 0.5 and s < length:
+						s += 0.05
+					if not on_wall(s) and absf(at(s + 0.7).y - at(s - 0.7).y) <= PIT_SLOPE and absf(at(s).y - c.y - 1) < 1.1:
+						return {"s": s, "cell": c + Vector2i.DOWN, "way": k}
+				break
+			if t != World.MANTLE:
+				break
+	return {"s": -1.0}
+
+
 func trap_error(type: String, r: Rect2i) -> String:
-	var e := trap_exit(r)
+	var e := trap_exit(r, type)
+	if e["s"] < 0.0 and type == "trapdoor":
+		return "Must be right below a level part of the path"
 	if e["s"] < 0.0:
 		return "Must touch the outer crust beside the path"
 	if type == "rockfall" and at(maxf(e["s"] - 7.0, 0.0)).y - at(e["s"]).y < ROCK_DROP:
 		return "The path below is too flat for falling rock"
+	if type == "roller" and at(maxf(e["s"] - 16.0, 0.0)).y - at(e["s"]).y < ROLL_DROP:
+		return "Needs a longer slope below it"
+	if type == "trapdoor" and world.buildings.any(func(b: Building): return b.type == type and absf(b.exit_s - e["s"]) < 2.0):
+		return "Too close to another trapdoor"
 	return ""
 
 
 func set_exit(b: Building) -> void:
-	var e := trap_exit(b.rect)
+	var e := trap_exit(b.rect, b.type)
 	if e["s"] >= 0.0:
 		b.exit_s = e["s"]
 		b.exit = Vector2(e["cell"]) + Vector2(0.5, 0.5)
 
 
-func _elf_below(b: Building) -> bool:
-	return elves.any(func(e: Elf): return e.s < b.exit_s and e.s > b.exit_s - ROCK_WAIT)
+func _elf_below(b: Building, way: float) -> bool:
+	return elves.any(func(e: Elf): return e.s < b.exit_s and e.s > b.exit_s - way)
+
+
+## Opens under the first elf who steps on it. Others may follow while it is open.
+func _run_trapdoor(b: Building) -> void:
+	if b.ammo == 0 and b.reload <= 0.0:
+		return
+	for e in elves:
+		if e.pit <= 0.0 and e.hp > 0.0 and absf(e.s - b.exit_s) < PIT_REACH:
+			if b.ammo > 0:
+				b.ammo = 0
+				b.progress = 0.0
+				b.reload = PIT_OPEN
+			e.pit = PIT_TIME
+			e.s = b.exit_s
+			_hit(e, PIT_DAMAGE)
+
+
+func _roll(b: Building) -> void:
+	b.ammo -= 1
+	b.reload = ROLL_RELOAD
+	rocks.append({"s": b.exit_s, "from": b.exit_s, "v": 4.0, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true})
 
 
 func _drop_rocks(b: Building) -> void:
@@ -359,15 +432,18 @@ func _move_rocks(dt: float) -> void:
 			r["wait"] -= dt
 			continue
 		var steep := (at(maxf(r["s"] - 0.5, 0.0)).y - at(r["s"]).y) / 0.5
-		r["v"] = clampf(r["v"] + (16.0 * steep - 4.0) * dt, 0.0, 14.0)
+		var big: bool = r.has("big")
+		r["v"] = clampf(r["v"] + (16.0 * steep - (2.0 if big else 4.0)) * dt, 0.0, 14.0)
 		var before: float = r["s"]
 		r["s"] -= r["v"] * dt
-		r["spin"] -= r["v"] * dt * 2.5
+		r["spin"] -= r["v"] * dt * (1.3 if big else 2.5)
 		for e in elves:
-			if e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and r["hits"].size() < 2 and not r["hits"].has(e):
+			if e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and (big or r["hits"].size() < 2) and not r["hits"].has(e) and e.pit <= 0.0:
 				r["hits"].append(e)
-				_hit(e, ROCK_DAMAGE)
-	rocks = rocks.filter(func(r): return r["wait"] > 0.0 or (r["v"] > 0.2 and r["s"] > 0.0 and r["from"] - r["s"] < ROCK_REACH and r["hits"].size() < 2))
+				_hit(e, ROLL_DAMAGE if big else ROCK_DAMAGE)
+				if big:
+					r["v"] *= 0.8
+	rocks = rocks.filter(func(r): return r["wait"] > 0.0 or (r["v"] > 0.2 and r["s"] > 0.0 and r["from"] - r["s"] < (ROLL_REACH if r.has("big") else ROCK_REACH) and (r.has("big") or r["hits"].size() < 2)))
 
 
 func _hit(e: Elf, n: float) -> void:
@@ -425,14 +501,17 @@ func _move_bolts(dt: float) -> void:
 func _draw() -> void:
 	var cs := float(World.CELL)
 	for b: Building in world.buildings:
-		if b.exit_s >= 0.0:
+		if b.type == "trapdoor" and b.exit_s >= 0.0:
+			draw_hatch(self, b.exit_s, b.reload > 0.0, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
+		elif b.exit_s >= 0.0:
 			Art.put(self, "embrasure", b.exit * cs, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
 	for e in elves:
-		e.draw(self, at(e.s) * cs, on_wall(e.s))
+		var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else 0.0
+		e.draw(self, at(e.s) * cs + Vector2(0, deep), on_wall(e.s) or (e.pit > 0.0 and e.pit < 1.0))
 	for r in rocks:
 		if r["wait"] <= 0.0:
 			var gone: float = r["from"] - r["s"]
-			var p: Vector2 = at(r["s"]) * cs + Vector2(0, -4.5 - absf(sin(gone * 1.3 + r["size"] * 9.0)) * 5.0)
+			var p: Vector2 = at(r["s"]) * cs + (Vector2(0, -10.0 - absf(sin(gone * 0.7)) * 2.5) if r.has("big") else Vector2(0, -4.5 - absf(sin(gone * 1.3 + r["size"] * 9.0)) * 5.0))
 			draw_set_transform(p, r["spin"], Vector2.ONE * r["size"])
 			Art.put(self, "boulder")
 	for b in bolts:
@@ -446,9 +525,16 @@ func _draw() -> void:
 			Art.put(self, "smoke", p["p"] * cs + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
 
 
+## The hatch lies along the path.
+func draw_hatch(on: CanvasItem, s: float, open: bool, tint: Color) -> void:
+	on.draw_set_transform(at(s) * World.CELL, (at(s + 0.6) - at(s - 0.6)).angle())
+	Art.put(on, "hatch_open" if open else "hatch", Vector2.ZERO, tint)
+	on.draw_set_transform(Vector2.ZERO)
+
+
 func to_save() -> Dictionary:
 	return {"wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(),
-		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege])}
+		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit])}
 
 
 func restore(d: Dictionary) -> void:
@@ -469,4 +555,5 @@ func restore(d: Dictionary) -> void:
 		e.hp = a[2]
 		e.max_hp = a[3]
 		e.siege = a[4]
+		e.pit = a[5] if a.size() > 5 else 0.0
 		elves.append(e)

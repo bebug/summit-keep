@@ -538,6 +538,16 @@ func _floor_free(c: Vector2i) -> bool:
 	return not occupied.has(c) or occupied[c].rect.position.y == c.y
 
 
+## Ordered, unfinished floor pieces in the dragged rectangle.
+func planned_floors(a: Vector2i, b: Vector2i) -> int:
+	var n := 0
+	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+			if get_c(x, y) == TUNNEL and mark[idx(x, y)]:
+				n += 1
+	return n
+
+
 func order_floor(cells: Array[Vector2i]) -> void:
 	for c in cells:
 		mark[idx(c.x, c.y)] = 1

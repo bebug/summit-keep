@@ -20,7 +20,10 @@ static func run(world: World, pick_tier: int, dwarves: Array, res: Dictionary) -
 			sites += 1
 	for b in world.buildings:
 		# only full baskets, a trip for a single stone wastes the way
-		if b.refill and b.ammo_room() >= Dwarf.CARRY and b.supplier == null and res[Building.AMMO[b.type]["res"]] >= Dwarf.CARRY:
+		if b.refill and Building.AMMO.has(b.type) and b.ammo_room() >= b.basket() and b.supplier == null and res[Building.AMMO[b.type]["res"]] >= b.basket():
+			tasks.get_or_add(b.work_spot(), []).append(b)
+			sites += 1
+		elif b.refill and b.slack() and b.builder == null:
 			tasks.get_or_add(b.work_spot(), []).append(b)
 			sites += 1
 	var keep: Building = world.keep_site

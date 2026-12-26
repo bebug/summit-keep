@@ -37,7 +37,7 @@ var climbing := false
 var look := 0  ## decides name and colours
 var pack := {}  ## goods in the basket
 var hauling := false  ## on the way to a storage
-var bringing := 0  ## batches for our smelter in the basket
+var bringing := 0  ## batches of input for our workplace in the basket
 var idle_t := 0.0
 var supply: Building  ## trap we fetch ammunition for
 var delivering := false  ## the ammunition is in the basket
@@ -121,7 +121,7 @@ func _job_valid() -> bool:
 
 ## Takes a dig order (cell index) or a construction site.
 func take(task: Variant) -> void:
-	if task is Building and task.built:
+	if task is Building and task.built and Building.AMMO.has(task.type):
 		_haul()
 		if hauling:
 			_supply(task)
@@ -177,7 +177,7 @@ func _tend_home() -> void:
 	elif not pack.is_empty() and (load_size() >= home.trip() or has_foreign_goods() or not game.site_ready(home)):
 		_haul()
 		return
-	elif game.wants_ore(home):
+	elif game.wants_goods(home):
 		_haul()
 		return
 	if cellp != home.work_spot():
@@ -191,7 +191,7 @@ func _tend_home() -> void:
 func load_size() -> int:
 	var n := 0
 	for k in pack:
-		n += pack[k]
+		n += pack[k] * Building.WEIGHT.get(k, 1)
 	return n
 
 
@@ -374,7 +374,7 @@ func _arm(at: Vector2, ang: float, tool: String) -> void:
 
 func tool_is_hammer() -> bool:
 	if site:
-		return not (site.built and site.type == "mine")
+		return not (site.built and site.type in ["mine", "grove"])
 	return job >= 0 and world.cell[job] == World.TUNNEL
 
 

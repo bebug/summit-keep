@@ -18,6 +18,7 @@ var pace := 1.0
 var siege := 0.0  ## seconds spent hacking at the gate
 var hurt := 0.0  ## flashes after a hit
 var anim := 0.0
+var pit := 0.0  ## seconds until they climb out of a trapdoor
 var held := false  ## a guard of the keep stands in the way
 
 

@@ -254,9 +254,9 @@ def niche(s, w, h, col=DARK):
     s.tone(s.arch(0, w, h) * -1, rgb("120c18"), 0.75, 3.0)
 
 
-def frame(rng, w, h, rim=3.4, canvas=56):
+def frame(rng, w, h, rim=3.4, canvas=56, sheet=None):
     """Dressed stones around an opening. Painted light grey, the game tints it like the rock."""
-    s = building(canvas)
+    s = sheet or building(canvas)
     hole = s.arch(0, w, h, 4)
     r = min(w * 0.5, h * 0.55)
     col = rgb("d8d4d0")
@@ -294,6 +294,15 @@ def b_frame_house(rng):
 
 def b_frame_farm(rng):
     return frame(rng, 58, 28, canvas=72)
+
+
+def tall():
+    """Canvas for rooms of 3 x 3 cells."""
+    return Sheet(56, 56, 28, 52, 8)
+
+
+def b_frame_grove(rng):
+    return frame(rng, 41, 44, sheet=tall())
 
 
 def b_niche(rng):
@@ -399,6 +408,169 @@ def b_forge(rng):
         s.add(s.line(x, -23, x, -17, 0.55), WOOD, bevel=0.5, shadow=0.6)
         s.add(s.box(x - 1.9, -18, 3.8, 2.0, 0.5), STEEL, bevel=0.8, shadow=0.5)
     return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_grove(rng):
+    """Damp cave for giant mushrooms, which the game places. 3 x 3 cells."""
+    s = tall()
+    niche(s, 41, 44, rgb("1c2432"))
+    s.tone(s.ellipse(0, -18, 15, 16), rgb("3f8a94"), 0.35, 10)
+    s.add(s.poly([(-19.5, 0), (19.5, 0), (18, -3.4), (8, -4.6), (-6, -4.0), (-17, -4.8)]), rgb("4a3028"), bevel=1.8)
+    for x, y, r in [(-15, -4.4, 1.3), (-3, -4.2, 1.0), (4.5, -4.8, 1.2), (16, -3.8, 1.4)]:
+        s.add(s.circle(x, y, r), rgb("6f9a4a"), bevel=1)
+    # chopping block with axe
+    s.add(s.box(-3.4, -4.4, 6.8, 4.6, 0.8), WOOD_D * 1.2, bevel=1.2, shadow=1)
+    s.add(s.ellipse(0, -4.4, 3.4, 1.0), rgb("e8cfa0"), bevel=0.7)
+    s.add(s.line(0.6, -5.2, 5.4, -11, 0.5), WOOD, bevel=0.5, shadow=0.5)
+    s.add(s.poly([(-1.2, -4.8), (1.6, -7.2), (2.6, -5.8), (0.4, -3.8)]), STEEL, bevel=0.8)
+    return s.finish(rng, 0.85, rough=0.25)
+
+
+def b_giant(rng):
+    """Giant mushroom, grown by the game. Its stem is the wood."""
+    s = Sheet(24, 40, 12, 38, 12)
+    s.add(s.poly([(-4.2, 0), (4.4, 0), (2.8, -8), (2.4, -24), (-2.2, -24), (-2.8, -8)]) - 0.4, rgb("d8b98a"), bevel=2.6)
+    for x, y, h in [(-1.4, -4, 8), (0.8, -7, 10), (-0.4, -15, 7), (1.6, -19, 4)]:
+        s.add(s.line(x, y, x * 0.8, y - h, 0.25), rgb("a07a4c"), bevel=0.3, amount=0.4)
+    s.add(s.ellipse(0, -22.4, 7.6, 1.9), rgb("e8d8b8"), bevel=1.2)
+    pts = [(np.cos(np.pi + np.pi * k / 16) * 10.6, -22.4 + np.sin(np.pi + np.pi * k / 16) * 12.6) for k in range(17)]
+    s.add(s.poly(pts + [(7, -20.8), (-7, -20.8)]), rgb("c8743c"), bevel=5, shadow=1.4)
+    for x, y, r in [(-5, -27, 1.7), (0.6, -31.4, 1.5), (5.2, -26.4, 1.5), (-1.2, -25.2, 1.0), (7.8, -23.8, 0.9), (-8, -23.8, 0.9)]:
+        s.add(s.circle(x, y, r), rgb("fff0cc"), bevel=0.8)
+    return s.finish(rng, 0.6, rough=0.2)
+
+
+def gear(s, x, y, r, col, teeth=9):
+    for k in range(teeth):
+        a = k * 2 * np.pi / teeth
+        s.add(s.line(x + np.cos(a) * r * 0.7, y + np.sin(a) * r * 0.7, x + np.cos(a) * r * 1.12, y + np.sin(a) * r * 1.12, r * 0.17), col, bevel=r * 0.14)
+    s.add(s.circle(x, y, r * 0.86), col, bevel=r * 0.24, shadow=0.5)
+    s.add(s.circle(x, y, r * 0.3), DARK, bevel=0.4, amount=0.1)
+
+
+def b_sawmill(rng):
+    s = building()
+    niche(s, 41, 28)
+    s.tone(s.circle(-4, -26, 16), rgb("ffb45a"), 0.16, 14)
+    for x, y in [(12.2, -2.3), (17, -2.3), (14.6, -6.2)]:  # logs
+        s.add(s.circle(x, y, 2.4), WOOD_D * 1.2, bevel=1.2, shadow=0.7)
+        s.add(s.circle(x, y, 1.6), rgb("e8cfa0"), bevel=0.8)
+        s.add(np.abs(s.circle(x, y, 0.9)) - 0.12, rgb("b08850"), bevel=0.2, amount=0.2)
+    disc = s.circle(-5, -10, 6.4)
+    for k in range(16):
+        a = k * np.pi / 8
+        c, d = np.cos(a), np.sin(a)
+        s.add(s.poly([(-5 + c * 5.8 - d * 1.1, -10 + d * 5.8 + c * 1.1), (-5 + c * 5.8 + d * 1.1, -10 + d * 5.8 - c * 1.1), (-5 + c * 7.6 - d * 0.9, -10 + d * 7.6 + c * 0.9)]), STEEL, bevel=0.5)
+    s.add(disc, STEEL, bevel=1.6, shadow=0.8)
+    s.add(s.circle(-5, -10, 1.3), GOLD, bevel=0.9)
+    s.add(s.box(-18.5, -9.4, 27, 2.6, 0.5), WOOD, bevel=1.1, shadow=1.4)
+    s.add(s.box(-17, -11.6, 11, 2.3, 0.6), rgb("e0bc80"), bevel=1, shadow=0.7)
+    for x in (-16, 5):
+        s.add(s.line(x, -7, x, -0.6, 1.1), WOOD_D * 1.1, bevel=0.9, shadow=0.7)
+    s.add(s.ellipse(-5, -0.6, 7, 1.3), rgb("e0c088"), bevel=0.9)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_stonecutter(rng):
+    s = building()
+    niche(s, 41, 28)
+    s.tone(s.circle(2, -26, 16), rgb("ffb45a"), 0.14, 14)
+    for x, y in [(8, -5), (13.8, -5), (10.9, -10)]:  # finished blocks
+        s.add(s.box(x - 2.7, y, 5.4, 4.8, 0.5), STONE * rng.uniform(0.95, 1.12), bevel=1.2, shadow=0.8)
+    s.add(s.poly([(-18, 0), (-4, 0), (-3.4, -4), (-6, -10.6), (-11, -12.4), (-16.6, -9.6), (-18.6, -4)]), STONE * 0.95, bevel=3, shadow=1.4)
+    s.add(s.line(-9, -11, -7, -3, 0.25), DARK, bevel=0.3, amount=0.2)
+    s.add(s.line(-8.4, -11.8, -5.4, -17.4, 0.6), STEEL, bevel=0.5, shadow=0.5)  # chisel
+    s.add(s.box(-1, -23.6, 17, 1.5, 0.6), WOOD_D, bevel=0.7, shadow=1)
+    for x, w in [(2.4, 4.6), (8, 3.6), (12.8, 4.0)]:
+        s.add(s.line(x, -22.4, x, -16.8, 0.5), WOOD, bevel=0.45, shadow=0.5)
+        s.add(s.box(x - w / 2, -17.6, w, 2.3, 0.5), STEEL * 0.9, bevel=0.8, shadow=0.5)
+    for _ in range(12):
+        s.add(s.circle(rng.uniform(-3, 7), -0.5, rng.uniform(0.4, 0.8)), STONE, bevel=0.4)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_workshop(rng):
+    s = building()
+    niche(s, 41, 28)
+    s.tone(s.circle(-2, -24, 16), rgb("ffb45a"), 0.18, 14)
+    gear(s, -10, -20.4, 4.6, rgb("c89a48"))
+    gear(s, -2.6, -22.4, 3.1, STEEL * 0.9, 8)
+    s.add(s.box(5, -22.6, 13, 1.4, 0.5), WOOD_D, bevel=0.7, shadow=0.9)
+    for k in range(4):  # bolts on the shelf
+        x = 7 + k * 3
+        s.add(s.line(x, -22.8, x, -26, 0.4), WOOD, bevel=0.35)
+        s.add(s.poly([(x - 0.9, -25.6), (x, -27.6), (x + 0.9, -25.6)]), STEEL * 1.1, bevel=0.5)
+    s.add(s.box(-17, -10.6, 32, 2.4, 0.5), WOOD, bevel=1.1, shadow=1.4)
+    for x in (-15, 12.6):
+        s.add(s.line(x, -8.4, x, -0.6, 1.2), WOOD_D * 1.1, bevel=1, shadow=0.7)
+    s.add(s.box(-12, -5.2, 22, 1.2, 0.4), WOOD_D, bevel=0.6)
+    s.add(s.box(7, -13.8, 5.6, 3.2, 0.5), rgb("66758c"), bevel=0.9, shadow=0.7)  # vice
+    s.add(s.line(12.6, -12.4, 16, -12.4, 0.45), STEEL, bevel=0.4)
+    gear(s, -9.4, -13, 2.2, GOLD, 8)
+    s.add(s.line(-4, -11.4, 3.6, -11.6, 0.5), WOOD, bevel=0.45, shadow=0.4)
+    s.add(s.poly([(3.2, -12.5), (5.4, -11.6), (3.2, -10.7)]), STEEL * 1.1, bevel=0.5)
+    crate(s, -3, -4.6, 4.6)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_roller(rng):
+    """Cradle with one big boulder, tips to the left. 2 x 2 cells."""
+    s = Sheet(40, 40, 20, 36, 8)
+    s.add(s.line(10, -1, 6, -12, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
+    s.add(s.line(-9, -1, -9, -8, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
+    s.add(s.poly([(np.cos(k * 0.7) * 9.6 * rng.uniform(0.93, 1.04) + 0.6, -21.4 + np.sin(k * 0.7) * 9.6 * rng.uniform(0.93, 1.04)) for k in range(9)]), STONE, bevel=5.5, shadow=1)
+    s.add(s.line(-2, -27, 1.6, -21.4, 0.3), DARK, bevel=0.3, amount=0.2)
+    s.add(s.line(1.6, -21.4, 0.4, -17, 0.25), DARK, bevel=0.3, amount=0.2)
+    s.add(s.line(-17.5, -7.6, 13.5, -14.4, 1.7), WOOD, bevel=1.4, shadow=1.2)
+    s.add(s.line(-11.4, -8.6, -11.4, -17.4, 1.0), rgb("8a5a34"), bevel=0.9, shadow=0.8)
+    gear(s, 12.4, -8, 3.4, rgb("c89a48"))
+    s.add(s.line(12.4, -8, 17.4, -13, 0.7), WOOD, bevel=0.6, shadow=0.5)
+    s.add(s.circle(17.4, -13, 1.3), rgb("c43a30"), bevel=1)
+    return s.finish(rng, 0.75, rough=0.2)
+
+
+def b_trapdoor(rng):
+    """Winch and props below a hatch in the path. 2 x 2 cells."""
+    s = Sheet(40, 40, 20, 36, 8)
+    for x in (-13, 13):
+        s.add(s.line(x, -0.6, x, -28, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
+    s.add(s.box(-16, -31.4, 32, 3.6, 0.7), WOOD, bevel=1.4, shadow=1.3)
+    for x in (-8, 0, 8):
+        s.add(s.box(x - 0.2, -31.2, 0.4, 3.2), WOOD_D * 0.7, bevel=0.3, amount=0.3)
+    s.add(s.line(-7, -28, 0, -12.4, 0.45), rgb("e0c890"), bevel=0.4)
+    s.add(s.line(7, -28, 0, -12.4, 0.45), rgb("e0c890"), bevel=0.4)
+    s.add(s.box(-10.6, -2.6, 21.2, 2.6, 0.6), WOOD_D, bevel=1)
+    for x in (-7, 7):
+        s.add(s.line(x, -2, x, -10.6, 1.1), WOOD_D * 1.15, bevel=0.9)
+    s.add(s.box(-8.6, -13, 17.2, 4.6, 1.6), WOOD, bevel=1.8, shadow=1)
+    for x in (-3.4, -1.1, 1.2, 3.5):
+        s.add(s.line(x, -12.9, x - 0.4, -8.6, 0.5), rgb("e0c890"), bevel=0.4)
+    gear(s, 10.4, -10.6, 3.6, STEEL * 0.85)
+    s.add(s.line(10.4, -10.6, 15.6, -5.4, 0.7), STEEL * 0.7, bevel=0.5)
+    s.add(s.circle(15.6, -5.4, 1.2), rgb("c43a30"), bevel=0.9)
+    return s.finish(rng, 0.75, rough=0.2)
+
+
+def b_hatch(rng):
+    """Closed hatch, lies on the path. Origin at the middle of its upper edge."""
+    s = Sheet(28, 10, 14, 4, 16)
+    for k in range(5):
+        s.add(s.box(-11 + k * 4.4, -0.9, 4.2, 2.6, 0.5), WOOD * rng.uniform(0.88, 1.05), bevel=0.8, shadow=0.4)
+    for x in (-11.4, 11.4):
+        s.add(s.box(x - 1.2, -1.4, 2.4, 4.0, 0.6), STEEL * 0.75, bevel=0.7, shadow=0.4)
+    return s.finish(rng, 0.6, rough=0.15)
+
+
+def b_hatch_open(rng):
+    """The same hatch with both flaps down."""
+    s = Sheet(28, 20, 14, 4, 16)
+    s.add(s.box(-10.4, -0.8, 20.8, 14.4, 1.2), DARK, bevel=1, amount=0)
+    for side in (-1, 1):
+        s.add(s.poly([(10.8 * side, -0.6), (9.2 * side, -0.6), (7.2 * side, 10.6), (9.2 * side, 11)]), WOOD * 0.9, bevel=0.8, shadow=0.5)
+        s.add(s.box(11.4 * side - 1.2, -1.4, 2.4, 4.0, 0.6), STEEL * 0.75, bevel=0.7, shadow=0.4)
+    for x in (-4.6, -1.5, 1.6, 4.7):
+        s.add(s.poly([(x - 1.1, 13.4), (x, 7.4), (x + 1.1, 13.4)]), STEEL, bevel=0.6)
+    return s.finish(rng, 0.6, rough=0.15)
 
 
 def b_mine(rng):
@@ -1081,6 +1253,45 @@ def u_food(rng):
     for x, y, r in [(-2.8, -2.6, 1.1), (1.4, -3.9, 0.95), (3.6, -1.2, 0.85)]:
         s.add(s.circle(x, y, r), rgb("fff4d8"), bevel=0.7)
     return s.finish(rng, 0.6, rough=0.15)
+
+
+def u_wood(rng):
+    s = icon()
+    for x, y in [(-3.3, 3.2), (3.3, 3.2), (0, -2.4)]:
+        s.add(s.circle(x, y, 3.4), WOOD_D * 1.25, bevel=1.5, shadow=0.6)
+        s.add(s.circle(x, y, 2.3), rgb("e8cfa0"), bevel=1)
+        s.add(np.abs(s.circle(x, y, 1.2)) - 0.18, rgb("b08850"), bevel=0.2, amount=0.2)
+    return s.finish(rng, 0.55, rough=0.12)
+
+
+def u_beams(rng):
+    s = icon()
+    for y in (4.2, 0.4, -3.4):
+        s.add(s.poly([(-7, y + 1), (5, y - 1.6), (7, y - 0.4), (7, y + 1.6), (-5, y + 4.2), (-7, y + 3)]) + 0.2, rgb("c8894a"), bevel=1.1, shadow=0.7)
+        s.add(s.poly([(5, y - 1.4), (7, y - 0.4), (7, y + 1.6), (5, y + 0.6)]), rgb("f0d8a8"), bevel=0.5)
+    return s.finish(rng, 0.55, rough=0.12)
+
+
+def u_blocks(rng):
+    s = icon()
+    for x, y in [(-6.8, 0.6), (0.3, 0.6), (-3.2, -5.6)]:
+        s.add(s.box(x, y, 6.6, 5.8, 0.6), rgb("c4bcb4") * rng.uniform(0.94, 1.06), bevel=1.4, shadow=0.7)
+    return s.finish(rng, 0.55, rough=0.12)
+
+
+def u_boulders(rng):
+    s = icon()
+    s.add(s.poly([(np.cos(k * 0.785) * 6.6 * rng.uniform(0.93, 1.05), np.sin(k * 0.785) * 6.6 * rng.uniform(0.93, 1.05)) for k in range(8)]), rgb("a49aa0"), bevel=4)
+    s.add(s.line(-1.8, -4, 0.8, -0.4, 0.3), DARK, bevel=0.3, amount=0.2)
+    s.add(s.line(0.8, -0.4, -0.2, 2.8, 0.25), DARK, bevel=0.3, amount=0.2)
+    return s.finish(rng, 0.6, rough=0.12)
+
+
+def u_gears(rng):
+    s = icon()
+    gear(s, -1.8, 1.2, 5.0, GOLD)
+    gear(s, 4.4, -4.2, 2.9, STEEL, 8)
+    return s.finish(rng, 0.5, rough=0.12)
 
 
 def u_bolts(rng):
