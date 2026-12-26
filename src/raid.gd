@@ -6,12 +6,26 @@ const FIRST_CALM := 480.0  ## seconds until the first wave
 const CALM := 240.0  ## between the end of a wave and the next one
 const MUSTER := 15.0  ## crews go to their bolt throwers this long before a wave
 const SPAWN_GAP := 2.2
+const RUSH_GAP := 1.1
 const CLIMB := 0.55  ## speed factor on a wall
 const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards throw them out
 const KEEP_HP := 100.0
 const KEEP_HP_STAGE := 50.0
 const LOOT_GOLD := 2  ## loot points for one gold
 const HORN_GOLD := 20.0  ## one gold for this many seconds of calm given up
+
+## Kinds of waves: from which wave on, the share of each kind of elf, and what helps against it.
+const THEMES := {
+	"mixed": {"name": "Raiding party", "first": 1, "mix": {"scout": 0.42, "warrior": 0.34, "druid": 0.12, "dancer": 0.12, "ironclad": 0.14}, "hint": "A bit of everything."},
+	"rush": {"name": "Scout rush", "first": 4, "mix": {"scout": 1.0}, "hint": "Many weak elves close together. Rocks, boulders and blasts hit several at once."},
+	"shields": {"name": "Shield wall", "first": 4, "mix": {"warrior": 0.85, "scout": 0.15}, "hint": "Tough elves in a row. Boulders, trapdoors and bolts wear them down."},
+	"circle": {"name": "Druid circle", "kind": "druid", "mix": {"druid": 0.4, "warrior": 0.4, "scout": 0.2}, "hint": "They heal each other. Burn them in pitch or blow them up together."},
+	"dance": {"name": "Blade dance", "kind": "dancer", "mix": {"dancer": 0.75, "scout": 0.25}, "hint": "Fast, and they leap over rocks and trapdoors. Pitch slows them, bolts and crystal hit them."},
+	"iron": {"name": "Iron column", "kind": "ironclad", "mix": {"ironclad": 0.7, "warrior": 0.3}, "hint": "Only powder, fire, crystal and trapdoors get through the armour."},
+	"assault": {"name": "Great assault", "first": 999, "force": 1.5, "mix": {"scout": 0.3, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.16, "captain": 0.25}, "hint": "Much stronger than the waves before. Fill every trap."},
+}
+const ASSAULT_EVERY := 5
+const TOUGHER := 0.08  ## more health per wave
 
 ## The humans of the keep. Every expansion brings another archer and every second one a guard.
 const MAX_ARCHERS := 4
@@ -75,6 +89,11 @@ var beside := {}  ## open cell next to the path -> way
 var elves: Array[Elf] = []
 var queue: Array = []  ## kinds still to come in this wave
 var wave := 0
+var theme := "mixed"  ## of the wave on its way
+var next_theme := "mixed"
+var next_wave: Array = []  ## kinds of the next wave, known in advance
+var next_for := 0  ## number of the wave these are for
+var fate := randi()  ## decides the order of the themes
 var timer := FIRST_CALM
 var keep_hp := KEEP_HP
 var spawn_t := 0.0
@@ -143,18 +162,52 @@ func quiet() -> bool:
 	return calm() and timer > MUSTER
 
 
-static func wave_kinds(n: int) -> Array:
+## Special elves come once the keep is worth it to them, or a few waves later anyway.
+static func comes(kind: String, n: int, stage: int) -> bool:
+	var first: int = Elf.KINDS[kind].get("first", 3 if kind == "warrior" else 1)
+	return n >= first and (stage >= Elf.KINDS[kind].get("stage", 1) or n >= first + 4)
+
+
+static func strength(n: int) -> float:
+	return 2.0 + 1.5 * n + 0.45 * n * n
+
+
+static func wave_kinds(n: int, what := "mixed", stage := 4) -> Array:
+	var mix: Dictionary = THEMES[what]["mix"]
+	var kinds := mix.keys().filter(func(k: String): return comes(k, n, stage))
+	var sum: float = kinds.reduce(func(a: float, k: String): return a + mix[k], 0.0)
+	var force: float = strength(n) * THEMES[what].get("force", 1.0)
 	var out := []
-	for k in 2 + int(n * 1.5):
-		out.append("scout")
-		if n >= 3 and k < n - 2:
-			out.append("warrior")
-	for kind: String in Elf.KINDS:
-		var first: int = Elf.KINDS[kind].get("first", 999)
-		var count := 1 + (n - first) / 2 if n >= first else 0
+	for kind: String in kinds:
+		var count := maxi(1, roundi(force * mix[kind] / sum / Elf.PRICE[kind]))
 		for k in count:
 			out.insert((k + 1) * out.size() / (count + 1), kind)
 	return out
+
+
+func _choose_theme(n: int) -> String:
+	if n % ASSAULT_EVERY == 0:
+		return "assault"
+	var may := THEMES.keys().filter(func(k: String):
+		return k != theme and (comes(THEMES[k]["kind"], n, main.keep_level) if THEMES[k].has("kind") else n >= THEMES[k]["first"]))
+	return may[posmod(hash([fate, n]), may.size())] if not may.is_empty() else "mixed"
+
+
+## Decides what comes next, so that the player can get ready for it.
+func _plan_wave() -> void:
+	next_for = wave + 1
+	next_theme = _choose_theme(next_for)
+	next_wave = wave_kinds(next_for, next_theme, main.keep_level)
+
+
+## "8 scouts, 3 warriors"
+static func crowd_text(kinds: Array) -> String:
+	var parts := []
+	for kind: String in Elf.KINDS:
+		var n := kinds.count(kind)
+		if n > 0:
+			parts.append("%d %s%s" % [n, Elf.KINDS[kind]["name"].to_lower(), "s" if n > 1 else ""])
+	return ", ".join(parts)
 
 
 ## Elf close to this cell, for the info box.
@@ -166,8 +219,12 @@ func elf_at(c: Vector2i) -> Elf:
 
 
 func start_wave() -> void:
+	if next_for != wave + 1:
+		_plan_wave()
 	wave += 1
-	queue = wave_kinds(wave)
+	theme = next_theme
+	queue = next_wave
+	next_wave = []
 	spawn_t = 0.0
 	main.wave_started()
 
@@ -192,6 +249,8 @@ func hurt_keep(n: float) -> void:
 
 func _process(dt: float) -> void:
 	anim += dt
+	if calm() and next_for != wave + 1:
+		_plan_wave()
 	_move_guards(dt)
 	_run_archers(dt)
 	if keep_hp > 0.0:
@@ -238,8 +297,8 @@ func _process(dt: float) -> void:
 func _run_wave(dt: float) -> void:
 	spawn_t -= dt
 	if spawn_t <= 0.0 and not queue.is_empty():
-		spawn_t = SPAWN_GAP
-		elves.append(Elf.new(queue.pop_front(), 1.0 + 0.07 * (wave - 1)))
+		spawn_t = RUSH_GAP if theme == "rush" else SPAWN_GAP
+		elves.append(Elf.new(queue.pop_front(), 1.0 + TOUGHER * (wave - 1)))
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
@@ -271,6 +330,7 @@ func _run_wave(dt: float) -> void:
 		timer = CALM
 		var gold := loot / LOOT_GOLD
 		loot = 0
+		_plan_wave()
 		main.wave_over(gold)
 
 
@@ -330,7 +390,7 @@ func _move_guards(dt: float) -> void:
 		var goal := length + 0.6 + 0.9 * k
 		if g.resting:
 			goal = length + DOOR
-			if g.s >= goal:
+			if g.s >= goal - 0.05:  # as close as they walk
 				g.hp = minf(g.hp + Guard.HEAL * dt, Guard.HP)
 				g.resting = g.hp < Guard.HP
 		else:
@@ -743,11 +803,13 @@ func draw_hatch(on: CanvasItem, s: float, open: bool, tint: Color) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": pools.duplicate(true),
+	return {"theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": pools.duplicate(true),
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit])}
 
 
 func restore(d: Dictionary) -> void:
+	for k in ["theme", "next_theme", "next_wave", "next_for", "fate"]:
+		set(k, d.get(k, get(k)))
 	wave = d["wave"]
 	timer = d["timer"]
 	keep_hp = d["keep_hp"]

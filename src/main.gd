@@ -16,7 +16,7 @@ const KEEP_CAP := 30
 const KEEP_BEDS := 2
 const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on screen never hide the keep
 const AUTOSAVE_S := 120.0
-const SAVED := ["res", "pick_queue", "keep_level", "clock"]
+const SAVED := ["res", "met", "pick_queue", "keep_level", "clock"]
 
 ## What the scene starts with after a reload: {"load": data} or {"seed": number}.
 static var next_start := {}
@@ -46,6 +46,7 @@ var menu: GameMenu
 var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
 var pan_dist := 0.0
+var met := []  ## kinds of elves that came before
 var pick_queue := []  ## tiers of the picks that are paid for and wait for a forge
 var dwarf_layer: Node2D
 var selected: Building
@@ -596,17 +597,19 @@ func order_repair() -> void:
 func wave_started() -> void:
 	if playing and args.is_empty():
 		save_game(SaveGame.AUTO)
-	var text := "The elves are coming! Wave %d" % raid.wave
+	var text := "The elves are coming! Wave %d: %s" % [raid.wave, Raid.THEMES[raid.theme]["name"]]
 	for kind: String in Elf.KINDS:
-		if Elf.KINDS[kind].get("first", 0) == raid.wave:
+		if raid.queue.has(kind) and not met.has(kind) and Elf.KINDS[kind].has("hint"):
 			text += "\n" + Elf.KINDS[kind]["hint"]
+		if raid.queue.has(kind) and not met.has(kind):
+			met.append(kind)
 	hud.flash(text)
 
 
 func wave_over(gold: int) -> void:
 	if gold > 0:
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
-	hud.flash("Wave %d is over, loot: %d gold" % [raid.wave, gold])
+	hud.flash("Wave %d is over, loot: %d gold\nNext: %s" % [raid.wave, gold, Raid.THEMES[raid.next_theme]["name"]])
 
 
 func keep_lost() -> void:

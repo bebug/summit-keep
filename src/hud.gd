@@ -269,7 +269,8 @@ func _add_defence_panel(col: VBoxContainer) -> void:
 	repair_btn.pressed.connect(main.order_repair)
 	row.add_child(VSeparator.new())
 	wave_label = Label.new()
-	wave_label.custom_minimum_size.x = 150
+	wave_label.custom_minimum_size.x = 210
+	wave_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_child(wave_label)
 	horn_btn = _build_button(row, "")
 	horn_btn.icon = icon("horn")
@@ -285,11 +286,17 @@ func _refresh_defence() -> void:
 	repair_btn.visible = raid.keep_hp < raid.max_hp()
 	repair_btn.disabled = not main.can_repair()
 	if raid.calm():
-		wave_label.text = "Wave %d\nin %d:%02d" % [raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]
+		var what: Dictionary = Raid.THEMES[raid.next_theme]
+		wave_label.text = "%s\nWave %d in %d:%02d" % [what["name"], raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]
+		wave_label.tooltip_text = "%s\n%s" % [Raid.crowd_text(raid.next_wave), what["hint"]]
+		var ahead := Raid.ASSAULT_EVERY - raid.wave % Raid.ASSAULT_EVERY
+		if ahead > 1:
+			wave_label.tooltip_text += "\nThe next great assault is wave %d." % (raid.wave + ahead)
 		horn_btn.text = "Call them\n+%d gold" % int(raid.timer / Raid.HORN_GOLD)
 		horn_btn.tooltip_text = "Sounds the horn: the next wave comes now. The sooner, the more gold."
 	else:
-		wave_label.text = "Wave %d\n%d elves left" % [raid.wave, raid.elves.size() + raid.queue.size()]
+		wave_label.text = "%s\nWave %d, %d elves left" % [Raid.THEMES[raid.theme]["name"], raid.wave, raid.elves.size() + raid.queue.size()]
+		wave_label.tooltip_text = Raid.THEMES[raid.theme]["hint"]
 		horn_btn.text = "Show\nthe elves"
 		horn_btn.tooltip_text = "Moves the view to the first elf."
 

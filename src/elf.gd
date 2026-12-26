@@ -5,13 +5,16 @@ extends RefCounted
 const KINDS := {
 	"scout": {"name": "Scout", "hp": 20.0, "speed": 2.6, "power": 4.0, "loot": 1, "tint": Color(0.55, 0.78, 0.42)},
 	"warrior": {"name": "Warrior", "hp": 50.0, "speed": 1.9, "power": 10.0, "loot": 3, "tint": Color(0.92, 0.90, 0.82)},
-	"druid": {"name": "Druid", "hp": 35.0, "speed": 2.0, "power": 3.0, "loot": 4, "tint": Color(0.40, 0.66, 0.44), "first": 5,
+	"druid": {"name": "Druid", "hp": 35.0, "speed": 2.0, "power": 3.0, "loot": 4, "tint": Color(0.40, 0.66, 0.44), "first": 5, "stage": 2,
 		"hint": "Druids heal the elves around them"},
-	"dancer": {"name": "Blade dancer", "hp": 30.0, "speed": 3.8, "power": 8.0, "loot": 4, "tint": Color(0.86, 0.36, 0.46), "first": 6, "leaps": true,
+	"dancer": {"name": "Blade dancer", "hp": 30.0, "speed": 3.8, "power": 8.0, "loot": 4, "tint": Color(0.86, 0.36, 0.46), "first": 6, "stage": 2, "leaps": true,
 		"hint": "Blade dancers leap over rocks and trapdoors"},
-	"ironclad": {"name": "Ironclad", "hp": 90.0, "speed": 1.4, "power": 16.0, "loot": 7, "tint": Color(0.60, 0.62, 0.78), "first": 7, "armour": 0.5,
+	"ironclad": {"name": "Ironclad", "hp": 90.0, "speed": 1.4, "power": 16.0, "loot": 7, "tint": Color(0.60, 0.62, 0.78), "first": 7, "stage": 3, "armour": 0.5,
 		"hint": "Ironclads shrug off bolts and rocks. Use powder, fire or crystal"},
+	"captain": {"name": "Captain", "hp": 260.0, "speed": 1.5, "power": 40.0, "loot": 24, "tint": Color(0.98, 0.76, 0.30), "first": 10, "stage": 3, "armour": 0.7, "size": 1.3,
+		"hint": "Captains are armoured and hit the gate hard. Keep powder and fire ready"},
 }
+const PRICE := {"scout": 1.0, "warrior": 2.5, "druid": 2.0, "dancer": 2.0, "ironclad": 4.5, "captain": 14.0}  ## of the strength of a wave
 const SHOULDER := Vector2(0, -16.6)
 const HIP := Vector2(0, -9)
 const SIZE := 0.78  ## elves are drawn this much smaller than painted
@@ -47,7 +50,8 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 	var flash := Color.WHITE.lerp(Color(1.0, 0.45, 0.4), clampf(hurt * 4.0, 0.0, 1.0))
 	var hit := siege > 0.0 or held
 	var stride := 0.0 if hit else sin(anim * 9.0) * 0.6
-	var at := Transform2D(0.0, Vector2(SIZE, SIZE), 0.0, pos)
+	var size: float = SIZE * KINDS[kind].get("size", 1.0)
+	var at := Transform2D(0.0, Vector2(size, size), 0.0, pos)
 	var up := at.translated_local(Vector2(0, -absf(sin(anim * 9.0))))
 	_part(on, at, "leg", HIP, stride, Color(0.8, 0.8, 0.85))
 	_part(on, at, "leg", HIP, -stride)
@@ -59,7 +63,7 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 		"warrior": _part(on, up, "helmet")
 		"druid": _part(on, up, "hood")
 		"dancer": _part(on, up, "band")
-		"ironclad": _part(on, up, "visor")
+		"ironclad", "captain": _part(on, up, "visor")
 	var arm := 0.35 - stride * 0.2
 	if climbing:
 		arm = -1.2 - sin(anim * 9.0) * 0.4
@@ -71,11 +75,12 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 		if kind == "dancer":
 			_part(on, up, weapon, SHOULDER, arm - 1.9)
 	_part(on, up, "arm", SHOULDER, arm, tint)
-	if kind in ["warrior", "ironclad"] and not climbing:
+	if kind in ["warrior", "ironclad", "captain"] and not climbing:
 		_part(on, up, "shield" if kind == "warrior" else "tower")
 	on.draw_set_transform(Vector2.ZERO)
 	if kind == "druid":
 		Art.put_glow(on, pos + Vector2(5, -21), 15.0 + 3.0 * sin(anim * 4.0), Color(0.5, 1.0, 0.5, 0.4))
 	if hp < max_hp:
+		pos.y -= 36.0 * (size - SIZE)
 		on.draw_rect(Rect2(pos + Vector2(-7, -29), Vector2(14, 2.6)), Color(0.16, 0.10, 0.12))
 		on.draw_rect(Rect2(pos + Vector2(-6.5, -28.5), Vector2(13.0 * maxf(hp, 0.0) / max_hp, 1.6)), Color(0.9, 0.32, 0.25))
