@@ -611,8 +611,9 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		keep_level += 1
 		raid.keep_hp += Raid.KEEP_HP_STAGE
 		overlay.add_pop(pos, Building.KEEP[keep_level - 1]["name"] + " finished", Color(1.0, 0.9, 0.6), 4.0)
+		hud.flash("%s finished\n%s" % [Building.KEEP[keep_level - 1]["name"], Building.KEEP[keep_level - 1]["draws"]], 8.0)
 		if keep_level == Building.KEEP.size():
-			menu.show_win()
+			raid.call_last_assault()
 		return
 	if not b.built:
 		b.built = true
@@ -666,7 +667,7 @@ func release_worker(b: Building) -> void:
 
 
 func can_order_keep() -> bool:
-	return keep_level < Building.KEEP.size() and world.keep_site == null and can_afford(Building.KEEP[keep_level]["cost"])
+	return keep_level < Building.KEEP.size() and world.keep_site == null and raid.beaten() >= Building.KEEP[keep_level]["wave"] and can_afford(Building.KEEP[keep_level]["cost"])
 
 
 func order_keep() -> void:
@@ -701,6 +702,10 @@ func wave_over(gold: int) -> void:
 	if gold > 0:
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
 	hud.flash("Wave %d is over, loot: %d gold\nNext: %s" % [raid.wave, gold, Raid.THEMES[raid.next_theme]["name"]])
+
+
+func mountain_won() -> void:
+	menu.show_win()
 
 
 func keep_lost() -> void:

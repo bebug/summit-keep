@@ -92,12 +92,13 @@ const OUT_CAP := 16  ## work stops when so many goods lie at the workplace
 const MINE_YIELD := [0, 2, 2, 1, 1, 2]  ## units per batch, by ore kind
 ## Price of one pick for one dwarf: iron, steel, crystal.
 const PICK_COST := [{}, {"iron": 2, "stone": 2}, {"iron": 2, "coal": 3}, {"iron": 2, "crystal": 2}]
-## Stages of the keep. Reaching the last one completes the mountain.
+## Stages of the keep: price, the wave that has to be beaten first, and whom the new splendour draws.
+## After the last one the elves make their last assault. Beating it completes the mountain.
 const KEEP := [
 	{"name": "Stone keep", "cost": {}},
-	{"name": "Guarded keep", "cost": {"stone": 40, "gold": 10}},
-	{"name": "Golden keep", "cost": {"blocks": 20, "iron": 10, "gold": 40}},
-	{"name": "Summit Keep", "cost": {"blocks": 40, "iron": 25, "gold": 80, "crystal": 15}}]
+	{"name": "Guarded keep", "cost": {"stone": 40, "gold": 10, "meals": 10}, "wave": 3, "draws": "Druids and blade dancers have heard of it."},
+	{"name": "Golden keep", "cost": {"blocks": 20, "iron": 10, "gold": 40, "beer": 10}, "wave": 7, "draws": "Ironclads and captains want its gold."},
+	{"name": "Summit Keep", "cost": {"blocks": 40, "iron": 25, "gold": 80, "crystal": 15}, "wave": 11, "draws": "The elves gather for a last assault."}]
 
 var type := ""
 var rect := Rect2i()

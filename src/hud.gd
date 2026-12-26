@@ -20,6 +20,12 @@ var wave_label: Label
 var hp_label: Label
 var horn_btn: Button
 var repair_btn: Button
+var goal_panel: PanelContainer
+var goal_title: Label
+var goal_row: HBoxContainer
+var goal_labels := {}  ## goods, or "wave" -> Label
+var goal_level := 0  ## stage the row shows
+var goal_btn: Button
 var bolts_btn: Button
 var make_btn: Button
 var refill_btn: Button
@@ -129,6 +135,7 @@ func setup(m: Node) -> void:
 	top.add_child(mb)
 
 	_add_defence_panel(col)
+	_add_goal_panel(col)
 
 	var mid := Control.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -278,6 +285,67 @@ func _add_defence_panel(col: VBoxContainer) -> void:
 	horn_btn.pressed.connect(main.horn_or_look)
 	for b: Button in [repair_btn, horn_btn]:
 		b.custom_minimum_size = Vector2(100, 52)
+
+
+## What the next stage of the keep needs.
+func _add_goal_panel(col: VBoxContainer) -> void:
+	goal_panel = PanelContainer.new()
+	goal_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	goal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	col.add_child(goal_panel)
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	goal_panel.add_child(box)
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", 2)
+	box.add_child(text)
+	goal_title = Label.new()
+	text.add_child(goal_title)
+	goal_row = HBoxContainer.new()
+	goal_row.add_theme_constant_override("separation", 10)
+	text.add_child(goal_row)
+	goal_btn = _build_button(box, "Build it")
+	goal_btn.custom_minimum_size = Vector2(90, 52)
+	goal_btn.pressed.connect(main.order_keep)
+
+
+func _refresh_goal() -> void:
+	var level: int = main.keep_level
+	var site: Building = main.world.keep_site
+	goal_panel.visible = level < Building.KEEP.size() or main.raid.last_stand == 1
+	goal_row.visible = level < Building.KEEP.size() and not (site and site.type == "keep")
+	goal_btn.visible = goal_row.visible and main.can_order_keep()
+	if level >= Building.KEEP.size():
+		goal_title.text = "Goal %d of %d: Beat the last assault" % [level, level]
+		return
+	var next: Dictionary = Building.KEEP[level]
+	goal_title.text = "Goal %d of %d: %s%s" % [level, Building.KEEP.size(), next["name"], "" if goal_row.visible else ", under construction"]
+	goal_panel.tooltip_text = "%d more storage per resource, %d more beds, more humans in the keep.\n%s" % [main.KEEP_CAP, main.KEEP_BEDS, next["draws"]]
+	if goal_level != level:
+		goal_level = level
+		goal_labels.clear()
+		for c in goal_row.get_children():
+			c.queue_free()
+		for k: String in next["cost"].keys() + ["wave"]:
+			var ic := TextureRect.new()
+			ic.texture = icon("horn" if k == "wave" else k)
+			ic.custom_minimum_size = Vector2(24, 24)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			var pair := HBoxContainer.new()
+			pair.add_theme_constant_override("separation", 3)
+			pair.add_child(ic)
+			var l := Label.new()
+			l.add_theme_font_size_override("font_size", 16)
+			pair.add_child(l)
+			goal_row.add_child(pair)
+			goal_labels[k] = l
+	for k: String in goal_labels:
+		var need: int = next["wave"] if k == "wave" else next["cost"][k]
+		var have: int = main.raid.beaten() if k == "wave" else main.res[k]
+		goal_labels[k].text = ("Beat wave %d" % need) if k == "wave" else "%d/%d" % [mini(have, need), need]
+		goal_labels[k].add_theme_color_override("font_color", BuildTree.GOOD if have >= need else INK)
 
 
 func _refresh_defence() -> void:
@@ -435,7 +503,7 @@ func _refresh_build_row() -> void:
 		keep_btn.text = "%s\nunder construction" % Building.KEEP[level]["name"]
 	else:
 		keep_btn.text = "%s\n%s" % [Building.KEEP[level]["name"], main.cost_text(Building.KEEP[level]["cost"])]
-		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nThe last stage completes the mountain." % [main.KEEP_CAP, main.KEEP_BEDS]
+		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nWave %d has to be beaten first. %s" % [main.KEEP_CAP, main.KEEP_BEDS, Building.KEEP[level]["wave"], Building.KEEP[level]["draws"]]
 
 
 func show_mode(m: String) -> void:
@@ -463,5 +531,6 @@ func refresh(res: Dictionary, st: String, inf: String) -> void:
 	info.text = flash_text if Time.get_ticks_msec() < flash_t else inf
 	_refresh_work_panel()
 	_refresh_defence()
+	_refresh_goal()
 	if build_row.visible:
 		_refresh_build_row()

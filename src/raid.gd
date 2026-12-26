@@ -23,8 +23,10 @@ const THEMES := {
 	"dance": {"name": "Blade dance", "kind": "dancer", "mix": {"dancer": 0.75, "scout": 0.25}, "hint": "Fast, and they leap over rocks and trapdoors. Pitch slows them, bolts and crystal hit them."},
 	"iron": {"name": "Iron column", "kind": "ironclad", "mix": {"ironclad": 0.7, "warrior": 0.3}, "hint": "Only powder, fire, crystal and trapdoors get through the armour."},
 	"assault": {"name": "Great assault", "first": 999, "force": 1.5, "mix": {"scout": 0.3, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.16, "captain": 0.25}, "hint": "Much stronger than the waves before. Fill every trap."},
+	"last": {"name": "Last assault", "first": 999, "force": 1.8, "mix": {"scout": 0.25, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.2, "captain": 0.3}, "hint": "Everything the elves have. Beat it, and the mountain is yours."},
 }
 const ASSAULT_EVERY := 5
+const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 0.08  ## more health per wave
 
 ## The humans of the keep. Every expansion brings another archer and every second one a guard.
@@ -93,6 +95,7 @@ var theme := "mixed"  ## of the wave on its way
 var next_theme := "mixed"
 var next_wave: Array = []  ## kinds of the next wave, known in advance
 var next_for := 0  ## number of the wave these are for
+var last_stand := 0  ## 1: the last assault comes next, 2: it is beaten
 var fate := randi()  ## decides the order of the themes
 var timer := FIRST_CALM
 var keep_hp := KEEP_HP
@@ -169,7 +172,7 @@ static func comes(kind: String, n: int, stage: int) -> bool:
 
 
 static func strength(n: int) -> float:
-	return 2.0 + 1.5 * n + 0.45 * n * n
+	return 2.0 + 1.5 * n + 0.36 * n * n
 
 
 static func wave_kinds(n: int, what := "mixed", stage := 4) -> Array:
@@ -185,7 +188,21 @@ static func wave_kinds(n: int, what := "mixed", stage := 4) -> Array:
 	return out
 
 
+func call_last_assault() -> void:
+	last_stand = 1
+	if calm():
+		timer = LAST_CALM
+		_plan_wave()
+
+
+## Waves that are over.
+func beaten() -> int:
+	return wave if calm() else wave - 1
+
+
 func _choose_theme(n: int) -> String:
+	if last_stand == 1:
+		return "last"
 	if n % ASSAULT_EVERY == 0:
 		return "assault"
 	var may := THEMES.keys().filter(func(k: String):
@@ -330,8 +347,15 @@ func _run_wave(dt: float) -> void:
 		timer = CALM
 		var gold := loot / LOOT_GOLD
 		loot = 0
+		var won := theme == "last" and last_stand == 1
+		if won:
+			last_stand = 2
+		elif last_stand == 1:
+			timer = LAST_CALM
 		_plan_wave()
 		main.wave_over(gold)
+		if won:
+			main.mountain_won()
 
 
 # --- humans of the keep
@@ -803,12 +827,12 @@ func draw_hatch(on: CanvasItem, s: float, open: bool, tint: Color) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": pools.duplicate(true),
+	return {"theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": pools.duplicate(true),
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit])}
 
 
 func restore(d: Dictionary) -> void:
-	for k in ["theme", "next_theme", "next_wave", "next_for", "fate"]:
+	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand"]:
 		set(k, d.get(k, get(k)))
 	wave = d["wave"]
 	timer = d["timer"]

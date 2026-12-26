@@ -48,7 +48,7 @@ Each mission caps the tech level.
 | M3a | Elves, waves, keep hit points, defeat, rockfall and bolt thrower | done |
 | M3b | Mushroom wood, sawmill, stonecutter, workshop; rolling boulder and trapdoor | done |
 | M3c | Carriers, quarry, one pick per dwarf, looks per profession, build tree; pitch, powder and crystal traps, special elves | done |
-| M3d | Hard blocks, announced waves, water, gas and old halls, fare, stages of the keep | in progress |
+| M3d | Hard blocks, announced waves, water, gas and old halls, fare, stages of the keep | done |
 | M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
 
 ### What M1 contains
@@ -83,7 +83,15 @@ Each mission caps the tech level.
 - **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It yields exactly what lies in these cells (about 56 coal, 48 iron ore, 48 sulphur, 32 gold or 16 crystal per cell), one batch every 10 seconds. Then it is empty and its dwarf is free again.
 - **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
 - **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered.
-- **Keep.** Three expansions, paid with stone, blocks, gold, iron and crystal. Each adds 30 storage per resource and 2 beds. The last one completes the mountain; you can keep playing.
+- **Keep.** Three expansions, the goals of a game. Each adds 30 storage per resource and 2 beds, and draws new kinds of elves. The panel under the wave shows what is missing.
+
+| Stage | Cost | Wave to beat first |
+|---|---|---|
+| Guarded keep | 40 stone, 10 gold, 10 meals | 3 |
+| Golden keep | 20 blocks, 10 iron, 40 gold, 10 beer | 7 |
+| Summit Keep | 40 blocks, 25 iron, 80 gold, 15 crystal | 11 |
+
+  After the Summit Keep the elves gather for 5 minutes and make their last assault. Beating it completes the mountain; you can keep playing.
 - **Saved games.** One manual save and one autosave (every 2 minutes and on quitting) in `user://`. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
 
 ### What M3a contains
