@@ -1,7 +1,7 @@
 # Summit Keep (working title)
 
 2D side-view colony builder with tower-defense elements, planned for **Steam** (Windows first).
-A dwarf clan holds a keep on a mountain summit. Ever stronger hordes of **elves** climb the
+A dwarf clan lives in a mountain below a keep of allied humans. Ever stronger hordes of **elves** climb the
 mountain. The player digs into the mountain, builds production chains and places traps from
 the inside. Focus: **building and exploration**, defense follows from where you dig.
 
@@ -87,6 +87,7 @@ Each mission caps the tech level.
 ### What M3a contains
 - **Waves.** The first one comes after 8 minutes, the next ones 4 minutes after the last elf is gone. Each is larger and tougher. Scouts are quick, warriors join from wave 3. The horn calls the next wave at once and pays 1 gold per 20 seconds given up.
 - **Keep.** 100 hit points, 50 more per expansion. An elf at the gate does damage for 6 seconds, then the guards throw them out. Repairs cost 10 stone for 25 points and need a dwarf. At 0 the game is lost; an autosave is made at the start of every wave, none during it.
+- **Humans.** They live in the keep and fight elves who come close. Archers on the battlements shoot 12 cells far (2 at first, 4 at most). Guards with swords meet elves up to 7 cells before the gate and hold them up (1 at first, 3 at most); a wounded guard goes inside to heal. Every expansion brings more of them. Alone they do not hold the keep for long.
 - **Loot.** Beaten elves leave gold, paid after the wave (scout 1/2, warrior 3/2).
 - **Traps** need a 2x2 chamber with only the crust (at most 3 cells) between it and the path. The preview shows opening and reach.
 
@@ -111,7 +112,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | E / B / X | Tool: dig / build / cancel |
 | Esc | Back to digging; again: menu |
 | F5 | Save |
-| Right or middle drag, WASD, arrows | Pan |
+| Right or middle drag, WASD, arrows | Pan; the view stops at the edges of the mountain |
 | Mouse wheel | Zoom |
 | Space, 1, 2, 3 | Pause, speed 1x / 2x / 4x |
 
@@ -128,6 +129,7 @@ src/building.gd        Building types, costs and state
 src/buildings_view.gd  Draws buildings and the placement preview
 src/raid.gd            Elf path, waves, keep hit points, shots of the traps
 src/elf.gd             One elf, puppet built from painted parts
+src/guard.gd           Humans of the keep: guards and archers
 src/dispatcher.gd      Hands tasks to the nearest dwarf
 src/dwarf.gd           Worker AI, puppet built from painted parts
 src/fittings.gd        Ladders, planks, wooden floors and lamps

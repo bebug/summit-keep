@@ -226,6 +226,7 @@ func _add_defence_panel(col: VBoxContainer) -> void:
 	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(heart)
 	hp_label = Label.new()
+	hp_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_child(hp_label)
 	repair_btn = _build_button(row, "Repair\n10 stone")
 	repair_btn.tooltip_text = "A dwarf repairs %d points of the keep." % Building.REPAIR_HP
@@ -244,6 +245,7 @@ func _add_defence_panel(col: VBoxContainer) -> void:
 func _refresh_defence() -> void:
 	var raid: Raid = main.raid
 	hp_label.text = "Keep %d/%d" % [ceili(raid.keep_hp), raid.max_hp()]
+	hp_label.tooltip_text = "Humans live in the keep: %d archers and %d guards.\nThey fight elves who come close. Each expansion brings more." % [raid.archer_count(), raid.guard_count()]
 	repair_btn.visible = raid.keep_hp < raid.max_hp()
 	repair_btn.disabled = not main.can_repair()
 	if raid.calm():

@@ -80,7 +80,7 @@ func _process(dt: float) -> void:
 					_tend_home()
 			else:
 				idle_t += dt
-				if idle_t > 0.7 and not pack.is_empty():
+				if idle_t > 0.35 and not pack.is_empty():
 					idle_t = 0.0
 					_haul()
 		WALK:
@@ -174,7 +174,7 @@ func _tend_home() -> void:
 			home.stock += bringing
 			bringing = 0
 			pack.clear()
-	elif not pack.is_empty() and (load_size() >= home.trip() or not game.site_ready(home)):
+	elif not pack.is_empty() and (load_size() >= home.trip() or has_foreign_goods() or not game.site_ready(home)):
 		_haul()
 		return
 	elif game.wants_ore(home):
@@ -193,6 +193,11 @@ func load_size() -> int:
 	for k in pack:
 		n += pack[k]
 	return n
+
+
+## Goods from an earlier job, which would only be carried around at the workplace.
+func has_foreign_goods() -> bool:
+	return pack.keys().any(func(k: String): return k != home.makes())
 
 
 func put_in_pack(gain: Dictionary) -> void:
@@ -297,6 +302,8 @@ func _start_work() -> void:
 			_release()
 			state = IDLE
 			return
+		if not pack.is_empty() and game.is_depot(cellp):
+			game.unload(self)
 		dig_dir = Vector2i(facing, 0)
 		state = WORK
 		return

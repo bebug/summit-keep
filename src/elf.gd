@@ -18,6 +18,7 @@ var pace := 1.0
 var siege := 0.0  ## seconds spent hacking at the gate
 var hurt := 0.0  ## flashes after a hit
 var anim := 0.0
+var held := false  ## a guard of the keep stands in the way
 
 
 func _init(k: String, strength := 1.0) -> void:
@@ -36,7 +37,7 @@ func _part(on: CanvasItem, at: Transform2D, name: String, pivot := Vector2.ZERO,
 func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 	var tint: Color = KINDS[kind]["tint"]
 	var flash := Color.WHITE.lerp(Color(1.0, 0.45, 0.4), clampf(hurt * 4.0, 0.0, 1.0))
-	var hit := siege > 0.0
+	var hit := siege > 0.0 or held
 	var stride := 0.0 if hit else sin(anim * 9.0) * 0.6
 	var at := Transform2D(0.0, Vector2(SIZE, SIZE), 0.0, pos)
 	var up := at.translated_local(Vector2(0, -absf(sin(anim * 9.0))))

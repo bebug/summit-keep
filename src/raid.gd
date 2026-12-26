@@ -13,6 +13,17 @@ const KEEP_HP_STAGE := 50.0
 const LOOT_GOLD := 2  ## loot points for one gold
 const HORN_GOLD := 20.0  ## one gold for this many seconds of calm given up
 
+## The humans of the keep. Every expansion brings another archer and every second one a guard.
+const MAX_ARCHERS := 4
+const ARCHER_X := [-25.0, -11.0, 3.0, 17.0]  ## gaps in the battlements, from the middle of the keep
+const ARCHER_Y := -86.0
+const ARCHER_RANGE := 12.0
+const ARCHER_TIME := 2.2
+const ARROW_DAMAGE := 3.0
+const ARROW_SPEED := 20.0
+const GUARD_REACH := 7.0  ## guards meet elves this close to the gate
+const DOOR := 2.75  ## way from the gate to the door
+
 const CRUST := 4  ## longest way from a trap through the crust, in cells
 const BOLT_RANGE := 10.0
 const BOLT_DAMAGE := 13.0
@@ -40,6 +51,9 @@ var loot := 0  ## left behind by beaten elves, brought in after the wave
 var rocks := []
 var bolts := []
 var puffs := []
+var guards: Array[Guard] = []
+var archers := []  ## each: reload time and aim
+var anim := 0.0
 
 
 func setup(m: Node, w: World) -> void:
@@ -131,6 +145,9 @@ func hurt_keep(n: float) -> void:
 
 
 func _process(dt: float) -> void:
+	anim += dt
+	_move_guards(dt)
+	_run_archers(dt)
 	if keep_hp > 0.0:
 		if calm():
 			timer -= dt
@@ -159,6 +176,8 @@ func _run_wave(dt: float) -> void:
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
+		if e.held:
+			continue
 		if e.s < length:
 			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) else 1.0) * dt, length)
 		else:
@@ -178,6 +197,112 @@ func _run_wave(dt: float) -> void:
 		var gold := loot / LOOT_GOLD
 		loot = 0
 		main.wave_over(gold)
+
+
+# --- humans of the keep
+
+func archer_count() -> int:
+	return mini(1 + main.keep_level, MAX_ARCHERS)
+
+
+func guard_count() -> int:
+	return 1 + main.keep_level / 2
+
+
+## Place on the path, or on the level ground between gate and door.
+func ground(s: float) -> Vector2:
+	return at(s) + Vector2(maxf(s - length, 0.0), 0.0)
+
+
+func _keep_foot() -> Vector2:
+	return Vector2(world.peak_x + 0.5, world.floor_row[world.peak_x])
+
+
+func _run_archers(dt: float) -> void:
+	while archers.size() < archer_count():
+		archers.append({"t": randf() * ARCHER_TIME, "aim": 2.6})
+	for k in archers.size():
+		var a: Dictionary = archers[k]
+		a["t"] -= dt
+		if elves.is_empty():
+			continue
+		var from := _keep_foot() + Vector2(ARCHER_X[k], ARCHER_Y - 13.0) / World.CELL
+		var best: Elf = null
+		for e in elves:
+			if e.hp > 0.0 and (best == null or e.s > best.s) and from.distance_to(at(e.s)) < ARCHER_RANGE:
+				best = e
+		if best:
+			a["aim"] = (at(best.s) - Vector2(0, 0.7) - from).angle()
+			if a["t"] <= 0.0:
+				a["t"] = ARCHER_TIME * randf_range(0.9, 1.1)
+				bolts.append({"p": from, "at": best, "pic": "arrow", "damage": ARROW_DAMAGE, "speed": ARROW_SPEED})
+
+
+func _move_guards(dt: float) -> void:
+	while guards.size() < guard_count():
+		var g := Guard.new()
+		g.s = length + DOOR
+		guards.append(g)
+	for e in elves:
+		e.held = false
+	var taken := {}
+	for k in guards.size():
+		var g := guards[k]
+		g.anim += dt
+		g.hurt -= dt
+		g.fighting = false
+		g.foe = null
+		var goal := length + 0.6 + 0.9 * k
+		if g.resting:
+			goal = length + DOOR
+			if g.s >= goal:
+				g.hp = minf(g.hp + Guard.HEAL * dt, Guard.HP)
+				g.resting = g.hp < Guard.HP
+		else:
+			for e in elves:
+				if e.hp > 0.0 and e.s > length - GUARD_REACH and not taken.has(e) and (g.foe == null or e.s > g.foe.s):
+					g.foe = e
+			if g.foe:
+				taken[g.foe] = true
+				goal = g.foe.s + 0.8 + 0.5 * k  # side by side at the gate
+				if absf(g.s - g.foe.s) < 1.2 + 0.5 * k:
+					_duel(g, dt)
+			elif g.hp < Guard.HP and calm():
+				g.resting = true
+		g.walking = absf(g.s - goal) > 0.05
+		if g.walking:
+			g.facing = 1 if goal > g.s and not g.fighting else -1
+			g.s = move_toward(g.s, goal, Guard.SPEED * dt)
+		else:
+			g.facing = -1
+
+
+func _duel(g: Guard, dt: float) -> void:
+	g.fighting = true
+	g.foe.held = true
+	g.hit_t += dt
+	if g.hit_t >= Guard.HIT_TIME:
+		g.hit_t = 0.0
+		_hit(g.foe, Guard.HIT)
+		g.hurt = 0.2
+	g.hp -= Elf.KINDS[g.foe.kind]["power"] * 0.5 * dt
+	if g.hp <= 0.0:
+		g.hp = 0.0
+		g.resting = true
+		g.fighting = false
+
+
+## Called by the overlay, which draws the keep.
+func draw_archers(on: CanvasItem) -> void:
+	var foot := _keep_foot() * World.CELL
+	for k in archers.size():
+		Guard.draw_archer(on, foot + Vector2(ARCHER_X[k], ARCHER_Y), archers[k]["aim"] if not elves.is_empty() else 2.6, anim + k)
+
+
+func draw_guards(on: CanvasItem) -> void:
+	for g in guards:
+		if not (g.resting and g.s >= length + DOOR):
+			g.draw(on, ground(g.s) * World.CELL)
 
 
 # --- traps
@@ -278,7 +403,7 @@ func shoot(b: Building) -> void:
 	var e := target(b)
 	if e and b.ammo > 0:
 		b.ammo -= 1
-		bolts.append({"p": b.exit, "at": e})
+		bolts.append({"p": b.exit, "at": e, "pic": "bolt", "damage": BOLT_DAMAGE, "speed": BOLT_SPEED})
 
 
 func _move_bolts(dt: float) -> void:
@@ -286,10 +411,10 @@ func _move_bolts(dt: float) -> void:
 	for b in bolts:
 		var goal := at(b["at"].s) - Vector2(0, 0.7)
 		b["dir"] = (goal - b["p"]).angle()
-		b["p"] = b["p"].move_toward(goal, BOLT_SPEED * dt)
+		b["p"] = b["p"].move_toward(goal, b["speed"] * dt)
 		if b["p"].distance_to(goal) < 0.05:
 			if b["at"].hp > 0.0:
-				_hit(b["at"], BOLT_DAMAGE)
+				_hit(b["at"], b["damage"])
 		else:
 			left.append(b)
 	bolts = left
@@ -313,7 +438,7 @@ func _draw() -> void:
 	for b in bolts:
 		if b.has("dir"):
 			draw_set_transform(b["p"] * cs, b["dir"])
-			Art.put(self, "bolt")
+			Art.put(self, b["pic"])
 	draw_set_transform(Vector2.ZERO)
 	for p in puffs:
 		var u: float = p["t"] / 0.8
@@ -322,7 +447,7 @@ func _draw() -> void:
 
 
 func to_save() -> Dictionary:
-	return {"wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "queue": queue.duplicate(),
+	return {"wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(),
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege])}
 
 
@@ -332,6 +457,12 @@ func restore(d: Dictionary) -> void:
 	keep_hp = d["keep_hp"]
 	queue = d["queue"]
 	loot = d["loot"]
+	for a: Array in d.get("guards", []):
+		var g := Guard.new()
+		g.s = a[0]
+		g.hp = a[1]
+		g.resting = a[2]
+		guards.append(g)
 	for a: Array in d["elves"]:
 		var e := Elf.new(a[0])
 		e.s = a[1]

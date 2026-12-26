@@ -49,7 +49,16 @@ func _draw_keep() -> void:
 		var tint := Color.WHITE * (1.0 + 0.16 * cos(t * 4.0 - u * 5.0) * minf(u * 3.0, 1.0))
 		draw_texture_rect_region(tex, Rect2(pole + Vector2(0, -40) + r.position + Vector2(u * r.size.x, wave), part),
 			Rect2(u * tex.get_width(), 0, tex.get_width() / float(n), tex.get_height()), Color(tint, 1.0))
-	Art.put(self, "keep" if level == 1 else "keep_%d" % level, at)
+	var pic := "keep" if level == 1 else "keep_%d" % level
+	Art.put(self, pic, at)
+	# the archers stand behind the battlements: draw that strip again in front of them
+	main.raid.draw_archers(self)
+	var ktex := Art.tex(pic)
+	var kr: Rect2 = Art.AREA[pic]
+	var strip := Rect2(kr.position.x, -99.5, kr.size.x, 15.0)
+	var px := ktex.get_size() / kr.size
+	draw_texture_rect_region(ktex, Rect2(at + strip.position, strip.size), Rect2((strip.position - kr.position) * px, strip.size * px))
+	main.raid.draw_guards(self)
 	var hp: float = main.raid.keep_hp / main.raid.max_hp()
 	if hp < 1.0:
 		draw_rect(Rect2(at + Vector2(-34, 18), Vector2(60, 5)), Color(0.16, 0.10, 0.12))

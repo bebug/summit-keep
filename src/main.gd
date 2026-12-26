@@ -13,6 +13,7 @@ const DWARF_FOOD := 8
 ## Every stage of the keep adds this much.
 const KEEP_CAP := 30
 const KEEP_BEDS := 2
+const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on screen never hide the keep
 const AUTOSAVE_S := 120.0
 const SAVED := ["res", "pick_tier", "pick_speed", "pick_ordered", "keep_level", "clock"]
 
@@ -403,13 +404,21 @@ func wants_ore(b: Building) -> bool:
 	return b.type == "smelter" and b.stock == 0 and can_afford(Building.SMELT_IN) and res["iron"] < cap()
 
 
+func is_depot(c: Vector2i) -> bool:
+	return depots().has(c)
+
+
 ## Where dwarves can drop goods: the hall and every storage.
-func nearest_depot(from: Vector2i) -> Vector2i:
+func depots() -> Array[Vector2i]:
 	var targets: Array[Vector2i] = [world.depot()]
 	for b in world.buildings:
 		if b.built and b.type == "storage":
 			targets.append(b.work_spot())
-	return Dispatcher.nearest_cell(world, from, targets)
+	return targets
+
+
+func nearest_depot(from: Vector2i) -> Vector2i:
+	return Dispatcher.nearest_cell(world, from, depots())
 
 
 ## A dwarf stands at a storage: empty the basket, and load ore for their smelter.
@@ -640,10 +649,27 @@ func _lay_floor() -> void:
 		set_mode("dig")
 
 
+## The view never leaves the mountain. Above the keep there is some extra sky.
+func _view_area() -> Rect2:
+	return Rect2(0, -SKY_ABOVE, World.W * World.CELL, World.H * World.CELL + SKY_ABOVE)
+
+
+func _min_zoom() -> float:
+	var r := get_viewport_rect().size / _view_area().size
+	return maxf(r.x, r.y)
+
+
+func _keep_view_inside() -> void:
+	cam.zoom = Vector2.ONE * maxf(cam.zoom.x, _min_zoom())
+	var area := _view_area()
+	var half := get_viewport_rect().size * 0.5 / cam.zoom.x
+	cam.position = cam.position.clamp(area.position + half, area.end - half)
+
+
 func _zoom_at(f: float, screen_pos: Vector2) -> void:
 	var vp := get_viewport_rect().size
 	var before := cam.position + (screen_pos - vp * 0.5) / cam.zoom.x
-	var z := clampf(cam.zoom.x * f, 0.35, 5.0)
+	var z := clampf(cam.zoom.x * f, _min_zoom(), 5.0)
 	cam.zoom = Vector2(z, z)
 	cam.position = before - (screen_pos - vp * 0.5) / z
 
@@ -792,8 +818,7 @@ func _process(dt: float) -> void:
 		pan.y += 1
 	if not menu.visible:
 		cam.position += pan * 900.0 * rdt / cam.zoom.x
-	var wsize := Vector2(World.W, World.H) * World.CELL
-	cam.position = cam.position.clamp(Vector2.ZERO, wsize)
+	_keep_view_inside()
 	hover = mouse_cell()
 	_update_colony(dt)
 	# a wave starts with a save of its own, so a lost one can be tried again

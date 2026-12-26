@@ -556,6 +556,76 @@ def e_shield(rng):
     return s.finish(rng, 0.32, rough=0.1)
 
 
+def b_arrow(rng):
+    """Points to the right."""
+    s = Sheet(14, 4, 7, 2, 16)
+    s.add(s.line(-5.6, 0, 4.4, 0, 0.35), rgb("d8c08a"), bevel=0.3)
+    s.add(s.poly([(3.8, -1.1), (6.6, 0), (3.8, 1.1)]), STEEL * 1.1, bevel=0.5)
+    for k in (-1, 1):
+        s.add(s.poly([(-6.4, 1.3 * k), (-4.6, 0.2 * k), (-2.8, 0.2 * k), (-4.4, 1.3 * k)]), rgb("f4ecd8"), bevel=0.3)
+    return s.finish(rng, 0.35, rough=0.08)
+
+
+# --- human of the keep: same canvas as the elf, facing right
+
+def h_leg(rng):
+    """Used for both legs, hip at (0, -8.5)."""
+    s = elf()
+    s.add(s.line(0, -8.5, 0, -2.4, 1.7, 1.4), rgb("6a5a4c"), bevel=1.2)
+    s.add(s.poly([(-1.8, 0), (3.2, 0), (3.5, -1.3), (1.6, -4.4), (-1.8, -4.4)]) - 0.15, rgb("4a3226"), bevel=1.1)
+    return s.finish(rng, 0.35, rough=0.1)
+
+
+def h_body(rng):
+    """Light grey, tinted by the game."""
+    s = elf()
+    s.add(s.poly([(-3.4, -18.2), (3.2, -18.2), (3.8, -13), (4.6, -6.0), (-4.4, -6.0), (-3.8, -13)]) - 0.4, rgb("dcd8d4"), bevel=2.6)
+    s.add(s.box(-4.0, -11.4, 8.0, 1.6, 0.4), rgb("8a7a70"), bevel=0.8)
+    s.add(s.circle(0.4, -10.6, 1.0), rgb("fff0c0"), bevel=0.6)
+    return s.finish(rng, 0.38, rough=0.12)
+
+
+def h_head(rng):
+    """Round face, brown beard, iron hat with a brim."""
+    s = elf()
+    s.add(s.ellipse(-0.8, -21.4, 3.3, 3.5), rgb("6b4226"), bevel=1.8)
+    s.add(s.ellipse(0.7, -21.4, 2.9, 3.2), SKIN, bevel=2.3)
+    s.add(s.poly([(-1.8, -20.6), (0.6, -19.4), (3.6, -20.0), (3.0, -17.6), (1.0, -16.6), (-1.2, -17.8)]) - 0.2, rgb("7a4c2c"), bevel=1.2)
+    s.add(s.ellipse(2.1, -21.8, 0.5, 0.65), rgb("2a2436"), bevel=0.2, amount=0)
+    s.add(s.ellipse(3.6, -20.9, 0.8, 0.7), SKIN * 0.96, bevel=0.6)
+    s.add(s.poly([(-3.2, -23.4), (-2.6, -25.8), (0.2, -27.2), (3.2, -25.8), (3.8, -23.4)]) - 0.3, STEEL, bevel=1.8, shadow=0.5)
+    s.add(s.poly([(-5.4, -22.6), (-3.4, -24.0), (4.0, -24.0), (6.0, -22.6)]) - 0.15, STEEL * 0.85, bevel=0.8, shadow=0.5)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def h_arm(rng):
+    """Stretched to the right from the shoulder at (0, -16.4). Light grey, tinted."""
+    s = elf()
+    s.add(s.line(0, -16.4, 5.0, -16.4, 1.6, 1.25), rgb("dcd8d4"), bevel=1.2)
+    s.add(s.circle(6.3, -16.4, 1.3), rgb("fff0dc"), bevel=1)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def h_sword(rng):
+    """Held at (6.3, -16.4), pointing up and forward."""
+    s = elf()
+    s.add(s.poly([(6.6, -18.6), (8.4, -18.0), (13.0, -28.6), (12.6, -30.4), (11.4, -29.2)]) - 0.1, STEEL * 1.15, bevel=0.8)
+    s.add(s.line(5.0, -18.8, 9.4, -17.0, 0.6), GOLD, bevel=0.5)
+    s.add(s.line(7.0, -17.8, 5.8, -14.8, 0.6), WOOD_D, bevel=0.4)
+    return s.finish(rng, 0.3, rough=0.08)
+
+
+def h_bow(rng):
+    """Held at (6.3, -16.4), shoots to the right."""
+    s = elf()
+    pts = [(3.6, -25.4), (6.2, -22.4), (7.2, -18.4), (7.2, -14.4), (6.2, -10.4), (3.6, -7.4)]
+    for a, b in zip(pts, pts[1:]):
+        s.add(s.line(*a, *b, 0.65), WOOD, bevel=0.55)
+    s.add(s.line(3.6, -25.4, 3.6, -7.4, 0.2), rgb("f0e4c8"), bevel=0.2)
+    s.add(s.box(6.4, -17.8, 1.6, 2.8, 0.4), rgb("c43a30"), bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.08)
+
+
 def b_crates(rng):
     """Drop-off point in the hall."""
     s = Sheet(30, 20, 15, 18, 12)
@@ -1067,7 +1137,7 @@ def u_menu(rng):
 
 
 JOBS = {}
-for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf", "u_": "ui", "e_": "sprites/elf"}.items():
+for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf", "u_": "ui", "e_": "sprites/elf", "h_": "sprites/human"}.items():
     for key, fn in list(globals().items()):
         if key.startswith(prefix) and callable(fn):
             JOBS["%s/%s.png" % (folder, key[2:])] = fn

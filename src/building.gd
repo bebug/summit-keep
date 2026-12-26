@@ -90,6 +90,16 @@ func trip() -> int:
 	return HARVEST if type == "farm" else Dwarf.CARRY
 
 
+## Goods the worker carries away from here.
+func makes() -> String:
+	match type:
+		"farm": return "food"
+		"mine": return World.ORE_KEY[kind]
+		"smelter": return "iron"
+		"forge": return "bolts"
+	return ""
+
+
 ## Floor cell where the worker stands.
 func work_spot() -> Vector2i:
 	return Vector2i(rect.position.x + rect.size.x / 2, rect.end.y - 1)

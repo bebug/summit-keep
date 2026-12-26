@@ -19,7 +19,7 @@ const AREA := {
 	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
 	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
 	"rockfall": TRAP, "thrower": TRAP, "embrasure": Rect2(-10, -10, 20, 20),
-	"boulder": Rect2(-6, -6, 12, 12), "bolt": Rect2(-10, -3, 20, 6),
+	"boulder": Rect2(-6, -6, 12, 12), "bolt": Rect2(-10, -3, 20, 6), "arrow": Rect2(-7, -2, 14, 4),
 	"mine": ROOM, "crates": Rect2(-15, -18, 30, 20),
 	"beam": Rect2(0, -1, 16, 8), "brace": Rect2(-1, -1, 14, 14),
 	"farm": WIDE_ROOM, "frame_farm": WIDE_ROOM,
@@ -54,6 +54,10 @@ static func put_dwarf_part(on: CanvasItem, name: String, tint := Color.WHITE) ->
 
 static func put_elf_part(on: CanvasItem, name: String, tint := Color.WHITE) -> void:
 	on.draw_texture_rect(tex("elf/" + name), ELF, false, tint)
+
+
+static func put_human_part(on: CanvasItem, name: String, tint := Color.WHITE) -> void:
+	on.draw_texture_rect(tex("human/" + name), ELF, false, tint)
 
 
 static func put_flame(on: CanvasItem, at: Vector2, size: float, time: float) -> void:

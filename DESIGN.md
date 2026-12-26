@@ -4,7 +4,7 @@
 Compatibility renderer. Mouse controls. Landscape. Missions 30+ min, saveable.
 
 ## Pitch
-A dwarf clan holds the keep on a mountain summit. Ever stronger hordes of elves climb
+A dwarf clan lives in a mountain. Allied humans hold the keep on its summit. Ever stronger hordes of elves climb
 the mountain to take it. The player never controls units directly: he designates
 digging, buildings, traps and research; dwarves do the work. Focus: building and
 exploration. Defense comes from what you dig towards.

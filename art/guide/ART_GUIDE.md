@@ -63,6 +63,7 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 | rockfall, thrower | 320 x 320 | Traps, 2 x 2 cells, floor line 32 px above the bottom edge. They aim to the left |
 | embrasure | 320 x 320 | Opening in the crust, centred |
 | boulder | 192 x 192 | One falling rock, centred, the game turns it |
+| arrow | 224 x 64 | Points to the right, centred, the game turns it |
 | bolt | 320 x 96 | Points to the right, centred, the game turns it |
 | plank, lamp, vacancy | 352 x 96, 160 x 224, 288 x 352 | Bridge, lantern, "nobody works here" bubble |
 
@@ -91,6 +92,18 @@ Stacking order, back to front: leg (used twice), body, head, helmet, spear, arm,
 | body, arm | **Paint in light grey**, tinted by the kind of elf |
 | arm, spear | Turn around the shoulder at x 196, y 216. The hand holds the spear at x 283 |
 | leg | Turns around the hip at x 196, y 322 |
+
+## Human: `art/sprites/human/`, 448 x 504 each
+
+Guards and archers of the keep, same canvas and same rules as the elf.
+
+Stacking order, back to front: leg (used twice), body, head, sword, arm. Archers: body, head, arm, bow; their lower half is hidden behind the battlements.
+
+| Part | Note |
+|---|---|
+| body, arm | **Paint in light grey**, the game colours them red |
+| arm, sword, bow | Turn around the shoulder at x 196, y 218. The hand is at x 284 |
+| leg | Turns around the hip at x 196, y 329 |
 
 ## User interface: `art/ui/`
 

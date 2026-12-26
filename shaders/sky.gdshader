@@ -20,7 +20,8 @@ vec4 layer(sampler2D tx, vec2 off, float par, float drift, float top, vec2 size)
 
 void fragment() {
 	vec2 off = (UV - 0.5) * screen / zoom;
-	float hy = clamp((cam.y + off.y) / 2240.0, 0.004, 0.996);
+	// mirrored above the top edge of the picture
+	float hy = clamp(abs(cam.y + off.y) / 2240.0, 0.004, 0.996);
 	vec3 col = texture(sky_tex, vec2((cam.x * 0.08 + off.x) / 2400.0, hy)).rgb;
 	// sun
 	float sd = length(vec2(cam.x * 0.92 + off.x, cam.y + off.y) - vec2(3300.0, 330.0));
