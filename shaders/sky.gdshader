@@ -1,68 +1,39 @@
 shader_type canvas_item;
-// Painted sky with parallax ridges, clouds and a soft sun. Screen-space ColorRect.
+// Painted sky, clouds and three ridges with parallax. Screen-space ColorRect.
+// Every picture repeats sideways and is anchored to the height of the mountain.
 
 uniform vec2 cam = vec2(0.0);
 uniform float zoom = 1.0;
 uniform vec2 screen = vec2(1920.0, 1080.0);
+uniform sampler2D sky_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cloud_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D far_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D mid_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D near_tex : source_color, filter_linear_mipmap, repeat_enable;
 
-float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-float vn(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(vec2 p) {
-	float a = 0.5;
-	float s = 0.0;
-	for (int i = 0; i < 5; i++) {
-		s += a * vn(p);
-		p = p * 2.02 + 1.7;
-		a *= 0.5;
-	}
-	return s;
+// par: how much of the camera movement the layer follows. top, size: in world units.
+vec4 layer(sampler2D tx, vec2 off, float par, float drift, float top, vec2 size) {
+	vec2 uv = vec2((cam.x * par + off.x + drift) / size.x, (cam.y + off.y - top) / size.y);
+	vec4 c = texture(tx, vec2(uv.x, clamp(uv.y, 0.004, 0.99)));
+	return uv.y < 0.0 ? vec4(0.0) : c;
 }
 
 void fragment() {
-	vec2 sp = UV * screen;
-	// world position of this pixel, then parallax
-	vec2 wp = cam + (sp - screen * 0.5) / zoom;
-	float hy = clamp(wp.y / 2240.0, 0.0, 1.0);
-	vec3 top = vec3(0.55, 0.70, 0.82);
-	vec3 hor = vec3(0.97, 0.88, 0.72);
-	vec3 col = mix(top, hor, smoothstep(0.0, 0.75, hy));
+	vec2 off = (UV - 0.5) * screen / zoom;
+	float hy = clamp((cam.y + off.y) / 2240.0, 0.004, 0.996);
+	vec3 col = texture(sky_tex, vec2((cam.x * 0.08 + off.x) / 2400.0, hy)).rgb;
 	// sun
-	vec2 sunp = vec2(3300.0, 260.0);
-	vec2 sv = (cam * 0.92 + (sp - screen * 0.5) / zoom) - sunp;
-	float sd = length(sv);
-	col = mix(col, vec3(1.0, 0.95, 0.8), smoothstep(120.0, 70.0, sd) * 0.9);
-	col += vec3(1.0, 0.8, 0.5) * 0.18 * exp(-sd / 500.0);
-	// clouds (watercolor blobs)
-	vec2 cp = (cam * 0.8 + (sp - screen * 0.5) / zoom) / vec2(420.0, 140.0);
-	cp.x += TIME * 0.01;
-	float cl = fbm(cp);
-	float cm = smoothstep(0.55, 0.62, cl) * smoothstep(1300.0, 300.0, wp.y);
-	col = mix(col, vec3(1.0, 0.98, 0.94), cm * 0.75);
-	col = mix(col, vec3(0.45, 0.4, 0.4), (smoothstep(0.55, 0.57, cl) - smoothstep(0.57, 0.6, cl)) * 0.25 * smoothstep(1300.0, 300.0, wp.y));
-	// distant ridges, three layers
-	for (int k = 0; k < 3; k++) {
-		float par = 0.25 + 0.2 * float(k);
-		vec2 rp = cam * par + (sp - screen * 0.5) / zoom;
-		float x = rp.x / (700.0 - float(k) * 150.0) + float(k) * 13.0;
-		float ridge = 1250.0 - float(k) * -180.0 - (fbm(vec2(x, float(k))) - 0.5) * 900.0 - abs(sin(x * 0.7)) * 220.0;
-		float yy = rp.y + (cam.y * (1.0 - par));
-		vec3 rc = mix(vec3(0.62, 0.68, 0.78), vec3(0.42, 0.47, 0.56), float(k) / 2.0);
-		rc *= 0.92 + 0.12 * fbm(vec2(x * 6.0, yy * 0.01));
-		if (yy > ridge) {
-			col = mix(col, rc, 0.85);
-			if (yy < ridge + 2.0 / zoom * 1.5) col = mix(col, vec3(0.2, 0.18, 0.2), 0.5);
-			// snow caps
-			if (yy < ridge + 60.0 && ridge < 1000.0 - float(k) * -180.0) col = mix(col, vec3(0.95, 0.95, 0.97), 0.6 * smoothstep(ridge + 60.0, ridge + 20.0, yy));
-		}
-	}
+	float sd = length(vec2(cam.x * 0.92 + off.x, cam.y + off.y) - vec2(3300.0, 330.0));
+	col += vec3(1.0, 0.72, 0.38) * 0.42 * exp(-sd / 420.0);
+	col = mix(col, vec3(1.0, 0.95, 0.78), smoothstep(105.0, 80.0, sd) * 0.95);
+	vec4 c = layer(cloud_tex, off, 0.18, TIME * 5.0, -40.0, vec2(2600.0, 975.0));
+	col = mix(col, c.rgb, c.a * (hy * 2240.0 > 930.0 ? 0.0 : 0.95));
+	vec3 haze = vec3(0.96, 0.80, 0.66);
+	c = layer(far_tex, off, 0.25, 0.0, 820.0, vec2(2800.0, 1050.0));
+	col = mix(col, mix(c.rgb, haze, 0.38), c.a);
+	c = layer(mid_tex, off, 0.40, 900.0, 1130.0, vec2(2500.0, 940.0));
+	col = mix(col, mix(c.rgb, haze, 0.20), c.a);
+	c = layer(near_tex, off, 0.60, 400.0, 1500.0, vec2(2100.0, 790.0));
+	col = mix(col, mix(c.rgb, haze, 0.08), c.a);
 	COLOR = vec4(col, 1.0);
 }

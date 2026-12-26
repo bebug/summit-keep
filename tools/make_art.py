@@ -1,0 +1,729 @@
+"""Paints every picture of the game into art/. Usage: python tools/make_art.py [--force] [name ...]
+
+Files somebody has painted over are left alone unless --force is given.
+"""
+import hashlib
+import json
+import os
+import sys
+import zlib
+from multiprocessing import Pool
+
+import numpy as np
+
+from paint import F, Sheet, blur, flow_from, mix, noise, paint, smooth, write_png
+
+ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art")
+RECORD = os.path.join(ART, "generated.json")
+
+
+def rgb(h):
+    return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)], F)
+
+
+STONE, STONE_D = rgb("a89c94"), rgb("6f6670")
+WOOD, WOOD_D = rgb("a8703a"), rgb("6b4226")
+STEEL, GOLD = rgb("9fb0c4"), rgb("f0b83c")
+DARK, GLOW = rgb("2a1d2a"), rgb("ffc864")
+SKIN = rgb("eab08a")
+
+# --- terrain: 1024 px = 16 cells, tileable
+
+SIZE = 1024
+
+
+def boulders(rng, n, sx, sy):
+    """Tileable Voronoi stones: distance to the seam, stone id, position inside the stone."""
+    pts = rng.random((n, 2)).astype(F)
+    warp = 0.035
+    y, x = np.mgrid[0:SIZE, 0:SIZE].astype(F) / SIZE
+    x = x + (noise(rng, SIZE, SIZE, 6, 6) - 0.5) * warp
+    y = y + (noise(rng, SIZE, SIZE, 6, 6) - 0.5) * warp
+    f1 = np.full((SIZE, SIZE), 9, F)
+    f2, ident, dx1, dy1 = f1.copy(), np.zeros((SIZE, SIZE), int), f1.copy(), f1.copy()
+    for k, (py, px) in enumerate(pts):
+        dx, dy = (x - px + 0.5) % 1 - 0.5, (y - py + 0.5) % 1 - 0.5
+        d = np.hypot(dx * sx, dy * sy)
+        near = d < f1
+        f2 = np.where(near, f1, np.minimum(f2, d))
+        f1 = np.where(near, d, f1)
+        ident = np.where(near, k, ident)
+        dx1, dy1 = np.where(near, dx * sx, dx1), np.where(near, dy * sy, dy1)
+    return (f2 - f1) * np.sqrt(n), ident, dx1 * np.sqrt(n), dy1 * np.sqrt(n)
+
+
+def rock(rng, base, shadow, light, n=40, sx=1.0, sy=1.0, relief=1.0, vary=0.12, seam=0.55, strokes=1.0):
+    gap, ident, dx, dy = boulders(rng, n, sx, sy)
+    round_ = smooth(0, seam, gap)
+    big = noise(rng, SIZE, SIZE, 3, 3, 5)
+    lit = 0.5 + relief * (-dx * 0.42 - dy * 0.62) * (0.5 + 0.5 * round_) + (big - 0.5) * 0.7
+    lit = lit + rng.normal(0, vary, n)[ident]
+    # planes, like a palette knife would set them
+    lit = mix(lit, np.floor(lit * 5 + noise(rng, SIZE, SIZE, 12, 12, 2)) / 5, 0.45)
+    c = mix(base, light, smooth(0.5, 1.15, lit)[..., None])
+    c = mix(c, shadow, smooth(0.5, -0.15, lit)[..., None])
+    c = mix(shadow * 0.62, c, (0.25 + 0.75 * smooth(0, 0.22, gap))[..., None])
+    hue = noise(rng, SIZE, SIZE, 4, 4, 3)[..., None] - 0.5
+    c = c * (1 + hue * np.array([0.22, 0.0, -0.22]))
+    return np.clip(c, 0, 1).astype(F), strokes
+
+
+def oil_tile(rng, ref, strokes=1.0, angle=None, jitter=0.06, relief=0.55):
+    flow = flow_from(ref, rng, True, 7) if angle is None else angle
+    s = strokes
+    return paint(ref, rng, [(90 * s, 30 * s, 2.5, 0), (52 * s, 17 * s, 3.0, 0.08), (28 * s, 9 * s, 3.0, 0.13)],
+                 flow, wrap=True, jitter=jitter, keep=0.10, relief=relief)
+
+
+def t_soil(rng):
+    ref, _ = rock(rng, rgb("8a5a34"), rgb("4c2c28"), rgb("c08a4a"), n=26, sy=1.7, relief=0.5, seam=0.9)
+    ref = mix(ref, rgb("8a5a34"), 0.35)
+    y, x = np.mgrid[0:SIZE, 0:SIZE] / SIZE
+    for _ in range(46):  # pebbles
+        px, py, r = rng.random(), rng.random(), rng.uniform(0.006, 0.02)
+        dx, dy = (x - px + 0.5) % 1 - 0.5, (y - py + 0.5) % 1 - 0.5
+        d = np.hypot(dx, dy * 1.4) / r
+        col = mix(rgb("b59a80"), rgb("6d5650"), np.clip(0.5 + (dx + dy) / r * 0.5, 0, 1)[..., None])
+        ref = mix(ref, col, smooth(1.0, 0.8, d)[..., None]).astype(F)
+    return oil_tile(rng, ref)
+
+
+def t_limestone(rng):
+    return oil_tile(rng, rock(rng, rgb("d2ab70"), rgb("8a6058"), rgb("f8e2a8"), n=44, sx=0.6, sy=1.5)[0])
+
+
+def t_granite(rng):
+    ref = rock(rng, rgb("99727a"), rgb("4f3d58"), rgb("dcb0a4"), n=34)[0]
+    spots = noise(rng, SIZE, SIZE, 90, 90, 1)
+    ref = mix(ref, rgb("e8c4bc"), (smooth(0.8, 0.88, spots) * 0.5)[..., None])
+    return oil_tile(rng, ref.astype(F), 0.9)
+
+
+def t_basalt(rng):
+    return oil_tile(rng, rock(rng, rgb("4d6482"), rgb("232c4c"), rgb("8fb2c4"), n=46, sx=1.7, sy=0.55, vary=0.16)[0], 0.9)
+
+
+def t_deep(rng):
+    ref = rock(rng, rgb("553a70"), rgb("22163c"), rgb("9a6cae"), n=30, vary=0.18)[0]
+    vein = np.abs(noise(rng, SIZE, SIZE, 5, 5, 4) - 0.5)
+    ref = mix(ref, rgb("4fb0b8"), (smooth(0.018, 0.0, vein) * 0.55)[..., None])
+    return oil_tile(rng, ref.astype(F))
+
+
+def t_mantle(rng):
+    ref = rock(rng, rgb("7f8580"), rgb("464a5e"), rgb("c9c8a8"), n=38)[0]
+    moss = noise(rng, SIZE, SIZE, 7, 7, 4)
+    ref = mix(ref, rgb("6f8a4a"), (smooth(0.56, 0.72, moss) * 0.55)[..., None])
+    return oil_tile(rng, ref.astype(F))
+
+
+def t_tunnel(rng):
+    ref = rock(rng, rgb("6e4430"), rgb("3a2230"), rgb("96643e"), n=60, relief=0.7, vary=0.08)[0]
+    return oil_tile(rng, ref, 0.85, relief=0.4)
+
+
+def t_cave(rng):
+    ref = rock(rng, rgb("67617a"), rgb("2f2a48"), rgb("a39cab"), n=36, sx=1.5, sy=0.7)[0]
+    return oil_tile(rng, ref)
+
+
+def t_grass(rng):
+    n = noise(rng, SIZE, SIZE, 6, 6, 4)
+    ref = mix(rgb("3f7038"), rgb("a8c44a"), smooth(0.3, 0.7, n)[..., None])
+    ref = mix(ref, rgb("e6d860"), (smooth(0.66, 0.8, noise(rng, SIZE, SIZE, 14, 14, 3)) * 0.6)[..., None]).astype(F)
+    angle = np.pi / 2 + (noise(rng, SIZE, SIZE, 8, 8, 2) - 0.5) * 1.4
+    return oil_tile(rng, ref, 0.6, angle, jitter=0.10)
+
+
+def t_ore(rng):
+    """Four ores in quarters: coal, iron / gold, crystal. Each quarter covers one cell."""
+    full = np.zeros((SIZE, SIZE, 4), F)
+    for k, (col, hard) in enumerate([("3a3444", 1), ("c8643a", 0), ("ffc53a", 0), ("6fe4ee", 2)]):
+        s = Sheet(16, 16, 8, 8, SIZE // 32)
+        c = rgb(col)
+        for px, py, r in [(-2.6, -1.8, 3.0), (2.8, -2.4, 2.2), (0.6, 2.8, 2.7), (-3.6, 3.2, 1.6), (4.2, 1.8, 1.7)]:
+            if hard == 2:
+                lean = px * 0.16
+                sd = s.poly([(px - r * 0.45, py + r), (px + r * 0.45, py + r), (px + r * 0.5 + lean, py - r * 0.7), (px + lean * 1.4, py - r * 1.5), (px - r * 0.5 + lean, py - r * 0.6)])
+            else:
+                m = 6 if hard else 9
+                turn = rng.random() * 6
+                sd = s.poly([(px + np.cos(turn + a * 2 * np.pi / m) * r * rng.uniform(0.78, 1.05), py + np.sin(turn + a * 2 * np.pi / m) * r * rng.uniform(0.7, 0.95)) for a in range(m)])
+            s.add(sd, c, bevel=r * 0.8, shadow=0.8)
+            s.add(s.ellipse(px - r * 0.3, py - r * 0.35, r * 0.26, r * 0.16), np.minimum(c * 1.3 + 0.35, 1), bevel=0.3, amount=0, alpha=0.8)
+        y, x = divmod(k, 2)
+        half = SIZE // 2
+        full[y * half:(y + 1) * half, x * half:(x + 1) * half] = s.finish(rng, 0.5, rough=0.3)
+    return full
+
+
+# --- sky: tiles sideways
+
+def sky_strokes(rng, ref, big=1.0, angle=None):
+    h, w, _ = ref.shape
+    a = angle if angle is not None else (noise(rng, h, w, 3, 4, 2) - 0.5) * 1.6
+    return paint(ref, rng, [(150 * big, 44 * big, 2.5, 0), (80 * big, 24 * big, 3.0, 0.05), (44 * big, 13 * big, 2.0, 0.10)],
+                 a, wrap=True, jitter=0.022, keep=0.2, relief=0.14)
+
+
+def s_sky(rng):
+    h, w = 1024, 1024
+    y = np.linspace(0, 1, h)[:, None] + (noise(rng, h, w, 3, 4, 3) - 0.5) * 0.16
+    stops = [(0.0, "2f6fa6"), (0.25, "5aa4c4"), (0.48, "a5d0c4"), (0.66, "f6dca0"), (0.82, "f4b07c"), (1.0, "d9889a")]
+    ref = np.zeros((h, w, 3), F) + rgb(stops[0][1])
+    for (a, _), (b, col) in zip(stops, stops[1:]):
+        ref = mix(ref, rgb(col), smooth(a, b, y)[..., None])
+    # the picture does not repeat downwards, so paint with a mirrored rim
+    pad = np.concatenate([ref[:128][::-1], ref, ref[-128:][::-1]]).astype(F)
+    return sky_strokes(rng, pad, 0.5)[128:-128]
+
+
+def s_clouds(rng):
+    h, w = 768, 2048
+    dens = np.zeros((h, w), F)
+    lit = np.zeros((h, w), F)
+    y, x = np.mgrid[0:h, 0:w].astype(F)
+    for _ in range(9):
+        cx, cy, size = rng.uniform(0, w), rng.uniform(170, h - 150), rng.uniform(0.6, 1.25)
+        for _ in range(16):
+            u = np.clip(rng.normal(0, 0.42), -1, 1)
+            r = rng.uniform(46, 96) * size * (1.1 - 0.55 * abs(u))
+            px, py = cx + u * 230 * size, cy - rng.uniform(0, 60) * size * (1 - abs(u))
+            dx = (x - px + w / 2) % w - w / 2
+            d = np.hypot(dx, (y - py) * 1.15) / r
+            puff = np.clip(1 - d * d, 0, 1)
+            top = puff * np.clip(0.62 - dx / r * 0.35 - (y - py) / r * 0.6, 0, 1.2)
+            lit = np.where(puff > dens * 0.8, np.maximum(top, lit * 0.6), lit)
+            dens = np.maximum(dens, puff)
+    n = noise(rng, h, w, 9, 24, 4)
+    lit = blur(lit, 5, True)
+    ref = mix(rgb("8d9cc4"), rgb("fff4d8"), smooth(0.05, 0.62, lit + (n - 0.5) * 0.25)[..., None])
+    ref = mix(ref, rgb("f6c8a4"), (smooth(0.35, 0.1, lit) * 0.35)[..., None]).astype(F)
+    out = sky_strokes(rng, ref, 0.42, flow_from(ref, rng, True, 9))
+    a = smooth(0.10, 0.34, blur(dens, 4, True) + (n - 0.5) * 0.42)
+    return np.concatenate([out, a[..., None]], axis=2)
+
+
+def ridge(rng, top, body, foot, snow, rough):
+    h, w = 768, 2048
+    line = np.zeros(w)
+    x = np.arange(w) / w
+    for k in range(8):  # peaks
+        c, r, p = (k + rng.uniform(0, 0.8)) / 8, rng.uniform(0.15, 0.27), rng.uniform(0.5, 1.0)
+        d = np.abs((x - c + 0.5) % 1 - 0.5) / r
+        line = np.maximum(line, p * np.clip(1 - d, 0, 1) ** 1.25)
+    line = line * 0.72 + noise(rng, 4, w, 1, 26, 5)[0] * rough
+    ridge_y = (0.92 - line / line.max() * 0.84) * h
+    y = np.arange(h)[:, None]
+    depth = (y - ridge_y[None, :]) / h
+    fold = noise(rng, h, w, 6, 26, 5)
+    slope = np.gradient(blur(ridge_y[None, :].repeat(3, 0).astype(F), 6, True)[1])[None, :]
+    light = 0.5 - slope * 0.35 + (fold - 0.5) * 1.5 + np.sin(depth * 26 + fold * 9) * 0.08
+    c = mix(body * 0.68, top, smooth(0.15, 0.95, light)[..., None])
+    c = mix(c, foot, smooth(0.12, 0.62, depth)[..., None])
+    if snow:
+        cap = smooth(0.17, 0.05, depth + (fold - 0.5) * 0.24) * smooth(0.62, 0.42, ridge_y / h)[None, :]
+        c = mix(c, mix(rgb("a9bfe0"), rgb("fffaf0"), smooth(0.3, 0.7, light)[..., None]), cap[..., None])
+    c = c.astype(F)
+    out = sky_strokes(rng, c, 0.4, flow_from(c, rng, True, 8))
+    a = smooth(-2.0, 2.5, y - ridge_y[None, :] + (noise(rng, h, w, 60, 160, 2) - 0.5) * 9)
+    return np.concatenate([out, a[..., None]], axis=2)
+
+
+def s_ridge_far(rng):
+    return ridge(rng, rgb("b7c4dc"), rgb("8fa6cc"), rgb("e8d0b8"), True, 0.22)
+
+
+def s_ridge_mid(rng):
+    return ridge(rng, rgb("8fa8c0"), rgb("5f7ba6"), rgb("c4b8b4"), True, 0.30)
+
+
+def s_ridge_near(rng):
+    return ridge(rng, rgb("6f9a86"), rgb("3f6672"), rgb("93a698"), False, 0.45)
+
+
+# --- buildings: origin at the middle of the floor line, 8 px per unit
+
+def building(w=56):
+    return Sheet(w, 40, w / 2, 36, 8)
+
+
+def niche(s, w, h, col=DARK):
+    s.add(s.arch(0, w, h), col, bevel=1, amount=0)
+    s.add(s.arch(0.8, w * 0.86, h * 0.89), mix(col, rgb("6a4a50"), 0.32), bevel=5, amount=0.5)
+    s.tone(s.arch(0, w, h) * -1, rgb("120c18"), 0.75, 3.0)
+
+
+def frame(rng, w, h, rim=3.4, canvas=56):
+    """Dressed stones around an opening. Painted light grey, the game tints it like the rock."""
+    s = building(canvas)
+    hole = s.arch(0, w, h, 4)
+    r = min(w * 0.5, h * 0.55)
+    col = rgb("d8d4d0")
+    n = 11
+    for k in range(n):
+        a0, a1 = np.pi + np.pi * k / n, np.pi + np.pi * (k + 1) / n
+        out = rim * rng.uniform(0.85, 1.2) * (1.35 if k == n // 2 else 1)
+        pts = []
+        for a, ex in [(a0, 0), (a1, 0), (a1, out), (a0, out)]:
+            pts.append((np.cos(a) * (w / 2 + ex), -(h - r) + np.sin(a) * (r + ex)))
+        s.add(s.poly(pts) + 0.12, col * rng.uniform(0.85, 1.05), bevel=1.3)
+    y = -(h - r)
+    while y < -0.5:
+        step = min(rng.uniform(3.2, 5), -y)
+        for side in (-1, 1):
+            x = side * (w / 2) - (rim if side < 0 else 0)
+            s.add(s.box(x, y, rim, step, 0.5) + 0.12, col * rng.uniform(0.85, 1.05), bevel=1.3)
+        y += step
+    s.a *= np.clip(hole * s.s + 0.5, 0, 1)
+    s.a *= np.clip(-s.y * s.s + 0.5, 0, 1)
+    return s.finish(rng, 0.75, rough=0.35)
+
+
+def b_frame_room(rng):
+    return frame(rng, 41, 28)
+
+
+def b_frame_smelter(rng):
+    return frame(rng, 27, 22, 5.0)
+
+
+def b_frame_house(rng):
+    return frame(rng, 13, 19, 3.6)
+
+
+def b_frame_farm(rng):
+    return frame(rng, 58, 28, canvas=72)
+
+
+def b_niche(rng):
+    s = building()
+    niche(s, 41, 28)
+    return s.finish(rng, 1.0, rough=0.2)
+
+
+def crate(s, x, y, w):
+    s.add(s.box(x, y, w, w, 0.5), WOOD, bevel=1.2, shadow=1.2)
+    s.add(s.line(x + 1.3, y + w - 1.3, x + w - 1.3, y + 1.3, 0.75), WOOD * 0.85, bevel=0.7, shadow=0.4)
+    for a, b in [((x + 0.9, y + 0.9), (x + w - 0.9, y + 0.9)), ((x + 0.9, y + w - 0.9), (x + w - 0.9, y + w - 0.9)),
+                 ((x + 0.9, y + 0.9), (x + 0.9, y + w - 0.9)), ((x + w - 0.9, y + 0.9), (x + w - 0.9, y + w - 0.9))]:
+        s.add(s.line(*a, *b, 0.8), WOOD * 1.08, bevel=0.8)
+
+
+def b_storage(rng):
+    s = building()
+    niche(s, 41, 28)
+    s.add(s.box(-19, -15.4, 38, 2.2, 0.5), WOOD_D, bevel=1, shadow=1.5)
+    for x, y, r, c in [(-11.5, -18.3, 3, "c9a86a"), (4, -18, 2.6, "7f9a6c"), (9.6, -17.7, 2.3, "b9654a")]:
+        s.add(s.ellipse(x, y, r, r * 0.98), rgb(c), bevel=2.4, shadow=1)
+        s.add(s.box(x - r * 0.4, y - r - 1.1, r * 0.8, 1.6, 0.4), rgb(c) * 0.7, bevel=0.6)
+    crate(s, -4.5, -22.6, 7.3)
+    crate(s, -17, -9.6, 9.6)
+    crate(s, -6.6, -8.4, 8.4)
+    s.add(s.ellipse(11, -6, 6.4, 6.0), WOOD_D, bevel=3, shadow=1.5)
+    s.add(s.ellipse(11, -6, 4.9, 4.6), WOOD, bevel=2)
+    s.add(np.abs(s.ellipse(11, -6, 5.6, 5.2)) - 0.45, STEEL * 0.8, bevel=0.4)
+    s.add(s.circle(11, -5, 0.9), WOOD_D * 0.6, bevel=0.5)
+    s.tone(s.circle(-6, -30, 20), rgb("ffb45a"), 0.16, 16)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def window(s, x, y, r):
+    s.add(s.circle(x, y, r + 1.7), STONE, bevel=1.5)
+    s.add(s.circle(x, y, r), GLOW, bevel=1, amount=0.2)
+    s.tone(s.circle(x - 0.4, y + 0.5, r * 0.4), rgb("fff2b8"), 0.9, r * 0.8)
+    s.add(s.box(x - r, y - 0.4, r * 2, 0.8), WOOD_D, bevel=0.4)
+    s.add(s.box(x - 0.4, y - r, 0.8, r * 2), WOOD_D, bevel=0.4)
+
+
+def b_house(rng):
+    s = building()
+    s.add(s.box(-20.5, -29.3, 41, 5.6, 1.2), STONE, bevel=1.6)
+    for k in range(7):  # runes
+        x = -16 + k * 5.3
+        s.add(s.line(x - 0.9, -25.2, x + 0.7, -28, 0.42), DARK, bevel=0.3, amount=0.3)
+        s.add(s.line(x + 0.7, -28, x + (1.7 if k % 2 else 0.7), -25.2 - (k % 3) * 0.6, 0.42), DARK, bevel=0.3, amount=0.3)
+    s.add(s.arch(0, 13.4, 19.4), DARK, bevel=1, amount=0)
+    door = s.arch(0, 11, 17)
+    s.add(door, WOOD, bevel=1.4)
+    for x in (-3.4, -1.1, 1.2, 3.5):
+        s.add(s.box(x - 0.2, -17, 0.4, 17), WOOD_D * 0.7, bevel=0.3, amount=0.3, clip=door)
+    for y in (-12.5, -4.5):
+        s.add(s.box(-5.5, y, 8.5, 1.3, 0.5), STEEL * 0.75, bevel=0.6, shadow=0.4, clip=door)
+    s.add(s.circle(3.5, -8, 0.95), GOLD, bevel=0.8, shadow=0.4)
+    window(s, -15.5, -12, 3.6)
+    window(s, 15.5, -12, 3.6)
+    for x in (-15.5, 15.5):  # flower box
+        s.add(s.box(x - 4.4, -6.6, 8.8, 2.1, 0.5), WOOD_D, bevel=0.8)
+        for k in range(5):
+            s.add(s.circle(x - 3.3 + k * 1.65, -7.2 - (k % 2) * 0.7, 1.05), rgb(["d8584a", "6f9a4a", "f0c04a"][k % 3]), bevel=0.9)
+    return s.finish(rng, 0.7, rough=0.25)
+
+
+def b_farm(rng):
+    s = building(72)
+    niche(s, 58, 28, rgb("1c2432"))
+    s.tone(s.ellipse(0, -10, 24, 9), rgb("3f8a94"), 0.35, 9)
+    for y, w in ((-1.0, 53), (-14.0, 42)):
+        s.add(s.box(-w / 2, y - 3.6, w, 4.6, 0.9), WOOD_D, bevel=1.3, shadow=1.6)
+        s.add(s.box(-w / 2 + 1, y - 4.5, w - 2, 2.0, 0.9), rgb("4a3028"), bevel=0.9)
+    return s.finish(rng, 0.85, rough=0.25)
+
+
+def b_smelter(rng):
+    s = building()
+    s.add(s.poly([(-3.6, -19), (4.2, -19), (2.9, -32), (-1.8, -32)]), DARK, bevel=1, amount=0)
+    s.add(s.poly([(4.2, -19), (6.0, -19), (4.4, -32), (2.9, -32)]), STONE, bevel=1)
+    niche(s, 27, 22, rgb("341a1c"))
+    s.tone(s.ellipse(0, -5, 9, 6), rgb("c8481e"), 0.45, 7)
+    s.add(s.poly([(-12, 0), (12, 0), (9.6, -4.8), (-9.6, -4.8)]), STONE_D, bevel=1.4)
+    for k in range(6):
+        s.add(s.circle(-7 + k * 2.8, -5.4 - (k % 2) * 0.8, 1.7), rgb("3a2c34"), bevel=1.2)
+    for x, y, w in [(18.6, -2.8, 7.4), (19.8, -5.6, 5.4)]:
+        s.add(s.poly([(x, y + 2.8), (x + w, y + 2.8), (x + w - 1, y), (x + 1, y)]), STEEL, bevel=1.1, shadow=0.7)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_forge(rng):
+    s = building()
+    niche(s, 41, 28)
+    s.tone(s.circle(-10, -11, 7), rgb("d8652a"), 0.35, 9)
+    s.add(s.poly([(-18.6, 0), (-2.4, 0), (-3.4, -9.6), (-17.6, -9.6)]), STONE_D * 1.15, bevel=1.8, shadow=1.4)
+    for y in (-3.4, -6.6):
+        s.add(s.box(-18, y, 15, 0.45), DARK, bevel=0.3, amount=0.2)
+    s.add(s.box(-18.4, -11.2, 16, 2.0, 0.6), STONE, bevel=0.9)
+    s.add(s.box(5.4, -6, 8.4, 6, 0.6), WOOD_D, bevel=1.4, shadow=1.2)
+    s.add(s.poly([(0.6, -11.6), (3.6, -12.8), (16.6, -12.8), (16.6, -10), (12.6, -8.2), (13.2, -6), (6.4, -6), (7, -8.4), (3.6, -9.6)]), rgb("66758c"), bevel=1.3, shadow=1)
+    s.add(s.box(3, -24.2, 15.5, 1.5, 0.6), WOOD_D, bevel=0.7, shadow=1)
+    for x in (5.6, 10.4, 15.2):
+        s.add(s.line(x, -23, x, -17, 0.55), WOOD, bevel=0.5, shadow=0.6)
+        s.add(s.box(x - 1.9, -18, 3.8, 2.0, 0.5), STEEL, bevel=0.8, shadow=0.5)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_rubble(rng):
+    s = Sheet(48, 8, 24, 7, 8)
+    for _ in range(22):
+        x, r = rng.uniform(-21, 21), rng.uniform(0.9, 2.4)
+        m = 7
+        s.add(s.poly([(x + np.cos(a * 2 * np.pi / m) * r * rng.uniform(0.8, 1.15), -r * 0.6 + np.sin(a * 2 * np.pi / m) * r * rng.uniform(0.6, 0.85)) for a in range(m)]), rgb("d0c8c0") * rng.uniform(0.75, 1), bevel=r * 0.7, shadow=0.5)
+    return s.finish(rng, 0.6, rough=0.25)
+
+
+def mushroom(rng, cap):
+    s = Sheet(12, 12, 6, 11, 16)
+    s.add(s.poly([(-1.1, 0), (1.3, 0), (0.9, -6), (-0.8, -6)]) - 0.3, rgb("f2e4c8"), bevel=1.4)
+    pts = [(np.cos(np.pi + np.pi * k / 14) * 4.7, -5.2 + np.sin(np.pi + np.pi * k / 14) * 4.6) for k in range(15)]
+    s.add(s.poly(pts + [(3, -4.3), (-3, -4.3)]), rgb(cap), bevel=3, shadow=1)
+    for x, y, r in [(-2, -7.2, 0.75), (0.9, -8.2, 0.65), (2.6, -6.2, 0.6), (-3.3, -5.8, 0.45)]:
+        s.add(s.circle(x, y, r), rgb("fff4d8"), bevel=0.5)
+    return s.finish(rng, 0.45, rough=0.2)
+
+
+def b_mushroom_red(rng):
+    return mushroom(rng, "d8503c")
+
+
+def b_mushroom_blue(rng):
+    return mushroom(rng, "4aa0c8")
+
+
+def b_flame(rng):
+    """Four frames side by side, 12 x 16 units each."""
+    out = []
+    for k in range(4):
+        s = Sheet(12, 16, 6, 15, 16)
+        sway = [0.0, 1.0, 0.2, -1.0][k]
+        tall = [11, 13, 12, 13.5][k]
+        for scale, col in [(1.0, "e0481e"), (0.74, "ff8c28"), (0.48, "ffd050"), (0.24, "fff6c8")]:
+            pts = []
+            for i in range(24):
+                t = i / 23 * 2 - 1
+                yy = -(1 - abs(t)) * tall * scale
+                wide = 4.2 * scale * np.sin(np.pi * min(1, (1 - abs(t)) ** 0.62 * 0.94 + 0.12))
+                pts.append((np.sign(t) * wide + sway * (1 - abs(t)) ** 2 * 1.6, yy))
+            s.add(s.poly(pts), rgb(col), bevel=1, amount=0.15)
+        for x, y in [(-3.4 + k * 0.4, -8 - k), (3.2 - k * 0.5, -10 + k)]:
+            s.add(s.circle(x, y, 0.45), rgb("ffb040"), bevel=0.4, amount=0)
+        out.append(s.finish(rng, 0.5, rough=0.35, jitter=0.03))
+    return np.concatenate(out, axis=1)
+
+
+def b_smoke(rng):
+    s = Sheet(12, 12, 6, 6, 16)
+    for x, y, r in [(-1.4, 0.8, 3.2), (1.6, 0.2, 3.0), (0, -1.8, 2.8)]:
+        s.add(s.circle(x, y, r), rgb("b8b0b8"), bevel=3)
+    return s.finish(rng, 0.7, rough=0.8)
+
+
+# --- keep and tunnel fittings
+
+def k_keep(rng):
+    s = Sheet(108, 136, 54, 128, 8)
+
+    def wall(x0, x1, top, slope, seed_col):
+        body = s.poly([(x0 - slope, 0), (x1 + slope, 0), (x1, top), (x0, top)])
+        s.add(body, seed_col, bevel=9, shadow=3)
+        y, row = -1.0, 0
+        while y > top + 1:
+            h = rng.uniform(6.2, 7.6)
+            x = x0 - slope - rng.uniform(0, 8)
+            while x < x1 + slope:
+                w = rng.uniform(8, 14)
+                if rng.random() < 0.62:
+                    s.add(s.box(x + 0.5, y - h + 0.5, w - 1, h - 1, 1.6), seed_col * rng.uniform(0.86, 1.12) * np.array([1 + rng.uniform(-0.04, 0.04), 1, 1 + rng.uniform(-0.06, 0.06)]), bevel=1.5, amount=0.75, clip=body + 0.4, alpha=0.8)
+                x += w
+            y -= h
+            row += 1
+        s.tone(-(s.x - mix(x0, x1, 0.62)) * 1.0, rgb("4a4070"), 0.42, (x1 - x0) * 0.42)
+
+    def crown(x0, x1, top, n):
+        s.add(s.box(x0 - 3, top - 4, x1 - x0 + 6, 5, 1), STONE, bevel=1.8, shadow=2.5)
+        w = (x1 - x0 + 6) / (n * 2 - 1)
+        for k in range(n):
+            s.add(s.box(x0 - 3 + k * 2 * w, top - 11, w, 8, 0.9), STONE * (1.04 - 0.09 * k), bevel=1.9)
+
+    # side turret with a pointed roof
+    wall(22, 40, -58, 2.5, STONE * 0.94)
+    s.add(s.box(19.5, -61, 23, 4, 1), WOOD_D, bevel=1.5, shadow=2)
+    roof = s.poly([(17, -58), (45, -58), (37, -76), (31, -94), (25, -76)])
+    s.add(roof, rgb("b8452f"), bevel=7, shadow=2)
+    for r in range(5):
+        y = -62 - r * 6
+        for k in range(7):
+            s.add(s.ellipse(17 + k * 4.4 + (r % 2) * 2.2, y, 2.5, 2.6), rgb("c4543a") * rng.uniform(0.82, 1.12), bevel=1.4, amount=0.7, clip=roof, alpha=0.7)
+    s.add(s.circle(31, -95, 1.7), GOLD, bevel=1.4)
+    # main tower
+    wall(-33, 25, -88, 4, STONE)
+    crown(-33, 25, -88, 5)
+    # door
+    s.add(s.arch(-4, 25, 33), STONE * 1.08, bevel=2.2, shadow=2)
+    door = s.arch(-4, 18.5, 28.5)
+    s.add(door, WOOD, bevel=2)
+    for x in (-10, -6, -2, 2):
+        s.add(s.box(x - 0.3, -29, 0.6, 29), WOOD_D * 0.7, bevel=0.4, amount=0.3, clip=door)
+    for y in (-21, -8):
+        s.add(s.box(-13, y, 14, 2, 0.8), STEEL * 0.7, bevel=0.9, shadow=0.6, clip=door)
+    s.add(s.circle(2, -14, 1.4), GOLD, bevel=1.1, shadow=0.5)
+    # windows
+    for x, y in [(-20, -52), (12, -52), (-4, -72), (31, -42)]:
+        s.add(s.poly([(x - 4.6, y + 7), (x + 4.6, y + 7), (x + 4.6, y - 3), (x + 2.6, y - 6.8), (x, y - 8.2), (x - 2.6, y - 6.8), (x - 4.6, y - 3)]), STONE * 1.1, bevel=1.6, shadow=1.2)
+        s.add(s.poly([(x - 2.7, y + 5.2), (x + 2.7, y + 5.2), (x + 2.7, y - 2.6), (x, y - 5.8), (x - 2.7, y - 2.6)]), GLOW, bevel=1, amount=0.2)
+        s.tone(s.circle(x, y + 1, 1), rgb("fff4c0"), 0.8, 3)
+        s.add(s.box(x - 0.4, y - 6, 0.8, 11), WOOD_D, bevel=0.4)
+        s.add(s.box(x - 2.8, y - 0.6, 5.6, 0.8), WOOD_D, bevel=0.4)
+    # plinth
+    s.add(s.poly([(-46, 6), (50, 6), (46, -7), (-42, -7)]), STONE_D, bevel=3, shadow=2.5)
+    for k in range(8):
+        s.add(s.box(-43 + k * 11.4, -6, 10.6, 9, 1.4), STONE_D * rng.uniform(0.95, 1.2), bevel=2)
+    # ivy
+    for x0, top in [(-34, -44), (43, -24)]:
+        for _ in range(60):
+            u = rng.random()
+            x, y = x0 + rng.normal(0, 3.2) * (1.2 - u * 0.7), -4 + (top + 4) * u
+            s.add(s.ellipse(x, y, rng.uniform(1.3, 2.3), rng.uniform(1.0, 1.7)), rgb("5f8a3c") * rng.uniform(0.7, 1.25), bevel=1.2)
+    s.tone(s.ellipse(-26, -70, 6, 26), rgb("ffe6a8"), 0.22, 12)
+    return s.finish(rng, 1.15, rough=0.3, keep=0.25)
+
+
+def k_flag(rng):
+    s = Sheet(40, 24, 1, 12, 16)
+    cloth = s.poly([(0, -10), (36, -9), (30, 0), (36, 9), (0, 10)])
+    s.add(cloth, rgb("c43a30"), bevel=2.5)
+    s.add(np.abs(cloth + 1.8) - 0.5, GOLD, bevel=0.6)
+    s.add(s.box(12.4, -5, 2.4, 11, 0.6), GOLD, bevel=1, shadow=0.7)
+    s.add(s.box(8, -7, 11.2, 5, 1), GOLD, bevel=1.6, shadow=0.7)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def f_ladder(rng):
+    """One cell, continues seamlessly above and below."""
+    s = Sheet(16, 16, 0, 0, 16)
+    for k in range(3):
+        y = (k + 0.5) * 16 / 3
+        s.add(s.line(3, y, 13, y, 0.95), WOOD, bevel=0.9)
+    for x in (3.4, 12.6):
+        s.add(s.box(x - 1.15, -4, 2.3, 24, 0.4), WOOD_D * 1.15, bevel=1, shadow=0.5)
+    for k in range(3):
+        for x in (3.4, 12.6):
+            s.add(s.line(x - 1.1, (k + 0.5) * 16 / 3 - 0.7, x + 1.1, (k + 0.5) * 16 / 3 + 0.7, 0.4), rgb("d8b87a"), bevel=0.3)
+    return s.finish(rng, 0.5, rough=0.15)
+
+
+def f_plank(rng):
+    s = Sheet(22, 6, 3, 2, 16)
+    s.add(s.box(-2, 0, 20, 2.6, 0.6), WOOD, bevel=1.1)
+    for x in (1.5, 14.5):
+        s.add(s.circle(x, 1.2, 0.5), STEEL, bevel=0.4)
+    return s.finish(rng, 0.5, rough=0.2)
+
+
+def f_lamp(rng):
+    s = Sheet(10, 14, 5, 6, 16)
+    s.add(s.line(0, -5.5, 0, -3.4, 0.45), rgb("4a4048"), bevel=0.4)
+    s.add(np.abs(s.circle(0, -3.6, 1.1)) - 0.28, rgb("6a5c58"), bevel=0.3)
+    s.add(s.poly([(-2.9, -1.8), (2.9, -1.8), (1.5, -3.4), (-1.5, -3.4)]), rgb("7a5a3a"), bevel=0.8)
+    s.add(s.box(-2.4, -1.8, 4.8, 5.4, 0.8), GLOW, bevel=1.4, amount=0.4)
+    s.tone(s.ellipse(0, 1.2, 0.7, 1.4), rgb("fffbe0"), 0.95, 1.4)
+    for x in (-2.3, 2.3):
+        s.add(s.box(x - 0.35, -1.8, 0.7, 5.4), rgb("6a4c30"), bevel=0.4)
+    s.add(s.box(-2.9, 3.4, 5.8, 1.3, 0.4), rgb("7a5a3a"), bevel=0.6)
+    return s.finish(rng, 0.4, rough=0.15, relief=0.3)
+
+
+def f_vacancy(rng):
+    s = Sheet(18, 22, 9, 9, 16)
+    s.add(s.poly([(-3, 5), (3, 5), (0, 11)]), rgb("f4e4bc"), bevel=1)
+    s.add(s.circle(0, 0, 7.2), rgb("f4e4bc"), bevel=2.5)
+    s.add(s.poly([(-1.4, -4.6), (1.4, -4.6), (0.8, 1.2), (-0.8, 1.2)]) - 0.2, rgb("c43a30"), bevel=0.8)
+    s.add(s.circle(0, 3.6, 1.35), rgb("c43a30"), bevel=0.9)
+    return s.finish(rng, 0.5, rough=0.15)
+
+
+# --- dwarf: all parts share one canvas, feet at the origin, facing right. 16 px per unit
+
+def dwarf():
+    return Sheet(28, 28, 14, 24, 16)
+
+
+def leg(rng, x, dim):
+    s = dwarf()
+    s.add(s.line(x, -4.2, x, -1.4, 1.5), rgb("5a4a5c") * dim, bevel=1.3)
+    s.add(s.poly([(x - 1.7, 0), (x + 2.7, 0), (x + 2.5, -1.5), (x + 1.1, -2.5), (x - 1.6, -2.5)]) - 0.15, rgb("6b4226") * dim, bevel=1.2)
+    return s.finish(rng, 0.35, rough=0.12)
+
+
+def d_leg_back(rng):
+    return leg(rng, -1.9, 0.75)
+
+
+def d_leg_front(rng):
+    return leg(rng, 1.7, 1.0)
+
+
+def d_tunic(rng):
+    """Light grey, tinted per dwarf."""
+    s = dwarf()
+    s.add(s.poly([(-4.7, -3.2), (4.9, -3.2), (4.5, -6.5), (3.2, -9.8), (-3.2, -9.8), (-4.6, -6.5)]) - 0.4, rgb("d4d0cc"), bevel=3)
+    return s.finish(rng, 0.4, rough=0.12)
+
+
+def d_belt(rng):
+    s = dwarf()
+    s.add(s.poly([(-5.0, -4.3), (5.2, -4.3), (5.1, -6.0), (-4.9, -6.0)]), rgb("6b4226"), bevel=0.9)
+    s.add(s.box(0.6, -6.3, 2.5, 2.3, 0.4), GOLD, bevel=0.8, shadow=0.3)
+    s.add(s.box(1.3, -5.6, 1.1, 0.9, 0.2), rgb("6b4226"), bevel=0.3)
+    return s.finish(rng, 0.35, rough=0.1)
+
+
+def d_head(rng):
+    s = dwarf()
+    s.add(s.ellipse(0.7, -11.3, 3.6, 3.2), SKIN, bevel=2.8)
+    s.add(s.circle(-1.9, -11, 0.95), SKIN * 0.92, bevel=0.8)
+    s.add(s.ellipse(2.35, -11.7, 0.62, 0.8), rgb("fff8ec"), bevel=0.4, amount=0.3)
+    s.add(s.circle(2.6, -11.6, 0.36), rgb("2a1d2a"), bevel=0.2, amount=0)
+    s.add(s.ellipse(4.2, -10.6, 1.35, 1.1), rgb("e08a70"), bevel=1)
+    s.add(s.line(1.5, -12.9, 3.3, -12.7, 0.38), rgb("5a3a28"), bevel=0.3)
+    # helmet with lamp
+    pts = [(0.4 + np.cos(np.pi + np.pi * k / 14) * 4.2, -12.9 + np.sin(np.pi + np.pi * k / 14) * 3.7) for k in range(15)]
+    s.add(s.poly(pts), STEEL, bevel=2.8, shadow=0.6)
+    s.add(s.box(-4.5, -13.5, 9.8, 1.2, 0.5), STEEL * 0.8, bevel=0.6)
+    s.add(s.box(-0.2, -16.7, 1.2, 3.4, 0.4), GOLD, bevel=0.6)
+    s.add(s.circle(3.4, -14.6, 1.25), rgb("7a5a3a"), bevel=0.8)
+    s.add(s.circle(3.7, -14.6, 0.85), rgb("fff0a0"), bevel=0.5, amount=0.2)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_beard(rng):
+    """Light grey, tinted per dwarf."""
+    s = dwarf()
+    s.add(s.poly([(-2.0, -10.6), (4.6, -10.0), (4.9, -7.6), (3.4, -5.0), (1.8, -3.9), (0.1, -5.2), (-1.4, -7.6)]) - 0.3, rgb("d8d4ce"), bevel=2, shadow=0.5)
+    for x in (0.1, 1.7, 3.2):
+        s.add(s.line(x - 0.6, -9, 1.7 + (x - 1.7) * 0.4, -5, 0.22), rgb("948e90"), bevel=0.2, amount=0)
+    s.add(s.ellipse(3.0, -9.9, 2.0, 0.85), rgb("eae6e0"), bevel=0.8)
+    return s.finish(rng, 0.3, rough=0.12)
+
+
+def d_sleeve(rng):
+    """Arm stretched to the right from the shoulder at (0, -8.6). Light grey, tinted."""
+    s = dwarf()
+    s.add(s.line(0, -8.6, 3.7, -8.6, 1.6, 1.3), rgb("d4d0cc"), bevel=1.3)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hand(rng):
+    s = dwarf()
+    s.add(s.box(3.7, -9.8, 1.0, 2.5, 0.3), rgb("6b4226"), bevel=0.5)
+    s.add(s.circle(5.3, -8.6, 1.35), SKIN, bevel=1.1)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def tool(rng, head):
+    """Handle held at (5.3, -8.6), pointing straight up."""
+    s = dwarf()
+    s.add(s.line(5.3, -6.2, 5.3, -16.4, 0.62), WOOD, bevel=0.6)
+    head(s)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_pickaxe(rng):
+    def head(s):
+        s.add(s.poly([(0.3, -14.4), (2.6, -16.5), (5.3, -17.4), (8.0, -16.5), (10.3, -14.4), (7.7, -15.2), (5.3, -15.6), (2.9, -15.2)]) - 0.15, STEEL, bevel=0.8)
+        s.add(s.box(4.2, -17.6, 2.2, 2.4, 0.3), STEEL * 0.7, bevel=0.6)
+    return tool(rng, head)
+
+
+def d_hammer(rng):
+    def head(s):
+        s.add(s.box(2.0, -18.0, 6.6, 3.6, 0.6), STEEL, bevel=1.2)
+        s.add(s.box(4.2, -18.2, 2.2, 4.0, 0.3), STEEL * 0.7, bevel=0.6)
+    return tool(rng, head)
+
+
+JOBS = {}
+for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf"}.items():
+    for key, fn in list(globals().items()):
+        if key.startswith(prefix) and callable(fn):
+            JOBS["%s/%s.png" % (folder, key[2:])] = fn
+
+
+def digest(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def run(rel):
+    path = os.path.join(ART, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img = JOBS[rel](np.random.default_rng(zlib.crc32(rel.encode())))
+    write_png(path, img)
+    return rel, digest(path)
+
+
+def main():
+    force = "--force" in sys.argv
+    names = [a for a in sys.argv[1:] if not a.startswith("--")]
+    record = {}
+    if os.path.exists(RECORD):
+        with open(RECORD, encoding="utf-8") as f:
+            record = json.load(f)
+    todo = []
+    for rel in JOBS:
+        if names and not any(n in rel for n in names):
+            continue
+        path = os.path.join(ART, rel)
+        if not force and os.path.exists(path) and digest(path) != record.get(rel):
+            print("kept, painted by hand:", rel)
+            continue
+        todo.append(rel)
+    with Pool(min(8, os.cpu_count() or 1)) as pool:
+        for rel, mark in pool.imap_unordered(run, todo):
+            record[rel] = mark
+            with open(RECORD, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(record, f, indent=1, sort_keys=True)
+                f.write("\n")
+            print("painted", rel, flush=True)
+
+
+if __name__ == "__main__":
+    main()

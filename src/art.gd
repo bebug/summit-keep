@@ -1,0 +1,86 @@
+class_name Art
+extends RefCounted
+## Painted pictures from res://art. A picture may be repainted at any resolution:
+## what counts here is the area it covers in game units (16 units = 1 cell).
+
+const DIR := "res://art/sprites/"
+## Order must match the layer numbers in terrain.gdshader.
+const TERRAIN := ["mantle", "soil", "limestone", "granite", "basalt", "deep", "tunnel", "cave", "grass", "ore"]
+const TERRAIN_SIZE := 1024
+
+const ROOM := Rect2(-28, -36, 56, 40)
+const WIDE_ROOM := Rect2(-36, -36, 72, 40)
+const DWARF := Rect2(-14, -24, 28, 28)
+const FLAME_FRAMES := 4
+## Area of each picture around its anchor point.
+const AREA := {
+	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
+	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
+	"farm": WIDE_ROOM, "frame_farm": WIDE_ROOM,
+	"rubble": Rect2(-24, -7, 48, 8),
+	"mushroom_red": Rect2(-6, -11, 12, 12), "mushroom_blue": Rect2(-6, -11, 12, 12),
+	"flame": Rect2(-6, -15, 12, 16), "smoke": Rect2(-6, -6, 12, 12),
+	"keep": Rect2(-54, -128, 108, 136), "flag": Rect2(-1, -12, 40, 24),
+	"ladder": Rect2(0, 0, 16, 16), "plank": Rect2(-3, -2, 22, 6),
+	"lamp": Rect2(-5, -6, 10, 14), "vacancy": Rect2(-9, -9, 18, 22),
+}
+
+static var _cache := {}
+static var _glow: GradientTexture2D
+
+
+static func tex(name: String) -> Texture2D:
+	if not _cache.has(name):
+		_cache[name] = load(DIR + name + ".png")
+	return _cache[name]
+
+
+## Draws a picture with its anchor at `at`.
+static func put(on: CanvasItem, name: String, at := Vector2.ZERO, tint := Color.WHITE, size := 1.0) -> void:
+	var r: Rect2 = AREA[name]
+	on.draw_texture_rect(tex(name), Rect2(at + r.position * size, r.size * size), false, tint)
+
+
+static func put_dwarf_part(on: CanvasItem, name: String, tint := Color.WHITE) -> void:
+	on.draw_texture_rect(tex("dwarf/" + name), DWARF, false, tint)
+
+
+static func put_flame(on: CanvasItem, at: Vector2, size: float, time: float) -> void:
+	var t := tex("flame")
+	var w := t.get_width() / float(FLAME_FRAMES)
+	var r: Rect2 = AREA["flame"]
+	var k := int(time * 9.0) % FLAME_FRAMES
+	on.draw_texture_rect_region(t, Rect2(at + r.position * size, r.size * size), Rect2(k * w, 0, w, t.get_height()))
+
+
+## Soft round light.
+static func put_glow(on: CanvasItem, at: Vector2, radius: float, col: Color) -> void:
+	if _glow == null:
+		_glow = GradientTexture2D.new()
+		_glow.fill = GradientTexture2D.FILL_RADIAL
+		_glow.fill_from = Vector2(0.5, 0.5)
+		_glow.fill_to = Vector2(1.0, 0.5)
+		_glow.width = 128
+		_glow.height = 128
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0)])
+		_glow.gradient = g
+	on.draw_texture_rect(_glow, Rect2(at - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, col)
+
+
+static func terrain_array() -> Texture2DArray:
+	var images: Array[Image] = []
+	for name: String in TERRAIN:
+		var im: Image = (load("res://art/terrain/%s.png" % name) as Texture2D).get_image()
+		if im.is_compressed():
+			im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		if im.get_size() != Vector2i(TERRAIN_SIZE, TERRAIN_SIZE):
+			im.clear_mipmaps()
+			im.resize(TERRAIN_SIZE, TERRAIN_SIZE, Image.INTERPOLATE_LANCZOS)
+		im.generate_mipmaps()
+		images.append(im)
+	var arr := Texture2DArray.new()
+	arr.create_from_images(images)
+	return arr

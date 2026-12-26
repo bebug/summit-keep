@@ -1,15 +1,20 @@
 shader_type canvas_item;
 render_mode unshaded;
-// Hand-drawn terrain: domain-warped cells, ink outlines, watercolor wash, hatching.
+// Oil-painted terrain: painted tiles per rock type, soft light on the edges, lamp light.
 // Data texture: r = rock type, g = ore, b = dig mark, a = seen.
 
 uniform vec2 grid = vec2(240.0, 140.0);
 uniform float px_per_cell = 16.0;
+uniform sampler2DArray art : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D light_tex : filter_linear, repeat_disable;
 
+// Integer hash: float hashes tear at lattice borders on GPUs that reorder float math.
 float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	uvec2 q = uvec2(ivec2(floor(p * 8.0 + 0.5))) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	n = (n ^ (n >> 15u)) * 2246822519u;
+	n ^= n >> 13u;
+	return float(n >> 8u) / 16777216.0;
 }
 
 float vn(vec2 p) {
@@ -40,27 +45,32 @@ bool solid(int t) {
 	return t >= 1 && t <= 6;
 }
 
-vec3 rock_col(int t) {
-	if (t == 1) return vec3(0.55, 0.53, 0.48);
-	if (t == 2) return vec3(0.58, 0.43, 0.28);
-	if (t == 3) return vec3(0.84, 0.76, 0.58);
-	if (t == 4) return vec3(0.66, 0.57, 0.57);
-	if (t == 5) return vec3(0.36, 0.40, 0.47);
-	return vec3(0.30, 0.23, 0.35);
+// Open sky at this point, with the same smooth outline as the rock.
+bool sky_at(sampler2D tx, vec2 c) {
+	vec2 g = floor(c - 0.5);
+	vec2 f = c - 0.5 - g;
+	vec4 a = vec4(float(C(tx, g + 0.5).r == 0), float(C(tx, g + vec2(1.5, 0.5)).r == 0), float(C(tx, g + vec2(0.5, 1.5)).r == 0), float(C(tx, g + 1.5).r == 0));
+	return mix(mix(a.x, a.y, f.x), mix(a.z, a.w, f.x), f.y) > 0.5;
 }
 
-vec3 ore_col(int o) {
-	if (o == 1) return vec3(0.10, 0.09, 0.10);
-	if (o == 2) return vec3(0.74, 0.38, 0.19);
-	if (o == 3) return vec3(1.00, 0.80, 0.22);
-	return vec3(0.45, 0.95, 1.00);
+const int GRASS = 8;
+const int ORE = 9;
+const float TILE = 16.0;  // cells per painted tile
+
+// Rock types 1..8 use the layers 0..7.
+vec3 painted(sampler2DArray tx, int layer, vec2 p, vec2 dx, vec2 dy) {
+	return textureGrad(tx, vec3(p / TILE, float(layer)), dx / TILE, dy / TILE).rgb;
 }
 
 void fragment() {
-	vec3 ink = vec3(0.11, 0.08, 0.07);
+	vec3 umber = vec3(0.13, 0.08, 0.11);
 	vec2 p = UV * grid;
+	vec2 px = dFdx(p);
+	vec2 py = dFdy(p);
+	// brush marks fray every outline
+	float dab = dot(painted(art, 0, p * 2.3, px * 2.3, py * 2.3), vec3(0.33)) - 0.5;
 	vec2 w = vec2(fbm(p * 1.1), fbm(p * 1.1 + 17.3)) - 0.5;
-	vec2 q = p + w * 0.36;
+	vec2 q = p + w * 0.36 + dab * 0.16;
 	// bilinear solidity over the 4 nearest cell centres -> smooth outlines instead of stairs
 	vec2 g0 = floor(q - 0.5);
 	vec2 fq = q - 0.5 - g0;
@@ -75,7 +85,7 @@ void fragment() {
 	float sol = mix(mix(s00, s10, fq.x), mix(s01, s11, fq.x), fq.y);
 	bool so = sol > 0.5;
 	// pick the rock type with the largest bilinear weight on our side -> smooth layer borders
-	vec2 q2 = p + w * 0.7 - 0.5;
+	vec2 q2 = p + w * 1.1 + dab * 0.5 - 0.5;
 	vec2 g2 = floor(q2);
 	vec2 f2 = q2 - g2;
 	ivec4 cs[4] = { C(TEXTURE, g2 + 0.5), C(TEXTURE, g2 + vec2(1.5, 0.5)), C(TEXTURE, g2 + vec2(0.5, 1.5)), C(TEXTURE, g2 + 1.5) };
@@ -102,72 +112,92 @@ void fragment() {
 	fogv = smoothstep(0.35, 0.65, fogv + (fbm(p * 2.0) - 0.5) * 0.4);
 	bool seen = fogv < 0.5;
 	float fw = max(fwidth(sol), 1e-5);
-	float edge_a = 1.0 - smoothstep(0.7, 1.6, abs(sol - 0.5) / fw);
+	float edge_a = 1.0 - smoothstep(0.4, 1.5, abs(sol - 0.5) / fw);
+	// which way the nearest outline faces: 1 = towards the light (upper left), -1 = away
+	vec2 slope = vec2(mix(s10 - s00, s11 - s01, fq.y), mix(s01 - s00, s11 - s10, fq.x));
+	float facing = dot(slope / max(length(slope), 0.001), normalize(vec2(0.5, 0.85)));
+	float wash = 0.86 + 0.28 * fbm(p * 0.13);  // hides the repetition of the tiles
+	// lamp light, one value per cell, with a slow flicker
+	float lit = texture(light_tex, q / grid).r;
+	lit *= 0.94 + 0.06 * sin(TIME * 5.0 + vn(p * 0.15) * 20.0);
 	vec4 col = vec4(0.0);
-	if (t == 7) {
+	// cave wall against open sky: decide by bilinear weight for a smooth outline
+	vec4 bil = vec4((1.0 - fq.x) * (1.0 - fq.y), fq.x * (1.0 - fq.y), (1.0 - fq.x) * fq.y, fq.x * fq.y);
+	vec4 bw = bil * vec4(float(c00.r == 8), float(c10.r == 8), float(c01.r == 8), float(c11.r == 8));
+	float w_wall = dot(bw, vec4(1.0));
+	float w_sky = dot(bil, vec4(float(c00.r == 0), float(c10.r == 0), float(c01.r == 0), float(c11.r == 0)));
+	if (!so && w_wall + w_sky > 0.0 && w_wall > 0.0) t = w_wall > w_sky ? 8 : 0;
+	if (t == 8) {
+		// rock wall behind the cave path, darker towards the middle of the cave
+		float dark = dot(bw, vec4(ivec4(c00.g, c10.g, c01.g, c11.g))) / 255.0 / max(w_wall, 0.01);
+		vec3 stone = painted(art, 7, p, px, py) * wash;
+		vec3 base = stone * mix(vec3(0.92, 0.88, 0.95), vec3(0.22, 0.20, 0.34), dark);
 		float ao = 0.0;
 		for (int i = 0; i < 8; i++) {
 			float a = float(i) * 0.785;
-			if (solid(C(TEXTURE, q + vec2(cos(a), sin(a)) * 0.6).r)) ao += 0.125;
+			if (solid(C(TEXTURE, q + vec2(cos(a), sin(a)) * 0.8).r)) ao += 0.125;
 		}
-		vec3 base = vec3(0.33, 0.24, 0.17) * (0.78 + 0.4 * fbm(p * 1.7));
-		vec2 b = p * vec2(1.5, 3.0);
-		b.x += floor(b.y) * 0.5;
-		float br = smoothstep(0.0, 0.07, fract(b.x)) * smoothstep(0.0, 0.1, fract(b.y));
-		base *= 0.86 + 0.14 * br;
 		base *= 1.0 - ao * 0.55;
-		// floor line where solid below
-		if (solid(C(TEXTURE, q + vec2(0.0, 0.62)).r)) base *= 0.9;
+		// stalactites and stalagmites
+		float sx = p.x * 1.4;
+		float tip = 1.0 - abs(fract(sx) - 0.5) * 2.0;
+		float r1 = h21(vec2(floor(sx), 5.0));
+		float r2 = h21(vec2(floor(sx), 9.0));
+		float down = tip * step(0.35, r1) * (0.5 + 1.5 * r1);
+		float up = tip * step(0.6, r2) * 0.8 * r2;
+		if (solid(C(TEXTURE, q - vec2(0.0, down)).r) || solid(C(TEXTURE, q + vec2(0.0, up)).r)) {
+			bool inner = solid(C(TEXTURE, q - vec2(0.0, max(down - 0.16, 0.0))).r) || solid(C(TEXTURE, q + vec2(0.0, max(up - 0.16, 0.0))).r);
+			vec3 spike = stone * mix(vec3(1.15, 1.08, 1.0), vec3(0.52, 0.46, 0.62), dark) * (1.25 - 0.6 * fract(sx));
+			base = inner ? spike : umber * 1.6;
+		}
+		base = mix(umber, base, smoothstep(0.0, 0.22, w_wall - w_sky));
+		col = vec4(base, 1.0);
+	} else if (t == 7) {
+		// hewn back wall, sunk behind the rock around it
+		vec3 base = painted(art, 6, p, px, py) * wash * 0.78;
+		float near_rock = smoothstep(0.0, 0.5, sol);
+		base *= 1.0 - near_rock * (0.5 + 0.25 * max(facing * -1.0, 0.0));
+		base *= mix(vec3(0.50, 0.46, 0.66), vec3(2.0, 1.55, 1.05), lit);
 		col = vec4(base, 1.0);
 	} else if (so) {
-		vec3 base = rock_col(t);
-		float wc = fbm(p * 0.45);
-		base *= 0.8 + 0.4 * wc;
-		if (t == 4) base = mix(base, vec3(0.88, 0.74, 0.72), step(0.88, h21(floor(p * 5.0))) * 0.55);
-		if (t == 5) base *= 0.92 + 0.08 * step(0.5, fract(p.x * 0.5 + vn(p * 0.7) * 1.5));
-		if (t == 3) base *= 0.94 + 0.06 * smoothstep(0.4, 0.6, fract(p.y * 0.8 + vn(p * 0.4) * 0.8));
-		float hatch = smoothstep(0.5, 0.58, fract((p.x + p.y) * 2.4 + fbm(p * 3.0) * 0.7));
-		base *= 1.0 - hatch * 0.11 * (1.25 - wc);
-		// strata line between different rock layers
-		int tb = C(TEXTURE, q + vec2(0.0, 0.09)).r;
-		int tr = C(TEXTURE, q + vec2(0.09, 0.0)).r;
-		if ((solid(tb) && tb != t) || (solid(tr) && tr != t)) base = mix(base, ink, 0.35);
-		// grass and moss on the outer crust
+		vec3 base = painted(art, t - 1, p, px, py) * wash;
+		float gleam = 1.0;
 		if (t == 1) {
-			float gl = 0.35 + 0.3 * vn(vec2(p.x * 7.0, 0.0));
-			if (C(TEXTURE, q - vec2(0.0, gl)).r == 0) base = mix(vec3(0.38, 0.55, 0.24), vec3(0.55, 0.68, 0.3), vn(p * 4.0));
+			float gl = 0.30 + 0.38 * vn(vec2(p.x * 6.0, 0.0)) + dab * 0.3;
+			if (sky_at(TEXTURE, q - vec2(0.0, gl))) {
+				float top = float(sky_at(TEXTURE, q - vec2(0.0, gl * 0.45)));
+				gleam = 0.2;
+				base = painted(art, GRASS, p, px, py) * mix(vec3(0.62, 0.68, 0.72), vec3(1.02, 1.0, 0.92), top);
+			} else if (sky_at(TEXTURE, q - vec2(0.0, gl + 0.22))) {
+				base *= vec3(0.72, 0.70, 0.80);  // shadow under the turf
+			}
 		}
 		if (seen && c.g > 0) {
 			vec2 cp = floor(q);
 			vec2 f = q - cp;
-			float m = 0.0;
-			float rim = 0.0;
-			float gl2 = 0.0;
-			for (int k = 0; k < 3; k++) {
-				vec2 ctr = vec2(h21(cp + float(k) * 7.1), h21(cp + float(k) * 3.7 + 11.0)) * 0.56 + 0.22;
-				float rad = 0.12 + 0.08 * h21(cp + float(k) * 1.3);
-				float d = length(f - ctr) - rad;
-				m = max(m, 1.0 - smoothstep(-0.02, 0.0, d));
-				rim = max(rim, 1.0 - smoothstep(0.0, 0.06, abs(d)));
-				gl2 = max(gl2, 1.0 - smoothstep(0.0, 0.05, length(f - ctr + vec2(rad * 0.4))));
-			}
-			vec3 oc = ore_col(c.g);
-			base = mix(base, oc, m);
-			if (c.g >= 3) base += gl2 * m * 0.5 * (0.6 + 0.4 * sin(TIME * 3.0 + cp.x));
-			base = mix(base, ink, rim * 0.75);
+			if (h21(cp + 3.0) > 0.5) f.x = 1.0 - f.x;
+			if (h21(cp + 5.0) > 0.5 && c.g != 4) f.y = 1.0 - f.y;
+			vec2 quarter = vec2(float((c.g - 1) % 2), float((c.g - 1) / 2));
+			vec4 lump = textureGrad(art, vec3((quarter + clamp(f, 0.01, 0.99)) * 0.5, float(ORE)), px * 0.5, py * 0.5);
+			base = mix(base, base * 0.55, smoothstep(0.0, 0.6, lump.a));
+			base = mix(base, lump.rgb * (c.g >= 3 ? 1.12 + 0.12 * sin(TIME * 2.5 + cp.x * 1.7) : 1.0), lump.a);
 		}
+		// light catches the upper edges, the undersides fall into cool shadow
+		float rim = smoothstep(0.98, 0.52, sol);
+		base += base * vec3(0.55, 0.45, 0.25) * rim * gleam * max(facing, 0.0);
+		base *= mix(vec3(1.0), vec3(0.50, 0.46, 0.66), rim * max(-facing, 0.0));
 		if (t != 1) {
-			float xh = max(smoothstep(0.55, 0.62, fract((p.x + p.y) * 2.4)), smoothstep(0.55, 0.62, fract((p.x - p.y) * 2.4)));
 			float lum = dot(base, vec3(0.33));
-			base = mix(base, mix(vec3(lum), base, 0.35) * 0.5 * (1.0 - xh * 0.3), fogv);
+			base = mix(base, mix(vec3(lum), base, 0.45) * vec3(0.42, 0.37, 0.52), fogv);
+			base *= mix(vec3(0.86, 0.84, 0.94), vec3(1.35, 1.18, 0.92), lit * (1.0 - fogv));
 		}
 		if (c.b == 1) {
-			float st = step(0.5, fract((p.x - p.y) * 1.2 - TIME * 0.4));
-			base = mix(base, vec3(1.0, 0.78, 0.25), 0.14 + 0.26 * st);
+			float st = smoothstep(0.35, 0.65, abs(fract((p.x - p.y) * 1.0 - TIME * 0.3 + dab * 0.8) - 0.5) * 2.0);
+			base = mix(base, vec3(1.0, 0.74, 0.25), 0.16 + 0.34 * st);
 		}
 		col = vec4(base, 1.0);
 	}
-	if (edge_a > 0.0) col = vec4(mix(col.a > 0.0 ? col.rgb : ink, ink, edge_a), max(col.a, edge_a));
-	if (col.a > 0.0) col.rgb += (h21(FRAGCOORD.xy) - 0.5) * 0.035;
+	// dark, thin paint in the outlines instead of ink
+	if (edge_a > 0.0) col = vec4(mix(col.a > 0.0 ? col.rgb : umber, umber + col.rgb * 0.22, edge_a * 0.8), max(col.a, edge_a));
 	COLOR = col;
 }
