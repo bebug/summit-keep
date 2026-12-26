@@ -19,13 +19,14 @@ const ORE_COAL := 1
 const ORE_IRON := 2
 const ORE_GOLD := 3
 const ORE_CRYSTAL := 4
+const ORE_SULPHUR := 5
 
 const ROCK_NAME := ["Sky", "Mantle rock", "Soil", "Limestone", "Granite", "Basalt", "Deep stone", "Tunnel"]
 const DIG_TIME := [0.0, 0.0, 1.4, 2.6, 4.2, 6.0, 8.5, 0.0]
 const PICK_TIER := [0, 99, 0, 0, 1, 2, 3, 0]
 const PICK_NAME := ["Stone pick", "Iron pick", "Steel pick", "Crystal pick"]
-const ORE_NAME := ["", "Coal", "Iron ore", "Gold", "Crystal"]
-const ORE_KEY := ["", "coal", "iron_ore", "gold", "crystal"]
+const ORE_NAME := ["", "Coal", "Iron ore", "Gold", "Crystal", "Sulphur"]
+const ORE_KEY := ["", "coal", "iron_ore", "gold", "crystal", "sulphur"]
 
 ## Walking surface of the elves, x = column, value = first solid row under the path.
 const PROFILE := [
@@ -60,11 +61,11 @@ const BEAM_SPOTS := [
 const BEAM_TIME := 1.2
 
 ## Veins: large deposits that show only on the back wall of a dug tunnel. Index = ore kind.
-const VEIN_ROCK := [[], [LIME, GRANITE], [LIME, GRANITE], [GRANITE, BASALT, DEEP], [BASALT, DEEP]]
-const VEIN_COUNT := [0, 12, 12, 12, 8]
+const VEIN_ROCK := [[], [LIME, GRANITE], [LIME, GRANITE], [GRANITE, BASALT, DEEP], [BASALT, DEEP], [GRANITE, BASALT]]
+const VEIN_COUNT := [0, 12, 12, 12, 8, 9]
 const RICH_FACTOR := 4  ## saved games without it are from the time of small veins
-const VEIN_RICH := [0, 56, 48, 32, 16]  ## units per cell
-const VEIN_TIER := [0, 0, 0, 1, 2]  ## the first vein of a kind can be reached with this pick
+const VEIN_RICH := [0, 56, 48, 32, 16, 48]  ## units per cell
+const VEIN_TIER := [0, 0, 0, 1, 2, 1]  ## the first vein of a kind can be reached with this pick
 const VEIN_GAP := 9
 const MINE_CELLS := 2  ## a mine must cover at least this many vein cells
 
@@ -300,18 +301,22 @@ func _place_veins(seed_: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_ * 57 + 5
 	var centres: Array[Vector2i] = []
-	for kind: int in [ORE_COAL, ORE_IRON, ORE_GOLD, ORE_CRYSTAL]:
-		var near := _diggable(VEIN_TIER[kind]).filter(func(c: Vector2i): return _vein_fits(c, kind, centres))
-		if not near.is_empty():
-			_add_vein(near[rng.randi_range(0, near.size() / 6)], kind, rng, centres)
-		var tries := 0
-		var left: int = VEIN_COUNT[kind] - 1
-		while left > 0 and tries < 4000:
-			tries += 1
-			var c := Vector2i(rng.randi_range(6, W - 7), rng.randi_range(20, H - 6))
-			if _vein_fits(c, kind, centres):
-				_add_vein(c, kind, rng, centres)
-				left -= 1
+	for kind: int in [ORE_COAL, ORE_IRON, ORE_GOLD, ORE_CRYSTAL, ORE_SULPHUR]:
+		_scatter(kind, rng, centres)
+
+
+func _scatter(kind: int, rng: RandomNumberGenerator, centres: Array[Vector2i]) -> void:
+	var near := _diggable(VEIN_TIER[kind]).filter(func(c: Vector2i): return _vein_fits(c, kind, centres))
+	if not near.is_empty():
+		_add_vein(near[rng.randi_range(0, near.size() / 6)], kind, rng, centres)
+	var tries := 0
+	var left: int = VEIN_COUNT[kind] - 1
+	while left > 0 and tries < 4000:
+		tries += 1
+		var c := Vector2i(rng.randi_range(6, W - 7), rng.randi_range(20, H - 6))
+		if _vein_fits(c, kind, centres):
+			_add_vein(c, kind, rng, centres)
+			left -= 1
 
 
 func _vein_fits(c: Vector2i, kind: int, centres: Array[Vector2i]) -> bool:
@@ -320,7 +325,7 @@ func _vein_fits(c: Vector2i, kind: int, centres: Array[Vector2i]) -> bool:
 	# room for a mine, with a floor below it
 	for y in range(c.y - 1, c.y + 3):
 		for x in range(c.x - 2, c.x + 3):
-			if not VEIN_ROCK[kind].has(get_c(x, y)):
+			if not VEIN_ROCK[kind].has(get_c(x, y)) or vein[idx(x, y)] > 0:
 				return false
 	return not centres.any(func(o: Vector2i): return Vector2(o - c).length() < VEIN_GAP)
 
@@ -332,7 +337,7 @@ func _add_vein(c: Vector2i, kind: int, rng: RandomNumberGenerator, centres: Arra
 		for x in range(-3, 4):
 			var i := idx(c.x + x, c.y + y)
 			if absi(x) > 1 or y < 0 or y > 1:
-				if rng.randf() > 0.38 or not VEIN_ROCK[kind].has(cell[i]):
+				if rng.randf() > 0.38 or not VEIN_ROCK[kind].has(cell[i]) or vein[i] > 0:
 					continue
 			vein[i] = kind
 			rich[i] = VEIN_RICH[kind] + rng.randi_range(-1, 2) * RICH_FACTOR
@@ -780,6 +785,11 @@ func restore(d: Dictionary) -> void:
 	if not d.has("rich_factor"):
 		for i in W * H:
 			rich[i] = mini(rich[i] * RICH_FACTOR, 255)
+	if not vein.has(ORE_SULPHUR):  # saved before there was any
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(floor_row)
+		var centres: Array[Vector2i] = []
+		_scatter(ORE_SULPHUR, rng, centres)
 	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
 	_build_backdrop()
 	_build_astar()

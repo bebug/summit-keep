@@ -46,6 +46,26 @@ const PIT_OPEN := 4.0  ## seconds a trapdoor stays open
 const PIT_TIME := 3.0  ## to climb out again
 const PIT_SLOPE := 0.25  ## steepest path a trapdoor fits into
 
+const PITCH_WAIT := 6.0  ## the spout pours when an elf is this close below it
+const PITCH_LONG := 7.0  ## cells of path that one load covers
+const PITCH_TIME := 14.0
+const PITCH_SLOW := 0.4
+const PITCH_RELOAD := 16.0
+const FIRE_TIME := 6.0
+const FIRE_DAMAGE := 5.0  ## per second
+const BLAST_WAIT := 1.8
+const BLAST_REACH := 3.0
+const BLAST_DAMAGE := 45.0
+const BLAST_RELOAD := 15.0
+const PRISM_RANGE := 12.0
+const PRISM_DAMAGE := 9.0  ## per second
+const PRISM_TIME := 6.0  ## seconds that one crystal lasts
+const HEAL_REACH := 4.0
+const HEAL := 3.0  ## per second and druid
+const LEAP := 0.7
+## Damage that goes through armour.
+const PIERCING := ["fire", "blast", "beam", "fall"]
+
 var world: World
 var main: Node
 var pts := PackedVector2Array()  ## path in cells, feet position
@@ -62,6 +82,8 @@ var loot := 0  ## left behind by beaten elves, brought in after the wave
 var rocks := []
 var bolts := []
 var puffs := []
+var pools := []  ## pitch on the path, each: from (above), to (below), time left, burning
+var booms := []
 var guards: Array[Guard] = []
 var archers := []  ## each: reload time and aim
 var anim := 0.0
@@ -127,7 +149,20 @@ static func wave_kinds(n: int) -> Array:
 		out.append("scout")
 		if n >= 3 and k < n - 2:
 			out.append("warrior")
+	for kind: String in Elf.KINDS:
+		var first: int = Elf.KINDS[kind].get("first", 999)
+		var count := 1 + (n - first) / 2 if n >= first else 0
+		for k in count:
+			out.insert((k + 1) * out.size() / (count + 1), kind)
 	return out
+
+
+## Elf close to this cell, for the info box.
+func elf_at(c: Vector2i) -> Elf:
+	for e in elves:
+		if (at(e.s) - Vector2(0, 0.8)).distance_to(Vector2(c) + Vector2(0.5, 0.5)) < 1.1:
+			return e
+	return null
 
 
 func start_wave() -> void:
@@ -178,11 +213,25 @@ func _process(dt: float) -> void:
 		elif b.type == "trapdoor" and b.built:
 			b.reload = maxf(b.reload - dt, 0.0)
 			_run_trapdoor(b)
+		elif b.type == "spout" and b.built:
+			b.reload -= dt
+			if b.reload <= 0.0 and b.ammo >= Building.AMMO["spout"]["shot"] and _elf_below(b, PITCH_WAIT):
+				_pour(b)
+		elif b.type == "blast" and b.built:
+			b.reload -= dt
+			if b.reload <= 0.0 and b.ammo >= Building.AMMO["blast"]["shot"] and elves.any(func(e: Elf): return e.pit <= 0.0 and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT):
+				_blow_up(b)
+		elif b.type == "prism" and b.built:
+			_shine(b, dt)
+	_run_pitch(dt)
 	_move_rocks(dt)
 	_move_bolts(dt)
 	for p in puffs:
 		p["t"] += dt
 	puffs = puffs.filter(func(p): return p["t"] < 0.8)
+	for p in booms:
+		p["t"] += dt
+	booms = booms.filter(func(p): return p["t"] < 0.9)
 	queue_redraw()
 
 
@@ -194,6 +243,9 @@ func _run_wave(dt: float) -> void:
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
+		e.leap = maxf(e.leap - dt, 0.0)
+		if e.kind == "druid" and e.hp > 0.0 and e.pit <= 0.0:
+			_heal_others(e, dt)
 		if e.pit > 0.0:
 			e.pit -= dt
 			if e.pit <= 0.0:
@@ -202,7 +254,7 @@ func _run_wave(dt: float) -> void:
 		if e.held:
 			continue
 		if e.s < length:
-			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) else 1.0) * dt, length)
+			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) else 1.0) * (PITCH_SLOW if in_pitch(e.s) else 1.0) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * dt / SIEGE_TIME)
 			e.siege += dt
@@ -337,7 +389,7 @@ func trap_exit(r: Rect2i, type := "") -> Dictionary:
 	var best := {"s": -1.0}
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			for dir in ([Vector2i(-1, 0), Vector2i(-1, -1)] if type == "roller" else [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1)]):
+			for dir in ([Vector2i(-1, 0), Vector2i(-1, -1)] if type in ["roller", "spout"] else [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1)]):
 				var c := Vector2i(x, y)
 				for k in CRUST:
 					c += dir
@@ -404,13 +456,87 @@ func _run_trapdoor(b: Building) -> void:
 		return
 	for e in elves:
 		if e.pit <= 0.0 and e.hp > 0.0 and absf(e.s - b.exit_s) < PIT_REACH:
+			if Elf.KINDS[e.kind].has("leaps"):
+				_jump(e)
+				continue
 			if b.ammo > 0:
 				b.ammo = 0
 				b.progress = 0.0
 				b.reload = PIT_OPEN
 			e.pit = PIT_TIME
 			e.s = b.exit_s
-			_hit(e, PIT_DAMAGE)
+			_hit(e, PIT_DAMAGE, "fall")
+
+
+func _jump(e: Elf) -> void:
+	if e.leap <= 0.0:
+		e.leap = LEAP
+
+
+func _heal_others(d: Elf, dt: float) -> void:
+	for e in elves:
+		if e != d and e.hp > 0.0 and e.hp < e.max_hp and absf(e.s - d.s) < HEAL_REACH:
+			e.hp = minf(e.hp + HEAL * dt, e.max_hp)
+
+
+func in_pitch(s: float) -> bool:
+	return pools.any(func(p: Dictionary): return s <= p["from"] and s >= p["to"])
+
+
+func _pour(b: Building) -> void:
+	b.ammo -= Building.AMMO["spout"]["shot"]
+	b.reload = PITCH_RELOAD
+	pools.append({"from": b.exit_s + 0.6, "to": maxf(b.exit_s - PITCH_LONG, 0.0), "t": PITCH_TIME, "fire": false})
+
+
+## Sets the pitch within `reach` cells of this place on fire.
+func _light(p: Vector2, reach: float) -> void:
+	for q in pools:
+		if q["fire"]:
+			continue
+		var s: float = q["to"]
+		while s <= q["from"]:
+			if at(s).distance_to(p) < reach:
+				q["fire"] = true
+				q["t"] = FIRE_TIME
+				break
+			s += 0.5
+
+
+func _run_pitch(dt: float) -> void:
+	for p in pools:
+		p["t"] -= dt
+		if p["fire"]:
+			for e in elves:
+				if e.s <= p["from"] and e.s >= p["to"] and e.pit <= 0.0:
+					_burn(e, FIRE_DAMAGE * dt, "fire")
+	pools = pools.filter(func(p): return p["t"] > 0.0)
+
+
+func _blow_up(b: Building) -> void:
+	b.ammo -= Building.AMMO["blast"]["shot"]
+	b.reload = BLAST_RELOAD
+	var c := at(b.exit_s)
+	booms.append({"p": c, "t": 0.0})
+	main.spawn_chips(c * World.CELL + Vector2(0, -8), World.MANTLE, 14)
+	for e in elves:
+		var way := at(e.s).distance_to(c)
+		if way < BLAST_REACH and e.pit <= 0.0:
+			_hit(e, BLAST_DAMAGE * clampf(remap(way, 1.5, BLAST_REACH, 1.0, 0.4), 0.4, 1.0), "blast")
+	_light(c, BLAST_REACH)
+
+
+## The beam stays on the first elf in sight. `reload` counts down the crystal in use.
+func _shine(b: Building, dt: float) -> void:
+	b.beam_at = target(b, PRISM_RANGE) if not elves.is_empty() and (b.ammo > 0 or b.reload > 0.0) else null
+	if b.beam_at == null:
+		return
+	if b.reload <= 0.0:
+		b.ammo -= 1
+		b.reload = PRISM_TIME
+	b.reload -= dt
+	_burn(b.beam_at, PRISM_DAMAGE * dt, "beam")
+	_light(at(b.beam_at.s), 1.0)
 
 
 func _roll(b: Building) -> void:
@@ -439,6 +565,9 @@ func _move_rocks(dt: float) -> void:
 		r["spin"] -= r["v"] * dt * (1.3 if big else 2.5)
 		for e in elves:
 			if e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and (big or r["hits"].size() < 2) and not r["hits"].has(e) and e.pit <= 0.0:
+				if Elf.KINDS[e.kind].has("leaps"):
+					_jump(e)
+					continue
 				r["hits"].append(e)
 				_hit(e, ROLL_DAMAGE if big else ROCK_DAMAGE)
 				if big:
@@ -446,25 +575,29 @@ func _move_rocks(dt: float) -> void:
 	rocks = rocks.filter(func(r): return r["wait"] > 0.0 or (r["v"] > 0.2 and r["s"] > 0.0 and r["from"] - r["s"] < (ROLL_REACH if r.has("big") else ROCK_REACH) and (r.has("big") or r["hits"].size() < 2)))
 
 
-func _hit(e: Elf, n: float) -> void:
-	e.hp -= n
+func _burn(e: Elf, n: float, how: String) -> void:
+	e.hp -= n * (1.0 if how in PIERCING else Elf.KINDS[e.kind].get("armour", 1.0))
 	e.hurt = 0.25
+
+
+func _hit(e: Elf, n: float, how := "") -> void:
+	_burn(e, n, how)
 	main.spawn_chips(at(e.s) * World.CELL + Vector2(0, -10), World.LIME, 4)
 
 
 ## The elf closest to the keep that the bolt thrower can see.
-func target(b: Building) -> Elf:
+func target(b: Building, reach := BOLT_RANGE) -> Elf:
 	var eye := at(b.exit_s) - Vector2(0, 1.6)  # in front of the opening, clear of the slope
 	var best: Elf = null
 	for e in elves:
-		if (best == null or e.s > best.s) and _sees(eye, at(e.s) - Vector2(0, 1.1)):
+		if e.hp > 0.0 and e.pit <= 0.0 and (best == null or e.s > best.s) and _sees(eye, at(e.s) - Vector2(0, 1.1), reach):
 			best = e
 	return best
 
 
-func _sees(from: Vector2, to: Vector2) -> bool:
+func _sees(from: Vector2, to: Vector2, reach: float) -> bool:
 	var way := from.distance_to(to)
-	if way > BOLT_RANGE:
+	if way > reach:
 		return false
 	var step := 0.4
 	while step < way - 0.6:
@@ -505,9 +638,20 @@ func _draw() -> void:
 			draw_hatch(self, b.exit_s, b.reload > 0.0, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
 		elif b.exit_s >= 0.0:
 			Art.put(self, "embrasure", b.exit * cs, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
+	for p in pools:
+		_draw_pool(p, false)
 	for e in elves:
-		var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else 0.0
+		var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else -15.0 * sin(e.leap / LEAP * PI)
 		e.draw(self, at(e.s) * cs + Vector2(0, deep), on_wall(e.s) or (e.pit > 0.0 and e.pit < 1.0))
+	for p in pools:
+		_draw_pool(p, true)
+	for b: Building in world.buildings:
+		if b.beam_at and calm():
+			b.beam_at = null
+		if b.beam_at:
+			_draw_beam(b)
+	for p in booms:
+		_draw_boom(p)
 	for r in rocks:
 		if r["wait"] <= 0.0:
 			var gone: float = r["from"] - r["s"]
@@ -525,6 +669,59 @@ func _draw() -> void:
 			Art.put(self, "smoke", p["p"] * cs + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
 
 
+## Pitch behind the elves, flames in front of them.
+func _draw_pool(p: Dictionary, front: bool) -> void:
+	var cs := float(World.CELL)
+	var age: float = PITCH_TIME - p["t"] if not p["fire"] else 9.0
+	var low := lerpf(p["from"], p["to"], clampf(age / 1.2, 0.05, 1.0))
+	if front:
+		if p["fire"]:
+			var s := low
+			var k := 0
+			while s < p["from"]:
+				var q := at(s) * cs
+				Art.put_glow(self, q + Vector2(0, -6), 22.0, Color(1.0, 0.5, 0.15, 0.28))
+				Art.put_flame(self, q + Vector2(0, 1), clampf(p["t"], 0.2, 1.0) * (0.95 + 0.3 * sin(k * 2.4)), anim + k * 0.37)
+				s += 0.7
+				k += 1
+		return
+	var pts2 := PackedVector2Array()
+	var s := low
+	while s < p["from"]:
+		pts2.append(at(s) * cs + Vector2(0, -0.5))
+		s += 0.35
+	if pts2.size() < 2:
+		return
+	var a := clampf(p["t"], 0.0, 1.0)
+	draw_polyline(pts2, Color(0.09, 0.06, 0.10, a), 6.5, true)
+	for k in pts2.size():
+		draw_circle(pts2[k], 3.4 + sin(k * 1.9) * 1.1, Color(0.09, 0.06, 0.10, a))
+	for k in range(1, pts2.size(), 3):
+		draw_circle(pts2[k] + Vector2(-1, -2.0), 0.9, Color(0.55, 0.50, 0.66, a * 0.8))
+
+
+func _draw_beam(b: Building) -> void:
+	var from := b.exit * World.CELL
+	var to := (at(b.beam_at.s) - Vector2(0, 0.8)) * World.CELL
+	var w := 1.0 + 0.2 * sin(anim * 31.0)
+	draw_line(from, to, Color(0.3, 0.85, 1.0, 0.25), 9.0 * w)
+	draw_line(from, to, Color(0.5, 0.95, 1.0, 0.65), 4.0 * w)
+	draw_line(from, to, Color(1.0, 1.0, 1.0, 0.95), 1.5)
+	Art.put_glow(self, from, 16.0, Color(0.5, 0.95, 1.0, 0.7))
+	Art.put_glow(self, to, 20.0 * w, Color(0.6, 1.0, 1.0, 0.8))
+
+
+func _draw_boom(p: Dictionary) -> void:
+	var u: float = p["t"] / 0.9
+	var c: Vector2 = p["p"] * World.CELL + Vector2(0, -8)
+	Art.put_glow(self, c, BLAST_REACH * World.CELL * (0.7 + 0.8 * u), Color(1.0, 0.75, 0.3, 1.0 - u))
+	for k in 9:
+		var dir := Vector2.from_angle(k * TAU / 9.0 + 0.3) * BLAST_REACH * World.CELL * (0.15 + 0.7 * sqrt(u))
+		if u < 0.45:
+			Art.put_flame(self, c + dir * 0.8 + Vector2(0, 6), 1.5 * (1.0 - u), anim + k)
+		Art.put(self, "smoke", c + dir, Color(1, 1, 1, 0.85 * (1.0 - u)), 1.0 + 1.6 * u)
+
+
 ## The hatch lies along the path.
 func draw_hatch(on: CanvasItem, s: float, open: bool, tint: Color) -> void:
 	on.draw_set_transform(at(s) * World.CELL, (at(s + 0.6) - at(s - 0.6)).angle())
@@ -533,7 +730,7 @@ func draw_hatch(on: CanvasItem, s: float, open: bool, tint: Color) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(),
+	return {"wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": pools.duplicate(true),
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit])}
 
 
@@ -543,6 +740,7 @@ func restore(d: Dictionary) -> void:
 	keep_hp = d["keep_hp"]
 	queue = d["queue"]
 	loot = d["loot"]
+	pools = d.get("pools", [])
 	for a: Array in d.get("guards", []):
 		var g := Guard.new()
 		g.s = a[0]

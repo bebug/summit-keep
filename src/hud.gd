@@ -4,12 +4,13 @@ extends CanvasLayer
 
 const INK := Color(0.16, 0.11, 0.08)
 ## Two rows: what the mountain gives, and what is made of it.
-const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "gold", "crystal", "food", "blocks", "beams", "iron", "gears", "boulders", "bolts"]
-const RES_COLUMNS := 7
+const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "sulphur", "gold", "crystal", "food", "blocks", "beams", "iron", "gears", "boulders", "bolts", "pitch", "powder"]
+const RES_COLUMNS := 8
 const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts",
-	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears"}
+	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder"}
 const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35),
-	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25)}
+	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25), "sulphur": Color(0.80, 0.82, 0.22), "pitch": Color(0.24, 0.18, 0.26), "powder": Color(0.77, 0.23, 0.19)}
+const FULL := Color(0.72, 0.26, 0.06)  ## no room for more
 
 var main: Node
 var theme: Theme
@@ -447,7 +448,9 @@ func show_speed(s: float) -> void:
 
 func refresh(res: Dictionary, st: String, inf: String) -> void:
 	for k in res_labels:
-		res_labels[k].text = "%s %d/%d" % [RES_LABEL[k], res[k], main.cap()]
+		res_labels[k].text = "%s %d" % [RES_LABEL[k], res[k]]
+		res_labels[k].add_theme_color_override("font_color", FULL if res[k] >= main.cap() else INK)
+		res_labels[k].get_parent().tooltip_text = "%d of %d. Storages raise the limit." % [res[k], main.cap()]
 	status.text = st
 	info.text = flash_text if Time.get_ticks_msec() < flash_t else inf
 	_refresh_work_panel()

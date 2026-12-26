@@ -10,10 +10,11 @@ const TOP := 28.0
 const HEAD := ["Raw goods", "First step", "Second step", "Traps"]
 ## Place of each building: column and row.
 const PLACE := {
-	"quarry": Vector2(0, 0), "grove": Vector2(0, 1.6), "mine": Vector2(0, 3.9),
-	"stonecutter": Vector2(1, 0), "sawmill": Vector2(1, 1.3), "smelter": Vector2(1, 3.9),
-	"workshop": Vector2(2, 1.6), "forge": Vector2(2, 3.9),
-	"rockfall": Vector2(3, 0), "roller": Vector2(3, 1.1), "trapdoor": Vector2(3, 2.2), "thrower": Vector2(3, 3.3)}
+	"quarry": Vector2(0, 0), "grove": Vector2(0, 1.7), "mine": Vector2(0, 4.05),
+	"stonecutter": Vector2(1, 0), "sawmill": Vector2(1, 1.15), "pitch": Vector2(1, 2.3), "smelter": Vector2(1, 3.45), "powder": Vector2(1, 4.6),
+	"workshop": Vector2(2, 1.15), "forge": Vector2(2, 2.9),
+	"rockfall": Vector2(3, 0), "roller": Vector2(3, 0.97), "trapdoor": Vector2(3, 1.94), "thrower": Vector2(3, 2.91),
+	"spout": Vector2(3, 3.88), "blast": Vector2(3, 4.85), "prism": Vector2(3, 5.82)}
 
 const INK := Color(0.30, 0.20, 0.13)
 const GOOD := Color(0.24, 0.50, 0.16)
@@ -74,7 +75,7 @@ func setup(m: Node, hud: Hud) -> void:
 					links.append({"from": from, "to": to, "good": good, "need": 0})
 				elif PLACE[to].x == 3 and good in ["beams", "gears"] and Building.TYPES[to]["cost"].has(good):
 					links.append({"from": from, "to": to, "good": good, "need": 0, "price": true})
-	custom_minimum_size = Vector2(3 * COL_W + BOX.x, TOP + rows() * ROW_H)
+	custom_minimum_size = Vector2(3 * COL_W + BOX.x + 34.0, TOP + rows() * ROW_H)
 
 
 static func rows() -> float:
@@ -107,37 +108,69 @@ func _use(good: String) -> float:
 	return n
 
 
+## Free height near `y` to pass the boxes of a column.
+func _gap(column: int, y: float) -> float:
+	var best := y
+	var least := INF
+	var taken := []
+	for type: String in PLACE:
+		if PLACE[type].x == column:
+			var top: float = TOP + PLACE[type].y * ROW_H
+			taken.append(Vector2(top, top + BOX.y + (3.0 * 46.0 + 5.0 if type == "forge" else 0.0)))
+	for a: Vector2 in taken:
+		for to: float in [a.y + 9.0, a.x - 9.0]:
+			if absf(to - y) < least and to > TOP and not taken.any(func(b: Vector2): return to > b.x - 4.0 and to < b.y + 4.0):
+				least = absf(to - y)
+				best = to
+	return best
+
+
+## Way of a line that never runs behind a box in between.
+func _route(p: Vector2, q: Vector2, from: int, to: int, n: int) -> PackedVector2Array:
+	var stops := [p]
+	for c in range(from + 1, to):
+		var y := _gap(c, lerpf(p.y, q.y, float(c - from) / (to - from))) + (n % 3 - 1) * 4.0
+		stops.append(Vector2(c * COL_W - 14.0, y))
+		stops.append(Vector2(c * COL_W + BOX.x + 44.0, y))
+	stops.append(q)
+	var out := PackedVector2Array()
+	for k in range(0, stops.size() - 1, 2):
+		var a: Vector2 = stops[k]
+		var b: Vector2 = stops[k + 1]
+		var reach := maxf((b.x - a.x) * 0.5, 8.0)
+		for i in 17:
+			out.append(a.bezier_interpolate(a + Vector2(reach, 0), b - Vector2(reach, 0), b, i / 16.0))
+	return out
+
+
 func _draw() -> void:
 	var font := get_theme_font("font", "Label")
 	for k in HEAD.size():
 		draw_string(font, Vector2(k * COL_W + 4, 18), HEAD[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
 	var slot := {}  # links already drawn into a box
 	var count := {}
-	for l: Dictionary in links:
-		if not l.has("price"):
-			count[l["to"]] = count.get(l["to"], 0) + 1
-	for l: Dictionary in links:
+	# beams that a trap costs only show while the mouse is on it
+	var shown := links.filter(func(l: Dictionary): return not (l.has("price") and l["good"] == "beams") or hovered in [l["from"], l["to"]])
+	for l: Dictionary in shown:
+		count[l["to"]] = count.get(l["to"], 0) + 1
+	for l: Dictionary in shown:
 		var lit: bool = hovered in [l["from"], l["to"]]
-		if l.has("price") and l["good"] == "beams" and not lit:
-			continue
 		var a: Control = boxes[l["from"]]
 		var b: Control = boxes[l["to"]]
 		var n: int = slot.get(l["to"], 0)
 		slot[l["to"]] = n + 1
 		var p := a.position + Vector2(BOX.x, BOX.y * 0.5)
-		var q := b.position + Vector2(0, BOX.y * 0.5 + (n - (maxi(count.get(l["to"], 1), n + 1) - 1) * 0.5) * 21.0)
+		var q := b.position + Vector2(0, BOX.y * 0.5 + (n - (count[l["to"]] - 1) * 0.5) * 21.0)
 		var faint := 0.22 if hovered != "" and not lit else 0.75
 		var col: Color = Color(Hud.RES_COL[l["good"]].darkened(0.15), faint + (0.25 if lit else 0.0))
 		# goods travel along the line from supplier to consumer
-		var pts := PackedVector2Array()
-		var reach := maxf((q.x - 62.0 - p.x) * 0.5, 24.0)
-		for i in 21:
-			pts.append(p.bezier_interpolate(p + Vector2(reach, 0), q + Vector2(-62.0 - reach, 0), q + Vector2(-62.0, 0), i / 20.0))
+		var end := q + Vector2(-60.0 if l["need"] > 0 else -30.0, 0)
+		var pts := _route(p, end, int(PLACE[l["from"]].x), int(PLACE[l["to"]].x), Hud.RES_ORDER.find(l["good"]))
 		draw_polyline(pts, Color(INK, col.a * 0.6), 5.0 if lit else 3.6, true)
 		draw_polyline(pts, col, 3.4 if lit else 2.2, true)
 		if lit:
 			for i in 3:
-				var u := fmod(t * 0.45 + i / 3.0, 1.0) * 19.99
+				var u := fmod(t * 0.45 + i / 3.0, 1.0) * (pts.size() - 1.01)
 				draw_circle(pts[int(u)].lerp(pts[int(u) + 1], fmod(u, 1.0)), 3.6, INK)
 		var ink := INK
 		if l["need"] > 0 and main.count_built(l["to"]) > 0:

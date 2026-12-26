@@ -46,41 +46,42 @@ Each mission caps the tech level.
 | M2b | Save/load, veins and mines, wooden floors, hauling, expansion of the keep, painted UI | done |
 | M3a | Elves, waves, keep hit points, defeat, rockfall and bolt thrower | done |
 | M3b | Mushroom wood, sawmill, stonecutter, workshop; rolling boulder and trapdoor | done |
-| M3c | Pitch, powder and crystal traps, special elves | next |
-| M3d | Regular meals, brewery, more loot, balance | open |
+| M3c | Carriers, quarry, one pick per dwarf, looks per profession, build tree; pitch, powder and crystal traps, special elves | done |
+| M3d | Regular meals, brewery, more loot, balance | next |
 | M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
 
 ### What M1 contains
 - Mountain 240x140 cells (16 px), left flank walkable, two vertical climbing walls, a cave the path runs through, keep on the summit.
 - Mantle and soil band from a distance-to-air BFS, strata by noise, ores by depth.
-- 5 dwarves pick the nearest reachable order (AStarGrid2D through tunnels) and dig; dig time per rock type and pick tier.
+- 7 dwarves pick the nearest reachable order (AStarGrid2D through tunnels) and dig; dig time per rock type and pick tier.
 - Fog of war reveals around dug cells.
 - Dwarves climb only on ladders and cross pits only on planks. They build both on the way, free of charge, and prefer existing ones.
 - Lamps go up every few cells while digging and light the tunnel around them.
 - HUD: resources, cell info, dig/cancel tools, game speed.
 
 ### What M2 contains
-- Build menu with six buildings. Each needs a dug chamber with a floor of rock or wood and costs stone, paid when placed. A dwarf then builds it.
+- Seven basic buildings. Each needs a dug chamber with a floor of rock or wood and costs stone, paid when placed. A dwarf then builds it.
 
 | Building | Cells | Stone | Effect |
 |---|---|---|---|
 | Storage | 3x2 | 10 | Raises the limit per resource (60) by 60 |
-| House | 3x2 | 20 | Two beds; a new dwarf moves in for 8 food |
+| House | 3x2 | 20 | Three beds; a new dwarf moves in for 8 food |
 | Mushroom farm | 4x2 | 15 | 4 food per harvest |
+| Quarry | 3x2 | 10 | 2 stone per batch, never runs out. Needs solid rock below |
 | Mine | 3x2 | 15 | Stands on an uncovered vein and empties it |
 | Smelter | 3x2 | 25 | 2 iron ore + 1 coal = 1 iron |
-| Forge | 3x2 | 20 | Makes iron, steel and crystal picks, ordered in the build menu |
+| Forge | 3x2 | 20 | Makes iron, steel and crystal picks, one per order and dwarf |
 
 - Every task goes to the dwarf who can be there first by walking distance; construction comes before digging.
-- Farm, mine, smelter and forge run only with an assigned dwarf: click the building, then "Assign". That dwarf stops digging. A bubble marks buildings nobody runs.
+- Workplaces run only with an assigned dwarf. A finished one takes a dwarf by itself while more than three are free; otherwise click it, then "Assign". That dwarf stops digging and helps out only while the workplace has nothing to do. A bubble marks buildings nobody runs.
 - The generator guarantees enough reachable ore for every next pick.
 - Cancel tool: removes sites (full refund); a direct click also removes finished buildings (half refund).
 
 ### What M2b contains
-- **Veins.** 44 large deposits (coal, iron, gold, crystal) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it.
-- **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It yields exactly what lies in these cells (about 14 coal, 12 iron ore, 8 gold or 4 crystal per cell). Then it is empty and its dwarf is free again.
+- **Veins.** 53 large deposits (coal, iron, gold, crystal, sulphur) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it.
+- **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It yields exactly what lies in these cells (about 56 coal, 48 iron ore, 48 sulphur, 32 gold or 16 crystal per cell), one batch every 10 seconds. Then it is empty and its dwarf is free again.
 - **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
-- **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered. The dwarves of smelter, sawmill, stonecutter and workshop fetch their input there.
+- **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered.
 - **Keep.** Three expansions, paid with stone, blocks, gold, iron and crystal. Each adds 30 storage per resource and 2 beds. The last one completes the mountain; you can keep playing.
 - **Saved games.** One manual save and one autosave (every 2 minutes and on quitting) in `user://`. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
 
@@ -103,9 +104,9 @@ Each mission caps the tech level.
 | Building | Cells | Cost | Effect |
 |---|---|---|---|
 | Giant mushrooms | 3x3 | 15 stone | 4 wood per harvest |
-| Sawmill | 3x2 | 20 stone | 1 wood = 2 beams |
-| Stonecutter | 3x2 | 15 stone, 4 beams | 2 stone = 1 block, 3 stone = 1 boulder. Leaves 20 stone in store |
-| Workshop | 3x2 | 6 beams, 4 blocks | 1 beam + 1 iron = 1 gear or 12 bolts. Leaves 10 iron in store |
+| Sawmill | 3x2 | 20 stone | 2 wood = 2 beams |
+| Stonecutter | 3x2 | 15 stone, 4 beams | 2 stone = 1 block or 1 boulder. Leaves 20 stone in store |
+| Workshop | 3x2 | 6 beams, 4 blocks | 2 beams + 2 iron = 1 gear or 16 bolts. Leaves 10 iron in store |
 
 - **Products.** Stonecutter and workshop make whatever is scarcest. Click the building to fix one product. Production stops at 60 beams, 48 blocks, 8 boulders, 8 gears and 48 bolts. Recipes are data in `Building.RECIPES`.
 - **Two more traps**, also in 2x2 chambers behind the crust:
@@ -117,6 +118,31 @@ Each mission caps the tech level.
 
 - The forge still makes bolts from iron and coal, for the time before the workshop. The workshop gets more out of the iron.
 - Saved games from before M3b load and get 10 beams.
+
+### What M3c contains
+- **Carriers.** Craftsmen stay at their place. Finished goods pile up beside it, and free dwarves carry them to a storage and bring new input. While there is something to dig, at most half of the free dwarves carry. If nobody comes, the craftsman goes.
+- **Off duty.** Dwarves without a task stroll to houses, farms and storages and have a drink. They take new orders at once.
+- **One pick per dwarf.** Every order at the forge makes one pick (iron: 2 iron, 2 stone; steel: 2 iron, 3 coal; crystal: 2 iron, 2 crystal). Diggers fetch theirs first. Each tier makes its owner 25 % faster at digging and mining, and only they can dig the harder rock. Pick and helmet show the tier.
+- **Professions.** Every profession has its own hat, tool and clothes (`Dwarf.JOBS`).
+- **Build tree.** The build menu shows who supplies whom. The number at a line says how many suppliers keep one consumer busy, usually two. It turns green or red once the consumer stands, depending on whether the running workplaces make enough.
+- **New chains**, 3x2 cells each:
+
+| Building | Cost | Effect |
+|---|---|---|
+| Pitch cooker | 20 stone, 4 beams | 2 wood + 1 coal = 2 pitch |
+| Powder mill | 4 beams, 4 blocks | 2 sulphur + 1 coal = 2 powder |
+
+- **New traps**, in 2x2 chambers behind the crust:
+
+| Trap | Cost | Ammunition | Effect |
+|---|---|---|---|
+| Pitch spout | 10 stone, 4 beams, 2 iron | 3 pitch per load, holds 12 | Covers 7 cells of path for 14 seconds. Elves in it walk at 40 % speed |
+| Blast chamber | 4 blocks, 4 iron | 2 powder per shot, holds 8 | 45 damage within 3 cells, less at the edge |
+| Crystal beam | 4 blocks, 2 gears, 3 crystal | 1 crystal per 6 seconds, holds 6 | 9 damage per second to the elf closest to the keep, 12 cells reach, needs free sight |
+
+- **Fire.** A blast or a crystal beam lights pitch. It burns for 6 seconds and does 5 damage per second to everybody in it.
+- **Special elves.** Druids (from wave 5) heal the elves around them. Blade dancers (wave 6) are fast and leap over rocks, boulders and trapdoors. Ironclads (wave 7) take half damage from bolts, arrows, swords and rocks, full damage from powder, fire, crystal and trapdoors. Point at an elf to read this in the game.
+- Saved games from before M3c load: every dwarf keeps the pick the colony had, veins last four times longer, and sulphur is added to undug rock.
 
 - Numbers are constants at the top of `src/raid.gd`, `src/elf.gd` and `src/building.gd`.
 
@@ -130,7 +156,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Left click in build mode | Build, then back to digging. Hold Shift to keep building. On rock or sky: just back to digging |
 | Right click | Back to digging |
 | Click a building | Select it: assign or release its dwarf, product, bolts, refill |
-| E / B / X | Tool: dig / build / cancel |
+| E / B / X | Tool: dig / build / cancel. B again closes the build tree |
 | Esc | Back to digging; again: menu |
 | F5 | Save |
 | Right or middle drag, WASD, arrows | Pan; the view stops at the edges of the mountain |
@@ -155,7 +181,8 @@ src/dispatcher.gd      Hands tasks to the nearest dwarf
 src/dwarf.gd           Worker AI, puppet built from painted parts
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
-src/hud.gd             Painted UI: resources, tools, build menu
+src/hud.gd             Painted UI: resources, tools, panels
+src/build_tree.gd      Build menu: buildings as a tree of suppliers and consumers
 src/menu.gd            Start, pause, victory and defeat menu
 src/save_game.gd       Reads and writes saved games
 shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark, a=seen)

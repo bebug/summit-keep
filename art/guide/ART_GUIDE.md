@@ -26,7 +26,7 @@ One tile covers 16 x 16 cells and **must repeat seamlessly on all four sides**.
 | tunnel | Back wall of dug tunnels. Keep contrast low, dwarves stand in front of it |
 | cave | Back wall of the open cave |
 | grass | Turf on the crust, only a thin strip is visible |
-| ore | Transparent, four quarters of 512 px: coal, iron / gold, crystal. Each covers one cell. The game mirrors them |
+| ore | Transparent, four quarters of 512 px: coal, iron / gold, crystal. Each covers one cell. The game mirrors them and tints the gold for sulphur |
 
 ## Sky: `art/sky/`
 
@@ -44,7 +44,7 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 
 | File | Size | What |
 |---|---|---|
-| storage, house, smelter, forge, sawmill, stonecutter, workshop | 448 x 320 | Finished rooms, fires out. Flames, smoke and glow come from the game |
+| storage, house, smelter, forge, sawmill, stonecutter, workshop, quarry, pitch, powder | 448 x 320 | Finished rooms, fires out. Flames, smoke and glow come from the game |
 | farm | 576 x 320 | Empty beds, mushrooms are placed by the game |
 | grove | 448 x 448 | Cave for giant mushrooms with chopping block, mushrooms are placed by the game |
 | giant | 288 x 480 | Fully grown giant mushroom, the game scales it from the foot of the stem |
@@ -62,7 +62,7 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 | ladder | 256 x 256 | One cell, repeats **top to bottom** |
 | beam | 256 x 128 | Wooden floor, one cell, repeats **left to right**. Dwarves walk on its upper edge |
 | brace | 224 x 224 | Slanted support at the end of a floor, rock on the left. The game mirrors it |
-| rockfall, thrower, roller | 320 x 320 | Traps, 2 x 2 cells, floor line 32 px above the bottom edge. They aim to the left |
+| rockfall, thrower, roller, spout, blast, prism | 320 x 320 | Traps, 2 x 2 cells, floor line 32 px above the bottom edge. They aim to the left |
 | trapdoor | 320 x 320 | Winch below the hatch, 2 x 2 cells, same floor line |
 | hatch, hatch_open | 448 x 160, 448 x 320 | The hatch in the path, closed and open. The ground is 64 px below the top edge |
 | embrasure | 320 x 320 | Opening in the crust, centred |
@@ -73,28 +73,35 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 
 ## Dwarf: `art/sprites/dwarf/`, 448 x 448 each
 
-A puppet from twelve parts. All share the same canvas: stack them as layers and the parts fit together.
+A puppet built from layers. All share the same canvas: stack them as layers and the parts fit together.
 The dwarf faces right; the game mirrors, tints and moves the parts.
 
-Stacking order, back to front: leg_back, leg_front, load, basket, tunic, belt, head, beard, pickaxe or hammer, sleeve, hand.
+Stacking order, back to front: leg_back, leg_front, load, basket, tunic, apron, belt, head, hat, beard, tool, sleeve, hand.
 
 | Part | Note |
 |---|---|
 | tunic, sleeve, beard | **Paint in light grey**, every dwarf gets their own colours |
+| head | Bare head, a hat always covers its top |
+| hat_digger | **Paint the metal in light grey**, tinted by the pick: leather, iron, steel, crystal |
+| hat_mine, hat_quarry, hat_farm, hat_grove, hat_sawmill, hat_stonecutter, hat_smelter, hat_forge, hat_workshop, hat_thrower, hat_pitch, hat_powder | One per profession, named after the workplace. Must be recognisable at 32 px |
+| apron | Over the tunic. **Paint in light grey**, tinted by the profession |
+| pickaxe_0, pickaxe, pickaxe_2, pickaxe_3 | Stone, iron, steel and crystal pick |
+| axe, hoe, saw, tongs, wrench, ladle, mug | Other tools, held at x 309, y 246 |
 | basket, load | On the back when the dwarf carries something. **Paint load in light grey**, it is tinted by the goods |
-| sleeve, hand, pickaxe, hammer | Turn around the shoulder at x 224, y 246 |
+| sleeve, hand, all tools | Turn around the shoulder at x 224, y 246 |
 | leg_back, leg_front | Turn around the hip at x 194 / 251, y 317. Paint a little beyond the joint so that no gap opens |
 
 ## Elf: `art/sprites/elf/`, 448 x 504 each
 
-Works like the dwarf, seven parts on one canvas, facing right.
+Works like the dwarf, facing right.
 
 Stacking order, back to front: leg (used twice), body, head, helmet, spear, arm, shield. Scouts wear no helmet and no shield.
+Druids: hood, staff. Blade dancers: band, two blades. Ironclads: visor, spear, tower.
 
 | Part | Note |
 |---|---|
 | body, arm | **Paint in light grey**, tinted by the kind of elf |
-| arm, spear | Turn around the shoulder at x 196, y 216. The hand holds the spear at x 283 |
+| arm, spear, staff, blade | Turn around the shoulder at x 196, y 216. The hand holds the spear at x 283 |
 | leg | Turns around the hip at x 196, y 322 |
 
 ## Human: `art/sprites/human/`, 448 x 504 each
@@ -115,7 +122,7 @@ Stacking order, back to front: leg (used twice), body, head, sword, arm. Archers
 |---|---|---|
 | panel | 384 x 160 | Background of all boxes. **Keep this exact size**: the game stretches it between its corners (14 px) |
 | button, button_hover, button_on | 192 x 80 | Normal, mouse over, active. **Keep this exact size**, same corners. Dark text must stay readable |
-| stone, coal, iron_ore, iron, gold, crystal, food, bolts, wood, beams, blocks, boulders, gears | 128 x 128 | Resource icons, shown at 30 px |
+| stone, coal, iron_ore, iron, gold, crystal, food, bolts, wood, beams, blocks, boulders, gears, sulphur, pitch, powder | 128 x 128 | Resource icons, shown at 30 px |
 | heart | 128 x 128 | Hit points of the keep, shown at 30 px |
 | dig, build, cancel, menu, horn | 128 x 128 | Tool icons, shown at 42 px |
 

@@ -4,7 +4,7 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
 
 var main: Node
 var world: World
@@ -66,11 +66,14 @@ func _aim(type: String, r: Rect2i) -> void:
 		return
 	var from := (Vector2(e["cell"]) + Vector2(0.5, 0.5)) * World.CELL
 	Art.put(self, "embrasure", from)
-	if type == "thrower":
-		draw_circle(from, Raid.BOLT_RANGE * World.CELL, Color(1.0, 0.8, 0.3, 0.10))
-		draw_arc(from, Raid.BOLT_RANGE * World.CELL, 0, TAU, 64, Color(1.0, 0.8, 0.3, 0.7), 1.5)
+	var round: float = {"thrower": Raid.BOLT_RANGE, "blast": Raid.BLAST_REACH, "prism": Raid.PRISM_RANGE}.get(type, 0.0)
+	if round > 0.0:
+		if type == "blast":
+			from = raid.at(e["s"]) * World.CELL
+		draw_circle(from, round * World.CELL, Color(1.0, 0.8, 0.3, 0.10))
+		draw_arc(from, round * World.CELL, 0, TAU, 64, Color(1.0, 0.8, 0.3, 0.7), 1.5)
 	else:
-		var reach := Raid.ROLL_REACH if type == "roller" else Raid.ROCK_REACH
+		var reach := Raid.ROLL_REACH if type == "roller" else (Raid.PITCH_LONG if type == "spout" else Raid.ROCK_REACH)
 		for k in 24:
 			var a: float = e["s"] - k * reach / 24.0
 			if a > 0.0:
@@ -117,11 +120,21 @@ func _life(type: String, b: Building) -> void:
 			if b:
 				draw_circle(Vector2(0, 3.2), 2.6, INK)
 				draw_circle(Vector2(0, 3.2), 1.8, Color(0.45, 0.85, 0.35) if b.ammo > 0 else Color(0.95, 0.3, 0.2))
-		"rockfall", "thrower", "roller":
+		"rockfall", "thrower", "roller", "spout", "blast", "prism":
+			if type == "prism" and (b == null or b.ammo > 0 or b.reload > 0.0):
+				Art.put_glow(self, Vector2(0.4, -18.4), 20.0 + 3.0 * sin(t * 2.0), Color(0.4, 0.95, 1.0, 0.7 if b and b.beam_at else 0.3))
 			if b:
 				var full: float = float(b.ammo) / Building.AMMO[type]["cap"]
 				draw_rect(Rect2(-13, 1.5, 26, 3), INK)
 				draw_rect(Rect2(-12.4, 2.1, 24.8 * full, 1.8), Color(1.0, 0.78, 0.3) if full > 0.2 else Color(0.95, 0.3, 0.2))
+		"pitch":
+			if b and b.stock > 0:
+				Art.put_glow(self, Vector2(-4, -3), 24.0, Color(1.0, 0.5, 0.18, 0.5))
+				for x in [-7.5, -0.5, -4.0]:
+					Art.put_flame(self, Vector2(x, -1.8), 0.4 if x != -4.0 else 0.55, t + x)
+				for k in 3:
+					var u := fmod(t * 0.9 + k * 0.37, 1.0)
+					draw_circle(Vector2(-8.0 + k * 4.0, -15.0 - u * 1.6), 1.5 * sin(u * PI), Color(0.32, 0.26, 0.36))
 		"smelter":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(0, -8), 30.0, Color(1.0, 0.5, 0.18, 0.55))

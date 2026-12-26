@@ -21,6 +21,10 @@ const TYPES := {
 		"tip": "An assigned dwarf cuts 2 stone into a block or a boulder.\nAlways leaves 20 stone in the storage."},
 	"workshop": {"name": "Workshop", "size": Vector2i(3, 2), "cost": {"beams": 6, "blocks": 4}, "time": 10.0,
 		"tip": "An assigned dwarf turns 2 beams and 2 iron into a gear or into 16 bolts.\nAlways leaves 10 iron in the storage."},
+	"pitch": {"name": "Pitch cooker", "size": Vector2i(3, 2), "cost": {"stone": 20, "beams": 4}, "time": 10.0,
+		"tip": "An assigned dwarf boils 2 wood over 1 coal into 2 pitch."},
+	"powder": {"name": "Powder mill", "size": Vector2i(3, 2), "cost": {"beams": 4, "blocks": 4}, "time": 10.0,
+		"tip": "An assigned dwarf grinds 2 sulphur and 1 coal into 2 powder."},
 	"smelter": {"name": "Smelter", "size": Vector2i(3, 2), "cost": {"stone": 25}, "time": 10.0,
 		"tip": "An assigned dwarf turns 2 iron ore and 1 coal into 1 iron."},
 	"forge": {"name": "Forge", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 10.0,
@@ -33,14 +37,21 @@ const TYPES := {
 		"tip": "Sends one big boulder down the path. It hits every elf on its way. Works on its own.\nMust touch the outer crust at the top of a long slope. Needs boulders from the stonecutter."},
 	"trapdoor": {"name": "Trapdoor", "size": Vector2i(2, 2), "cost": {"beams": 6, "gears": 2}, "time": 10.0,
 		"tip": "Opens under the elves and drops them onto spikes. Needs no ammunition, a dwarf winds it up again.\nMust stand right below the path, with only the outer crust between."},
+	"spout": {"name": "Pitch spout", "size": Vector2i(2, 2), "cost": {"stone": 10, "beams": 4, "iron": 2}, "time": 10.0,
+		"tip": "Pours pitch over the path below. Elves in it are slow, and a blast or a crystal beam sets it on fire.\nMust touch the outer crust beside the path. Needs pitch."},
+	"blast": {"name": "Blast chamber", "size": Vector2i(2, 2), "cost": {"blocks": 4, "iron": 4}, "time": 10.0,
+		"tip": "Blows up everything within 3 cells of its opening, armour or not. Lights pitch.\nMust touch the outer crust beside the path. Needs powder."},
+	"prism": {"name": "Crystal beam", "size": Vector2i(2, 2), "cost": {"blocks": 4, "gears": 2, "crystal": 3}, "time": 12.0,
+		"tip": "Burns the first elf in sight, up to 12 cells away, armour or not. Lights pitch. Works on its own.\nMust touch the outer crust beside the path. One crystal lasts 6 seconds."},
 	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
 	"keep": {"name": "Keep", "size": Vector2i(1, 1), "cost": {}, "time": 30.0, "tip": ""},
 }
 const ORDER := ["storage", "house", "farm", "quarry", "mine", "smelter", "forge"]
-const CRAFT := ["grove", "sawmill", "stonecutter", "workshop"]
-const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor"]
+const CRAFT := ["grove", "sawmill", "stonecutter", "workshop", "pitch", "powder"]
+const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor", "spout", "blast", "prism"]
 ## What a trap shoots with: goods, room for how many, use per shot.
-const AMMO := {"rockfall": {"res": "stone", "cap": 16, "shot": 2}, "thrower": {"res": "bolts", "cap": 24, "shot": 1}, "roller": {"res": "boulders", "cap": 4, "shot": 1}}
+const AMMO := {"rockfall": {"res": "stone", "cap": 16, "shot": 2}, "thrower": {"res": "bolts", "cap": 24, "shot": 1}, "roller": {"res": "boulders", "cap": 4, "shot": 1},
+	"spout": {"res": "pitch", "cap": 12, "shot": 3}, "blast": {"res": "powder", "cap": 8, "shot": 2}, "prism": {"res": "crystal", "cap": 6, "shot": 1}}
 const ARM_TIME := 6.0  ## to wind up a trapdoor
 const BOLT_COST := {"iron": 1, "coal": 1}
 const BOLT_BATCH := 8
@@ -52,12 +63,14 @@ const RECIPES := {
 	"smelter": [{"in": {"iron_ore": 2, "coal": 1}, "out": {"iron": 1}}],
 	"sawmill": [{"in": {"wood": 2}, "out": {"beams": 2}}],
 	"stonecutter": [{"in": {"stone": 2}, "out": {"blocks": 1}}, {"in": {"stone": 2}, "out": {"boulders": 1}}],
+	"pitch": [{"in": {"wood": 2, "coal": 1}, "out": {"pitch": 2}}],
+	"powder": [{"in": {"sulphur": 2, "coal": 1}, "out": {"powder": 2}}],
 	"workshop": [{"in": {"beams": 2, "iron": 2}, "out": {"gears": 1}}, {"in": {"beams": 2, "iron": 2}, "out": {"bolts": 16}}],
 }
 ## Workplaces that need no input and never run out.
 const GROWS := {"farm": {"food": 4}, "grove": {"wood": 4}, "quarry": {"stone": 2}}
 ## Production stops at this much in store, below the general limit.
-const STOCK := {"beams": 60, "blocks": 48, "boulders": 8, "gears": 8, "bolts": BOLT_STOCK}
+const STOCK := {"beams": 60, "blocks": 48, "boulders": 8, "gears": 8, "bolts": BOLT_STOCK, "pitch": 24, "powder": 24}
 ## Recipes leave this much in store for other uses.
 const RESERVE := {"stone": 20, "iron": 10}
 ## Room that one unit takes in the basket, if not 1.
@@ -65,10 +78,10 @@ const WEIGHT := {"boulders": 2}
 ## Seconds per batch. Buildings listed here need an assigned dwarf. Together with the recipes
 ## these give the balance of the build tree: about two suppliers for each consumer.
 const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
-	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0}
+	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0, "pitch": 5.0, "powder": 5.0}
 const TRIP := 3  ## batches a dwarf brings at once
 const OUT_CAP := 16  ## work stops when so many goods lie at the workplace
-const MINE_YIELD := [0, 2, 2, 1, 1]  ## units per batch, by ore kind
+const MINE_YIELD := [0, 2, 2, 1, 1, 2]  ## units per batch, by ore kind
 ## Price of one pick for one dwarf: iron, steel, crystal.
 const PICK_COST := [{}, {"iron": 2, "stone": 2}, {"iron": 2, "coal": 3}, {"iron": 2, "crystal": 2}]
 ## Stages of the keep. Reaching the last one completes the mountain.
@@ -97,6 +110,7 @@ var exit_s := -1.0  ## where on the elf path it is
 var supplier: Dwarf  ## who is fetching ammunition or input
 var refill := true  ## trap: dwarves bring ammunition
 var bolts_on := false  ## forge: make bolts while no pick is ordered
+var beam_at: Elf  ## crystal beam: who it burns right now
 var spent := false  ## mine: the vein is empty
 var builder: Dwarf  ## who is putting it up right now
 var worker: Dwarf  ## who is assigned to run it

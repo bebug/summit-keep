@@ -55,7 +55,7 @@ bool sky_at(sampler2D tx, vec2 c) {
 
 const int GRASS = 8;
 const int ORE = 9;
-const vec3 VEIN[5] = { vec3(0.0), vec3(0.10, 0.09, 0.13), vec3(0.62, 0.27, 0.13), vec3(0.95, 0.66, 0.16), vec3(0.22, 0.68, 0.80) };
+const vec3 VEIN[6] = { vec3(0.0), vec3(0.10, 0.09, 0.13), vec3(0.62, 0.27, 0.13), vec3(0.95, 0.66, 0.16), vec3(0.22, 0.68, 0.80), vec3(0.56, 0.78, 0.12) };
 const float TILE = 16.0;  // cells per painted tile
 
 // Rock types 1..8 use the layers 0..7.
@@ -69,8 +69,12 @@ vec4 lumps(sampler2DArray tx, int kind, vec2 q, vec2 dx, vec2 dy) {
 	vec2 f = q - cp;
 	if (h21(cp + 3.0) > 0.5) f.x = 1.0 - f.x;
 	if (h21(cp + 5.0) > 0.5 && kind != 4) f.y = 1.0 - f.y;
+	bool sulphur = kind == 5;  // painted like gold, but pale and greenish
+	if (sulphur) kind = 3;
 	vec2 quarter = vec2(float((kind - 1) % 2), float((kind - 1) / 2));
-	return textureGrad(tx, vec3((quarter + clamp(f, 0.01, 0.99)) * 0.5, float(ORE)), dx * 0.5, dy * 0.5);
+	vec4 c = textureGrad(tx, vec3((quarter + clamp(f, 0.01, 0.99)) * 0.5, float(ORE)), dx * 0.5, dy * 0.5);
+	if (sulphur) c.rgb = vec3(0.80, 1.06, 0.26) * dot(c.rgb, vec3(0.4, 0.5, 0.1)) * 1.1;
+	return c;
 }
 
 void fragment() {
@@ -180,7 +184,7 @@ void fragment() {
 			base = mix(base, VEIN[kind] * (0.55 + dot(base, vec3(0.8))), band * (0.35 + 0.5 * streak));
 			if (vc.r == 7 && vc.g > 0) {
 				vec4 lump = lumps(art, vc.g, q, px, py);
-				float glint = vc.g >= 3 ? 1.1 + 0.18 * sin(TIME * 2.2 + floor(q.x) * 1.7 + floor(q.y)) : 1.0;
+				float glint = vc.g == 3 || vc.g == 4 ? 1.1 + 0.18 * sin(TIME * 2.2 + floor(q.x) * 1.7 + floor(q.y)) : 1.0;
 				base = mix(base, base * 0.5, smoothstep(0.0, 0.6, lump.a));
 				base = mix(base, lump.rgb * glint, lump.a);
 			}

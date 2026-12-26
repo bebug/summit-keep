@@ -41,5 +41,5 @@ Each mission caps the tech level.
 ## Milestones
 - M1 terrain, rendering, camera, dig designation, dwarves  <- current
 - M2 rooms/buildings, economy chain, pick research, save/load
-- M3 elves, waves, path, embrasure traps, keep HP, win/lose (M3a and M3b done, see README)
+- M3 elves, waves, path, embrasure traps, keep HP, win/lose (M3a to M3c done, see README)
 - M4 mission select, 2-flank map, balance, sound, Windows export

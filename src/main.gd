@@ -29,7 +29,7 @@ var cam: Camera2D
 var hud: Hud
 var overlay: Node2D
 var dwarves: Array = []
-var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "food": 0,
+var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "sulphur": 0, "food": 0, "pitch": 0, "powder": 0,
 	"beams": 10, "blocks": 0, "iron": 0, "gears": 0, "boulders": 0, "bolts": 0}
 ## The best pick of all dwarves. Setting it hands one to everybody.
 var pick_tier: int:
@@ -596,7 +596,11 @@ func order_repair() -> void:
 func wave_started() -> void:
 	if playing and args.is_empty():
 		save_game(SaveGame.AUTO)
-	hud.flash("The elves are coming! Wave %d" % raid.wave)
+	var text := "The elves are coming! Wave %d" % raid.wave
+	for kind: String in Elf.KINDS:
+		if Elf.KINDS[kind].get("first", 0) == raid.wave:
+			text += "\n" + Elf.KINDS[kind]["hint"]
+	hud.flash(text)
 
 
 func wave_over(gold: int) -> void:
@@ -868,7 +872,7 @@ func _building_info(b: Building) -> String:
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
 		"trapdoor":
 			s = "Ready" if b.ammo > 0 else ("Waits for a dwarf to wind it up" if b.refill else "Not wound up")
-		"rockfall", "thrower", "roller":
+		"rockfall", "thrower", "roller", "spout", "blast", "prism":
 			s = "%s: %d/%d" % [Hud.RES_LABEL[Building.AMMO[b.type]["res"]], b.ammo, Building.AMMO[b.type]["cap"]]
 			if b.ammo < Building.AMMO[b.type]["shot"]:
 				s += "  -  out of ammunition"
@@ -903,6 +907,9 @@ func _craft_info(b: Building) -> String:
 
 
 func _cell_info(c: Vector2i) -> String:
+	var e := raid.elf_at(c)
+	if e:
+		return "%s, %d of %d health\n%s" % [Elf.KINDS[e.kind]["name"], ceili(e.hp), ceili(e.max_hp), Elf.KINDS[e.kind].get("hint", "")]
 	if not world.inb(c.x, c.y):
 		return ""
 	if world.occupied.has(c):
