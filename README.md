@@ -152,6 +152,16 @@ Each mission caps the tech level.
   - Gas blows up 3 seconds after the breakthrough. It breaks every rock within 3.6 cells, however hard, knocks dwarves out for 25 seconds and turns buildings back into sites. Rock that carries a building holds.
   - Old halls are ready rooms of 7 x 3 cells with goods left behind, or with a hermit who joins the clan and brings a good pick.
 
+- **Fare.** Every dwarf eats about every 200 seconds at the nearest storage: a warm meal if there is one, with beer if there is any, otherwise raw mushrooms. Without food they get hungry, walk slowly and work at half speed. Nobody starves.
+
+| Building | Cost | Effect |
+|---|---|---|
+| Kitchen | 20 stone, 1 iron | 2 food + 1 coal = 3 meals |
+| Brewery | 6 beams, 4 blocks, 2 iron | 2 food + 1 wood = 2 beer |
+
+  - Smiths, mechanics, powder makers and diggers in basalt need warm meals, diggers in deep stone also beer. Otherwise they work at half speed. Beer makes everything 15 % quicker.
+  - A new game starts with 20 food. New dwarves move in when there is enough food for the others too.
+
 - Numbers are constants at the top of `src/raid.gd`, `src/elf.gd` and `src/building.gd`.
 
 Not yet verified: mouse feel, balance with real players (only with a scripted one).

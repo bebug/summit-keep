@@ -24,6 +24,7 @@ const ORE_SULPHUR := 5
 const ROCK_NAME := ["Sky", "Mantle rock", "Soil", "Limestone", "Granite", "Basalt", "Deep stone", "Tunnel"]
 const DIG_TIME := [0.0, 0.0, 1.4, 2.6, 4.2, 6.0, 8.5, 0.0]
 const PICK_TIER := [0, 99, 0, 0, 1, 2, 3, 0]
+const DIG_FARE := [0, 0, 1, 1, 1, 2, 3, 1]  ## see Dwarf.FARE
 const PICK_NAME := ["Stone pick", "Iron pick", "Steel pick", "Crystal pick"]
 const ORE_NAME := ["", "Coal", "Iron ore", "Gold", "Crystal", "Sulphur"]
 const ORE_KEY := ["", "coal", "iron_ore", "gold", "crystal", "sulphur"]
@@ -92,7 +93,7 @@ const WATER_FILL := 2.4  ## per cell of the pocket; one unit fills a cell
 const WATER_STEP := 0.1
 const SEEP := 0.0008  ## lost per step and cell
 const DEEP_WATER := 0.4  ## slows dwarves and stops work
-const LOOT := [{"gold": 25, "gears": 2}, {"beams": 24, "blocks": 12}, {"bolts": 24, "powder": 8}, {"food": 40, "gold": 10}, {}]  ## {} is a hermit
+const LOOT := [{"gold": 25, "gears": 2}, {"beams": 24, "blocks": 12}, {"bolts": 24, "powder": 8}, {"food": 40, "gold": 10}, {}, {"meals": 20, "beer": 20}]  ## {} is a hermit
 
 var cell := PackedByteArray()
 var pockets := []  ## each: kind, cells, known, open, loot

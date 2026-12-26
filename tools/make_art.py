@@ -616,6 +616,65 @@ def b_powder(rng):
     return s.finish(rng, 0.8, rough=0.25)
 
 
+def b_kitchen(rng):
+    """Stove with a soup pot, a table with bowls and strings of mushrooms. The game adds the fire."""
+    s = building()
+    niche(s, 41, 28)
+    s.tone(s.circle(-8, -8, 13), rgb("ff9a44"), 0.28, 10)
+    s.add(s.box(-17.6, -9.6, 17, 9.6, 0.8), STONE * 0.92, bevel=1.5, shadow=1)
+    s.add(s.box(-18.6, -11.2, 19, 2.2, 0.5), STONE_D * 1.15, bevel=0.9, shadow=0.6)
+    s.add(s.box(-12.6, -7.4, 7.4, 6.4, 1.6), rgb("241820"), bevel=0.8, amount=0.3)
+    s.add(s.poly([(-14.4, -19.4), (-2.6, -19.4), (-3.4, -12.6), (-5, -11.2), (-12, -11.2), (-13.6, -12.6)]) - 0.3, rgb("b8683a"), bevel=2.2, shadow=0.9)
+    s.add(s.ellipse(-8.5, -19.4, 6.2, 1.3), rgb("d88a50"), bevel=0.6)
+    s.add(s.ellipse(-8.5, -19.5, 5.0, 0.8), rgb("f0c878"), bevel=0.4)
+    s.add(s.line(-5.6, -19.4, -2.2, -25, 0.6), WOOD, bevel=0.5, shadow=0.5)
+    s.add(s.box(3, -8.4, 16.4, 1.8, 0.4), WOOD, bevel=1, shadow=1)
+    for x in (4.6, 17.4):
+        s.add(s.box(x - 0.8, -6.8, 1.6, 6.8, 0.3), WOOD_D, bevel=0.7)
+    for x, c in [(6.6, "d8d0c0"), (11.4, "d8d0c0"), (16, "c98a5a")]:
+        s.add(s.poly([(x - 2, -10.6), (x + 2, -10.6), (x + 1.1, -8.5), (x - 1.1, -8.5)]) - 0.15, rgb(c), bevel=0.8, shadow=0.4)
+        s.add(s.ellipse(x, -10.7, 1.9, 0.5), rgb("e8b060"), bevel=0.3)
+    s.add(s.line(2.6, -24.4, 17.6, -21.6, 0.3), WOOD_D, bevel=0.3)
+    for k, c in enumerate(["d8503c", "e8d8b8", "d8503c", "5a9ac8", "e8d8b8"]):
+        x, y = 4.6 + k * 2.8, -23.2 + k * 0.5
+        s.add(s.box(x - 0.4, y, 0.8, 2.6, 0.2), rgb("f2e4c8"), bevel=0.4)
+        s.add(s.ellipse(x, y + 0.2, 1.5, 1.1), rgb(c), bevel=0.8, shadow=0.4)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_brewery(rng):
+    """Copper still, big casks and a row of mugs."""
+    s = building()
+    niche(s, 41, 28)
+    s.tone(s.circle(-9, -10, 12), rgb("ffb050"), 0.18, 10)
+    copper = rgb("d07a3e")
+    s.add(s.box(-17, -3.4, 14, 3.4, 0.5), STONE_D * 1.15, bevel=1.1, shadow=0.7)
+    s.add(s.ellipse(-10, -8.6, 7.0, 6.0), copper, bevel=3.4, shadow=1.1)
+    s.add(np.abs(s.ellipse(-10, -8.6, 7.0, 2.2)) - 0.3, copper * 0.7, bevel=0.3, amount=0.3)
+    s.add(s.poly([(-12.6, -13.6), (-7.4, -13.6), (-8.8, -18.6), (-11.2, -18.6)]) - 0.2, copper * 1.06, bevel=1.4, shadow=0.5)
+    for a, b in [((-10, -18.8), (-7.4, -21.2)), ((-7.4, -21.2), (-1.4, -18.6)), ((-1.4, -18.6), (-1.4, -6.2))]:
+        s.add(s.line(*a, *b, 0.9), copper * 1.1, bevel=0.8, shadow=0.5)
+    for x, y, r in [(5.6, -5.4, 5.2), (15.4, -5.4, 5.0), (10.6, -14.2, 4.8)]:
+        s.add(s.circle(x, y, r), WOOD_D, bevel=2, shadow=1)
+        s.add(s.circle(x, y, r * 0.8), WOOD * 1.05, bevel=1.4)
+        s.add(np.abs(s.circle(x, y, r * 0.9)) - 0.35, GOLD * 0.75, bevel=0.4)
+        s.add(s.circle(x, y + r * 0.45, 0.8), WOOD_D * 0.7, bevel=0.5)
+    s.add(s.box(5.2, -2.2, 0.9, 2.0, 0.2), GOLD, bevel=0.5)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
+def b_hungry(rng):
+    """Thought bubble with an empty bowl, shown over hungry dwarves. Origin at its tip."""
+    s = Sheet(16, 18, 8, 17, 8)
+    white = rgb("fff8ea")
+    s.add(s.circle(0, -1.4, 0.9), white, bevel=0.5)
+    s.add(s.circle(0.8, -3.6, 1.2), white, bevel=0.6)
+    s.add(s.ellipse(0, -10, 6.8, 5.6), white, bevel=1.6, shadow=0.6)
+    s.add(s.poly([(-4, -10.6), (4, -10.6), (2.4, -6.8), (-2.4, -6.8)]) - 0.2, rgb("b8683a"), bevel=1, shadow=0.4)
+    s.add(s.ellipse(0, -10.7, 3.9, 0.9), rgb("4a2c22"), bevel=0.4, amount=0.4)
+    return s.finish(rng, 0.4, rough=0.08)
+
+
 def b_spout(rng):
     """Tilting kettle that pours pitch to the left. 2 x 2 cells."""
     s = Sheet(40, 40, 20, 36, 8)
@@ -1404,6 +1463,26 @@ def d_hat_powder(rng):
     return s.finish(rng, 0.3, rough=0.1)
 
 
+def d_hat_kitchen(rng):
+    """Tall white cook's hat."""
+    s = dwarf()
+    for x, y, r in [(-2.4, -17.4, 2.5), (3.2, -17.4, 2.5), (0.4, -18.8, 2.9)]:
+        s.add(s.circle(x, y, r), rgb("fbf6ec"), bevel=1.5, shadow=0.3)
+    s.add(s.box(-3.8, -16.4, 8.4, 3.6, 0.5), rgb("f4ecdc"), bevel=1.0, shadow=0.3)
+    return s.finish(rng, 0.3, rough=0.08)
+
+
+def d_hat_brewery(rng):
+    """Green cap with a golden ear of grain."""
+    s = dwarf()
+    dome(s, rgb("3f7a4a"))
+    s.add(s.ellipse(0.6, -13.0, 5.6, 1.0), rgb("2f5e3a"), bevel=0.7)
+    s.add(s.line(-2.4, -13.6, -3.6, -19, 0.3), GOLD * 0.8, bevel=0.3)
+    for k in range(3):
+        s.add(s.ellipse(-3.0 - k * 0.3, -15.8 - k * 1.5, 1.1, 0.8), GOLD, bevel=0.6)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
 def d_apron(rng):
     """Light grey, tinted by the profession."""
     s = dwarf()
@@ -1635,6 +1714,30 @@ def u_food(rng):
     for x, y, r in [(-2.8, -2.6, 1.1), (1.4, -3.9, 0.95), (3.6, -1.2, 0.85)]:
         s.add(s.circle(x, y, r), rgb("fff4d8"), bevel=0.7)
     return s.finish(rng, 0.6, rough=0.15)
+
+
+def u_meals(rng):
+    s = icon()
+    s.add(s.poly([(-6.8, -0.4), (6.8, -0.4), (4.2, 5.4), (2.4, 6.6), (-2.4, 6.6), (-4.2, 5.4)]) - 0.2, rgb("b8683a"), bevel=2.2, shadow=0.8)
+    s.add(s.ellipse(0, -0.4, 6.7, 1.9), rgb("d88a50"), bevel=0.7)
+    s.add(s.ellipse(0, -0.5, 5.6, 1.3), rgb("f4c468"), bevel=0.5)
+    for x, c in [(-2.4, "d8503c"), (1.0, "fff4d8"), (3.0, "d8503c")]:
+        s.add(s.ellipse(x, -0.8, 1.1, 0.7), rgb(c), bevel=0.5)
+    for x in (-2.4, 2.2):
+        s.add(s.line(x, -3.2, x + 0.9, -4.8, 0.5), rgb("fff8ea"), bevel=0.4)
+        s.add(s.line(x + 0.9, -4.8, x, -6.8, 0.4), rgb("fff8ea"), bevel=0.4)
+    return s.finish(rng, 0.55, rough=0.12)
+
+
+def u_beer(rng):
+    s = icon()
+    s.add(np.abs(s.ellipse(4.2, 1.4, 2.7, 3.2)) - 0.75, WOOD_D * 1.1, bevel=0.8, shadow=0.5)
+    s.add(s.box(-5.4, -3.4, 9.6, 10.2, 1.0), WOOD * 1.05, bevel=1.8, shadow=0.7)
+    for y in (-1.2, 3.8):
+        s.add(s.box(-5.7, y, 10.2, 1.3, 0.3), STEEL * 0.85, bevel=0.5)
+    for x, y, r in [(-4.0, -3.8, 2.0), (-0.8, -4.6, 2.5), (2.6, -3.9, 2.1)]:
+        s.add(s.circle(x, y, r), rgb("fff6e0"), bevel=1.3, shadow=0.3)
+    return s.finish(rng, 0.55, rough=0.12)
 
 
 def u_wood(rng):

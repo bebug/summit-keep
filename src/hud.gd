@@ -4,12 +4,13 @@ extends CanvasLayer
 
 const INK := Color(0.16, 0.11, 0.08)
 ## Two rows: what the mountain gives, and what is made of it.
-const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "sulphur", "gold", "crystal", "food", "blocks", "beams", "iron", "gears", "boulders", "bolts", "pitch", "powder"]
-const RES_COLUMNS := 8
+const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "sulphur", "gold", "crystal", "food", "meals", "blocks", "beams", "iron", "gears", "boulders", "bolts", "pitch", "powder", "beer"]
+const RES_COLUMNS := 9
 const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts",
-	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder"}
+	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder", "meals": "Meals", "beer": "Beer"}
+const RES_TIP := {"food": "\nHungry dwarves eat it raw. A new dwarf moves in when enough is left.", "meals": "\nWarm meals from the kitchen. Smiths, mechanics, powder makers and\ndiggers in basalt work at half speed without them.", "beer": "\nGoes with a warm meal. Makes dwarves 15 % quicker and is needed\nto dig deep stone at full speed."}
 const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35),
-	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25), "sulphur": Color(0.80, 0.82, 0.22), "pitch": Color(0.24, 0.18, 0.26), "powder": Color(0.77, 0.23, 0.19)}
+	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25), "sulphur": Color(0.80, 0.82, 0.22), "pitch": Color(0.24, 0.18, 0.26), "powder": Color(0.77, 0.23, 0.19), "meals": Color(0.90, 0.60, 0.30), "beer": Color(0.95, 0.80, 0.42)}
 const FULL := Color(0.72, 0.26, 0.06)  ## no room for more
 
 var main: Node
@@ -94,7 +95,7 @@ func setup(m: Node) -> void:
 	top.add_child(rp)
 	var rh := GridContainer.new()
 	rh.columns = RES_COLUMNS
-	rh.add_theme_constant_override("h_separation", 18)
+	rh.add_theme_constant_override("h_separation", 12)
 	rh.add_theme_constant_override("v_separation", 2)
 	rp.add_child(rh)
 	for k in RES_ORDER:
@@ -206,7 +207,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 	fl.icon = Art.tex("beam")
 	fl.tooltip_text = "Drag it across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side."
 	_add_type_button(fl, "floor")
-	for type in ["storage", "house", "farm"]:
+	for type in ["storage", "house", "farm", "kitchen", "brewery"]:
 		var b := type_button(type)
 		b.custom_minimum_size = Vector2(150, 62)
 		row.add_child(b)
@@ -457,7 +458,7 @@ func refresh(res: Dictionary, st: String, inf: String) -> void:
 	for k in res_labels:
 		res_labels[k].text = "%s %d" % [RES_LABEL[k], res[k]]
 		res_labels[k].add_theme_color_override("font_color", FULL if res[k] >= main.cap() else INK)
-		res_labels[k].get_parent().tooltip_text = "%d of %d. Storages raise the limit." % [res[k], main.cap()]
+		res_labels[k].get_parent().tooltip_text = "%d of %d. Storages raise the limit.%s" % [res[k], main.cap(), RES_TIP.get(k, "")]
 	status.text = st
 	info.text = flash_text if Time.get_ticks_msec() < flash_t else inf
 	_refresh_work_panel()

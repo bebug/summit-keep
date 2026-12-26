@@ -31,7 +31,18 @@ const JOBS := {
 	"thrower": {"name": "Gunner", "tool": "", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},
 	"pitch": {"name": "Pitch cooker", "tool": "ladle", "move": "stir", "tunic": Color(0.34, 0.30, 0.36), "apron": Color(0.70, 0.42, 0.22)},
 	"powder": {"name": "Powder maker", "tool": "ladle", "move": "stir", "tunic": Color(0.56, 0.36, 0.68), "apron": Color(0.92, 0.84, 0.42)},
+	"kitchen": {"name": "Cook", "tool": "ladle", "move": "stir", "tunic": Color(0.92, 0.88, 0.80), "apron": Color(0.98, 0.96, 0.92)},
+	"brewery": {"name": "Brewer", "tool": "ladle", "move": "stir", "tunic": Color(0.72, 0.50, 0.24), "apron": Color(0.46, 0.62, 0.40)},
 }
+
+## How well a dwarf has eaten. Work that needs better fare than this goes at half speed.
+const FARE := ["hungry", "had raw mushrooms", "had a warm meal", "had a warm meal and beer"]
+const MEAL_TIME := 200.0
+const GRACE := 60.0  ## still content this long after the next meal is due
+const EARLY := 120.0
+const POOR := 0.5
+const MERRY := 1.15
+const HUNGRY_STEP := 0.75
 
 const NAMES := ["Grimma", "Torvik", "Baela", "Hodd", "Runa", "Kesk", "Ulla", "Brann", "Sigga", "Dorn"]
 
@@ -71,7 +82,9 @@ var mug := false
 var patience := 0.0
 var idle_t := 0.0
 var supply: Building  ## trap or workplace we fetch goods for
-var errand := ""  ## "flee" from gas
+var fare := 1
+var meal_t := MEAL_TIME * randf_range(0.3, 1.0)  ## seconds until the next meal
+var errand := ""  ## "flee" from gas or "eat"
 var stunned := 0.0  ## seconds until they get up again
 var delivering := false  ## they are in the basket
 
@@ -105,6 +118,9 @@ func _process(dt: float) -> void:
 		if world.supported(cellp):
 			return
 	anim += dt
+	meal_t -= dt
+	if meal_t < -GRACE:
+		fare = 0
 	# the ground may have been dug away under our feet
 	if (state == IDLE or state == WORK) and not world.supported(cellp):
 		_release()
@@ -114,6 +130,8 @@ func _process(dt: float) -> void:
 		IDLE:
 			if pick_from:
 				_fetch_pick()
+			elif _wants_meal() and pack.is_empty():
+				_go_eating()
 			elif at_post():
 				rest_t = 1.0
 				think -= dt
@@ -181,11 +199,11 @@ func _job_valid() -> bool:
 
 
 func is_free() -> bool:
-	return errand == "" and stunned <= 0.0 and not at_post() and supply == null and collecting == null and pick_from == null
+	return errand == "" and stunned <= 0.0 and not _wants_meal() and not at_post() and supply == null and collecting == null and pick_from == null
 
 
 func can_take() -> bool:
-	return (state == IDLE or strolling) and errand == "" and stunned <= 0.0
+	return (state == IDLE or strolling) and not _wants_meal() and errand == "" and stunned <= 0.0
 
 
 ## Takes a dig order (cell index), a construction site, or an errand: ["in" or "out", workplace].
@@ -307,6 +325,30 @@ func stun(secs: float) -> void:
 		state = IDLE
 
 
+## Crews of bolt throwers eat early, because they stay at their post during a wave.
+func _wants_meal() -> bool:
+	if meal_t > EARLY or not game.has_food():
+		return false
+	if home and home.type == "thrower":
+		return not at_post()
+	return meal_t <= 0.0
+
+
+func _go_eating() -> void:
+	var spot: Vector2i = game.nearest_depot(cellp)
+	if spot.x >= 0 and _go(spot):
+		errand = "eat"
+	else:
+		meal_t = 5.0
+
+
+## Speed at work that needs the given fare.
+func effort(need: int) -> float:
+	if fare < need or fare == 0:
+		return POOR
+	return MERRY if fare == 3 else 1.0
+
+
 func _fetch_pick() -> void:
 	if not world.buildings.has(pick_from) or not pick_from.picks.has(pick_new) or not _go(pick_from.work_spot()):
 		pick_from = null
@@ -409,6 +451,10 @@ func _walk(dt: float) -> void:
 		step *= CLIMB_FACTOR
 	if world.depth(cellp) > World.DEEP_WATER:
 		step *= WADE
+	if fare == 0:
+		step *= HUNGRY_STEP
+	elif fare == 3:
+		step *= MERRY
 	if to.x != 0.0:
 		facing = 1 if to.x > 0.0 else -1
 	if to.length() <= step:
@@ -421,8 +467,13 @@ func _walk(dt: float) -> void:
 
 func _start_work() -> void:
 	if errand != "":
+		var hungry := errand == "eat"
 		_release()
 		state = IDLE
+		if hungry:
+			game.feed(self)
+			mug = fare == 3
+			game.dispatch_now = true
 		return
 	if strolling:
 		_release()
@@ -499,7 +550,7 @@ func _work(dt: float) -> void:
 		state = IDLE
 		return
 	if site:
-		site.progress += dt * (dig_speed() if site.built and site.type in ["mine", "quarry"] else 1.0)
+		site.progress += dt * effort(Building.FARE.get(site.type, 1) if site.built else 1) * (dig_speed() if site.built and site.type in ["mine", "quarry"] else 1.0)
 		if not site.built and fmod(anim, 0.42) < dt:
 			game.spawn_chips(position + Vector2(facing * 8.0, -8.0), World.MANTLE, 2)
 		if site.progress >= site.work_need():
@@ -509,7 +560,7 @@ func _work(dt: float) -> void:
 			think = 0.0
 			game.dispatch_now = true
 		return
-	work_t += dt
+	work_t += dt * effort(World.DIG_FARE[world.cell[job]])
 	var x: int = job % World.W
 	var y: int = job / World.W
 	if fmod(anim, 0.42) < dt:
@@ -607,5 +658,9 @@ func _draw() -> void:
 		Art.put_glow(self, Vector2(3.6 * facing, -14.6) + by, 9.0, Color(1.0, 0.86, 0.45, 0.35))
 
 
+	if fare == 0:
+		Art.put(self, "hungry", Vector2(2, -21))
+
+
 func to_save() -> Dictionary:
-	return {"cell": cellp, "look": look, "pack": pack.duplicate(), "tier": tier, "home": world.buildings.find(home)}
+	return {"fare": fare, "meal_t": meal_t, "cell": cellp, "look": look, "pack": pack.duplicate(), "tier": tier, "home": world.buildings.find(home)}

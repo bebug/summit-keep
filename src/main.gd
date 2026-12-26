@@ -32,7 +32,7 @@ var cam: Camera2D
 var hud: Hud
 var overlay: Node2D
 var dwarves: Array = []
-var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "sulphur": 0, "food": 0, "pitch": 0, "powder": 0,
+var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "sulphur": 0, "food": 20, "meals": 0, "beer": 0, "pitch": 0, "powder": 0,
 	"beams": 10, "blocks": 0, "iron": 0, "gears": 0, "boulders": 0, "bolts": 0}
 ## The best pick of all dwarves. Setting it hands one to everybody.
 var pick_tier: int:
@@ -226,6 +226,8 @@ func _restore_colony(d: Dictionary) -> void:
 			o.set_home(world.buildings[s["home"]])
 			o.home.worker = o
 		o.pack = s["pack"]
+		o.fare = s.get("fare", 1)
+		o.meal_t = s.get("meal_t", o.meal_t)
 		o.tier = s.get("tier", d.get("pick_tier", 0))
 
 
@@ -764,6 +766,31 @@ func got_pick(d: Dwarf) -> void:
 	overlay.add_pop(d.position + Vector2(-30, -24), "%s has a %s" % [d.dname, World.PICK_NAME[d.tier].to_lower()], Color(1.0, 0.9, 0.6))
 
 
+## Nobody moves in while the food hardly lasts for those who live here.
+func newcomer_food() -> int:
+	return DWARF_FOOD + dwarves.size() / 2
+
+
+func has_food() -> bool:
+	return res["meals"] > 0 or res["food"] > 0
+
+
+## The dwarf stands at a storage and takes the best there is.
+func feed(d: Dwarf) -> void:
+	if res["meals"] > 0:
+		res["meals"] -= 1
+		d.fare = 2
+		if res["beer"] > 0:
+			res["beer"] -= 1
+			d.fare = 3
+	elif res["food"] > 0:
+		res["food"] -= 1
+		d.fare = 1
+	else:
+		return
+	d.meal_t = Dwarf.MEAL_TIME * randf_range(0.9, 1.1)
+
+
 func _update_colony(dt: float) -> void:
 	dispatch_t -= dt
 	if dispatch_now or dispatch_t <= 0.0:
@@ -771,7 +798,7 @@ func _update_colony(dt: float) -> void:
 		dispatch_t = 0.3
 		_hand_out_picks()
 		Dispatcher.run(world, self, dwarves, res)
-	if dwarves.size() < beds() and res["food"] >= DWARF_FOOD:
+	if dwarves.size() < beds() and res["food"] >= newcomer_food():
 		res["food"] -= DWARF_FOOD
 		_spawn_dwarf()
 		overlay.add_pop(dwarves[-1].position + Vector2(-30, -20), dwarves[-1].dname + " moves in", Color(1.0, 0.9, 0.6))
@@ -959,12 +986,12 @@ func _building_info(b: Building) -> String:
 	if b.needs_worker() and b.worker == null:
 		return b.title() + "\nStands still: click it and assign a dwarf"
 	if Building.RECIPES.has(b.type):
-		return b.title() + "\n" + _craft_info(b)
+		return b.title() + "\n" + _craft_info(b) + _fare_info(b)
 	match b.type:
 		"storage":
 			s = "Limit per resource: %d" % cap()
 		"house":
-			s = "Dwarves %d, beds %d.  Next dwarf: %d food" % [dwarves.size(), beds(), DWARF_FOOD]
+			s = "Dwarves %d, beds %d.  Next dwarf: %d food in store" % [dwarves.size(), beds(), newcomer_food()]
 		"farm", "grove", "quarry":
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
 		"trapdoor":
@@ -984,7 +1011,19 @@ func _building_info(b: Building) -> String:
 				s = "Enough bolts in store" if res["bolts"] >= Building.BOLT_STOCK else "Bolts need " + cost_text(Building.BOLT_COST)
 			else:
 				s = "Order a pick, or click it and switch on bolts"
-	return b.title() + "\n" + s
+	return b.title() + "\n" + s + _fare_info(b)
+
+
+func _fare_info(b: Building) -> String:
+	var need: int = Building.FARE.get(b.type, 1)
+	if b.worker == null or b.worker.fare >= need:
+		return ""
+	return "\nHalf speed: %s %s" % [b.worker.dname, "needs a warm meal" if need == 2 and b.worker.fare == 1 else "is hungry"]
+
+
+func _dwarf_info(d: Dwarf) -> String:
+	var s := "%s, %s\n%s %s" % [d.dname, Dwarf.JOBS[d.home.type]["name"].to_lower() if d.home else "digger with a " + World.PICK_NAME[d.tier].to_lower(), d.dname, Dwarf.FARE[d.fare] if d.fare > 0 else "is hungry"]
+	return s + ("\nKnocked out" if d.stunned > 0.0 else "")
 
 
 func _craft_info(b: Building) -> String:
@@ -1009,6 +1048,9 @@ func _cell_info(c: Vector2i) -> String:
 		return "%s, %d of %d health\n%s" % [Elf.KINDS[e.kind]["name"], ceili(e.hp), ceili(e.max_hp), Elf.KINDS[e.kind].get("hint", "")]
 	if not world.inb(c.x, c.y):
 		return ""
+	for d: Dwarf in dwarves:
+		if d.cellp == c and (d.home == null or not world.occupied.has(c)):
+			return _dwarf_info(d)
 	if world.occupied.has(c):
 		return _building_info(world.occupied[c])
 	var i := world.idx(c.x, c.y)
@@ -1080,6 +1122,9 @@ func _process(dt: float) -> void:
 		var st := "Dwarves %d/%d busy   Orders %d   Best: %s" % [busy, dwarves.size(), world.marked.size(), World.PICK_NAME[pick_tier]]
 		if too_hard > 0:
 			st += "\n%d orders need a better pick" % too_hard
+		var hungry := dwarves.filter(func(d: Dwarf): return d.fare == 0).size()
+		if hungry > 0:
+			st += "\n%d dwarves are hungry" % hungry
 		hud.refresh(res, st, _cell_info(hover))
 	if args.has("shot") and not shot_done and frame >= int(args.get("frames", "60")):
 		shot_done = true

@@ -19,7 +19,7 @@ const FLAME_FRAMES := 4
 const AREA := {
 	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
 	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
-	"sawmill": ROOM, "quarry": ROOM, "stonecutter": ROOM, "pitch": ROOM, "powder": ROOM, "workshop": ROOM,
+	"sawmill": ROOM, "quarry": ROOM, "stonecutter": ROOM, "pitch": ROOM, "powder": ROOM, "kitchen": ROOM, "brewery": ROOM, "hungry": Rect2(-8, -17, 16, 18), "workshop": ROOM,
 	"grove": TALL_ROOM, "frame_grove": TALL_ROOM, "giant": Rect2(-12, -38, 24, 40),
 	"rockfall": TRAP, "thrower": TRAP, "roller": TRAP, "trapdoor": TRAP, "spout": TRAP, "blast": TRAP, "prism": TRAP,
 	"hatch": Rect2(-14, -4, 28, 10), "hatch_open": Rect2(-14, -4, 28, 20), "embrasure": Rect2(-10, -10, 20, 20),

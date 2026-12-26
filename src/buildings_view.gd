@@ -4,7 +4,7 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "kitchen": "frame_room", "brewery": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
 
 var main: Node
 var world: World
@@ -135,6 +135,14 @@ func _life(type: String, b: Building) -> void:
 				for k in 3:
 					var u := fmod(t * 0.9 + k * 0.37, 1.0)
 					Art.put_dot(self, Vector2(-8.0 + k * 4.0, -15.0 - u * 1.6), 1.5 * sin(u * PI), Color(0.32, 0.26, 0.36))
+		"kitchen":
+			if b and b.stock > 0:
+				Art.put_glow(self, Vector2(-9, -4), 18.0, Color(1.0, 0.5, 0.18, 0.5))
+				for x in [-10.6, -7.4]:
+					Art.put_flame(self, Vector2(x, -1.6), 0.42, t + x)
+				for k in 2:
+					var u := fmod(t * 0.35 + k * 0.5, 1.0)
+					Art.put(self, "smoke", Vector2(-8.5 + sin(t + k * 2.0) * 1.5, -20.0 - u * 8.0), Color(1, 1, 1, 0.4 * (1.0 - u)), 0.3 + u * 0.4)
 		"smelter":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(0, -8), 30.0, Color(1.0, 0.5, 0.18, 0.55))

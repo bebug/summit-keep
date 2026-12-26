@@ -11,6 +11,10 @@ const TYPES := {
 		"tip": "An assigned dwarf breaks 2 stone at a time and never runs out.\nMust stand on solid rock."},
 	"farm": {"name": "Mushroom farm", "size": Vector2i(4, 2), "cost": {"stone": 15}, "time": 6.0,
 		"tip": "An assigned dwarf grows 4 food per harvest."},
+	"kitchen": {"name": "Kitchen", "size": Vector2i(3, 2), "cost": {"stone": 20, "iron": 1}, "time": 8.0,
+		"tip": "An assigned dwarf cooks 2 food over 1 coal into 3 warm meals.\nSmiths, mechanics, powder makers and diggers in basalt need them to work at full speed."},
+	"brewery": {"name": "Brewery", "size": Vector2i(3, 2), "cost": {"beams": 6, "blocks": 4, "iron": 2}, "time": 10.0,
+		"tip": "An assigned dwarf brews 2 food and 1 wood into 2 beer.\nA dwarf who has beer with a warm meal is quicker, and only then digs deep stone at full speed."},
 	"mine": {"name": "Mine", "size": Vector2i(3, 2), "cost": {"stone": 15}, "time": 8.0,
 		"tip": "Stands on an uncovered vein. An assigned dwarf mines it until it is empty."},
 	"grove": {"name": "Giant mushrooms", "size": Vector2i(3, 3), "cost": {"stone": 15}, "time": 8.0,
@@ -64,21 +68,25 @@ const RECIPES := {
 	"sawmill": [{"in": {"wood": 2}, "out": {"beams": 2}}],
 	"stonecutter": [{"in": {"stone": 2}, "out": {"blocks": 1}}, {"in": {"stone": 2}, "out": {"boulders": 1}}],
 	"pitch": [{"in": {"wood": 2, "coal": 1}, "out": {"pitch": 2}}],
+	"kitchen": [{"in": {"food": 2, "coal": 1}, "out": {"meals": 3}}],
+	"brewery": [{"in": {"food": 2, "wood": 1}, "out": {"beer": 2}}],
 	"powder": [{"in": {"sulphur": 2, "coal": 1}, "out": {"powder": 2}}],
 	"workshop": [{"in": {"beams": 2, "iron": 2}, "out": {"gears": 1}}, {"in": {"beams": 2, "iron": 2}, "out": {"bolts": 16}}],
 }
 ## Workplaces that need no input and never run out.
 const GROWS := {"farm": {"food": 4}, "grove": {"wood": 4}, "quarry": {"stone": 2}}
 ## Production stops at this much in store, below the general limit.
-const STOCK := {"beams": 60, "blocks": 48, "boulders": 8, "gears": 8, "bolts": BOLT_STOCK, "pitch": 24, "powder": 24}
+const STOCK := {"beams": 60, "blocks": 48, "boulders": 8, "gears": 8, "bolts": BOLT_STOCK, "pitch": 24, "powder": 24, "meals": 40, "beer": 40}
 ## Recipes leave this much in store for other uses.
-const RESERVE := {"stone": 20, "iron": 10}
+const RESERVE := {"stone": 20, "iron": 10, "food": 8}
+## The fare that crafts need, see Dwarf.FARE. The others are content with raw mushrooms.
+const FARE := {"forge": 2, "workshop": 2, "powder": 2}
 ## Room that one unit takes in the basket, if not 1.
 const WEIGHT := {"boulders": 2}
 ## Seconds per batch. Buildings listed here need an assigned dwarf. Together with the recipes
 ## these give the balance of the build tree: about two suppliers for each consumer.
 const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
-	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0, "pitch": 5.0, "powder": 5.0}
+	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0, "pitch": 5.0, "powder": 5.0, "kitchen": 15.0, "brewery": 15.0}
 const TRIP := 3  ## batches a dwarf brings at once
 const OUT_CAP := 16  ## work stops when so many goods lie at the workplace
 const MINE_YIELD := [0, 2, 2, 1, 1, 2]  ## units per batch, by ore kind
