@@ -48,6 +48,17 @@ float surface(sampler2D rock, sampler2D tx, int x, int r) {
 	return float(r);
 }
 
+// Water in this column at row r or right below, -1 for bare rock.
+float filling(sampler2D rock, sampler2D tx, int x, int r) {
+	vec2 here = wet(tx, ivec2(x, r));
+	vec2 under = wet(tx, ivec2(x, r + 1));
+	if (solid(C(rock, vec2(float(x), float(r)) + 0.5).r)) {
+		float near = max(wet(tx, ivec2(x, r - 1)).r, under.r);
+		return near > WET ? near : -1.0;
+	}
+	return max(max(here.r, under.r), max(here.g, under.g));
+}
+
 // Falling water in a cell. Its top bends down from the edge it runs over.
 float falling(sampler2D tx, ivec2 c, vec2 p) {
 	float g = wet(tx, c).g;
@@ -90,16 +101,27 @@ void fragment() {
 	float b = surface(TEXTURE, water_tex, x0 + 1, cp.y);
 	if (a == DRY) a = b;
 	if (b == DRY) b = a;
+	float la = filling(TEXTURE, water_tex, x0, cp.y);
+	float lb = filling(TEXTURE, water_tex, x0 + 1, cp.y);
+	if (la < 0.0) la = lb;
+	if (lb < 0.0) lb = la;
+	// the water does not climb to dry ground above it
+	if (la <= WET && a < b) a = b;
+	if (lb <= WET && b < a) b = a;
 	float top = mix(a, b, smoothstep(0.0, 1.0, fx));
-	float full = max(max(wet(water_tex, ivec2(x0, cp.y)).r, wet(water_tex, ivec2(x0 + 1, cp.y)).r),
-		max(max(wet(water_tex, ivec2(x0, cp.y + 1)).r, wet(water_tex, ivec2(x0 + 1, cp.y + 1)).r),
-		max(wet(water_tex, ivec2(x0, cp.y - 1)).r, wet(water_tex, ivec2(x0 + 1, cp.y - 1)).r)));
+	float full = max(mix(la, lb, fx), 0.0);
+	// 1 over water, 0 half a cell beside it: here the pool ends
+	float pool = mix(smoothstep(0.0, 0.06, la), smoothstep(0.0, 0.06, lb), fx);
 	float calm = smoothstep(0.0, 0.3, full);  // a thin film has no waves
 	top += (sin(p.x * 2.1 + TIME * 1.5) * 0.030 + sin(p.x * 4.9 - TIME * 2.2) * 0.016 + dab * 0.10) * calm;
 	float under = p.y - top;  // cells below the surface
 	float aa = max(fwidth(p.y), 0.001);
-	float body = full > WET ? smoothstep(-aa, aa, under) : 0.0;
-	float sheet = full > WET ? smoothstep(-SHEET * calm - aa * 2.0, -SHEET * calm, under + dab * 0.06) * (1.0 - body) * calm : 0.0;
+	float body = smoothstep(-aa, aa, under) * smoothstep(0.03, 0.16, pool);
+	float back = clamp(-under / SHEET, 0.0, 1.0);
+	float sheet = smoothstep(-SHEET * calm - aa * 2.0, -SHEET * calm, under + dab * 0.06) * (1.0 - body) * calm;
+	// the far shore is narrower than the near one, with round corners
+	float shore = mix(0.24, 0.60, back * back) + dab * 0.12;
+	sheet *= smoothstep(shore - 0.03, shore + 0.03, pool);
 
 	// falling water: as wide as it is strong, up to the wall of the shaft
 	float f0 = falling(water_tex, ivec2(x0, cp.y), p + w * 0.3);
@@ -135,7 +157,7 @@ void fragment() {
 	col = mix(col, rush, fall);
 	alpha = max(alpha, fall * 0.80);
 	col = mix(col, vec3(0.92, 0.98, 0.96), foam * 0.85);
-	alpha = max(alpha, foam * 0.9 * step(WET, full));
+	alpha = max(alpha, foam * 0.9* step(0.1, pool));
 
 	float lit = texture(light_tex, q / grid).r;
 	float fire = texture(fire_tex, q / grid).r;

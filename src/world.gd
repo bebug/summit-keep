@@ -94,7 +94,9 @@ const WATER_FILL := 2.4  ## per cell of the pocket; one unit fills a cell
 const WATER_STEP := 0.05
 const FALL_FADE := 0.08  ## per step
 const SEEP := 0.0004  ## lost per step and cell
-const DEEP_WATER := 0.4  ## slows dwarves and stops work
+const DEEP_WATER := 0.4  ## slows dwarves
+const WET_FROM := 0.2  ## dwarves leave the cell and do not enter it
+const DRY_FROM := 0.1  ## and come back when it has fallen to this
 const LOOT := [{"gold": 25, "gears": 2}, {"beams": 24, "blocks": 12}, {"bolts": 24, "powder": 8}, {"food": 40, "gold": 10}, {}, {"meals": 20, "beer": 20}]  ## {} is a hermit
 
 var cell := PackedByteArray()
@@ -103,6 +105,7 @@ var near_pocket := PackedByteArray()  ## number of the pocket + 1, for its cells
 var noticed: Array[int] = []  ## pockets seen for the first time, for the game to tell
 var water := {}  ## cell index -> filling, more than 1 is under pressure
 var water_t := 0.0
+var soaked := {}  ## cells the dwarves avoid because of the water
 var falls := {}  ## cell index -> strength of the water falling through, for the picture only
 var cores := []  ## while generating: middle and kinds of the blocks that may hold a vein
 var ore := PackedByteArray()
@@ -579,6 +582,36 @@ func flow(dt: float) -> void:
 				water.erase(i)
 			else:
 				water[i] = v
+		_soak()
+
+
+func _soak() -> void:
+	for i: int in water:
+		if water[i] > WET_FROM:
+			soaked[i] = true
+	for i: int in soaked.keys():
+		if water.get(i, 0.0) < DRY_FROM:
+			soaked.erase(i)
+
+
+func is_soaked(c: Vector2i) -> bool:
+	return soaked.has(idx(c.x, c.y))
+
+
+## True if a dwarf may walk from a cell to the one beside it. Out of the water is fine, into it is not.
+func may_step(from: Vector2i, to: Vector2i) -> bool:
+	return get_c(to.x, to.y) == TUNNEL and (soaked.is_empty() or not is_soaked(to) or is_soaked(from))
+
+
+## True if this way leads out of the water at most, and never into it.
+func dry_way(from: Vector2i, way: Array[Vector2i]) -> bool:
+	if soaked.is_empty():
+		return true
+	for c in way:
+		if not may_step(from, c):
+			return false
+		from = c
+	return not is_soaked(from)
 
 
 func _room(i: int) -> bool:
@@ -849,7 +882,7 @@ func job_spot(x: int, y: int) -> Vector2i:
 	var fallback := Vector2i(-1, -1)
 	for d: Vector2i in (BEAM_SPOTS if get_c(x, y) == TUNNEL else DIG_SPOTS):
 		var s := Vector2i(x, y) + d
-		if get_c(s.x, s.y) != TUNNEL:
+		if get_c(s.x, s.y) != TUNNEL or is_soaked(s):
 			continue
 		# reaching up needs a free cell between dwarf and rock
 		if (d.y == 2 or (d.y == 1 and d.x != 0)) and get_c(s.x, s.y - 1) != TUNNEL:
@@ -1082,6 +1115,7 @@ func restore(d: Dictionary) -> void:
 	near_pocket.resize(W * H)
 	pockets = d.get("pockets", [])
 	water = d.get("water", {})
+	_soak()
 	for k in pockets.size():
 		if not pockets[k]["open"]:
 			_sign_pocket(k)

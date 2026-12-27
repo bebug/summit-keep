@@ -156,7 +156,7 @@ Each mission caps the tech level.
 
 ### What M3d contains
 - **Pockets in the rock.** Water, gas and old halls lie hidden in every layer. The rock two cells around them shows it: drops, yellow-green haze or masonry. When the dwarves see such a sign for the first time, they call off the orders there. Dragging leaves the pocket out; a click on a single cell breaks through.
-  - Water floods the tunnels below. Deep water halves the speed of dwarves and stops workplaces. It falls to the ground at once, spreads out and seeps away within some minutes, so a drain helps.
+  - Water floods the tunnels below. Dwarves leave the water at once and do not enter it again until it is gone. They go round it if they can. Flooded workplaces stand still. It falls to the ground at once, spreads out and seeps away within some minutes, so a drain helps.
   - Gas blows up 3 seconds after the breakthrough. It breaks every rock within 3.6 cells, however hard, knocks dwarves out for 25 seconds and turns buildings back into sites. Rock that carries a building holds.
   - Old halls are ready rooms of 7 x 3 cells with goods left behind, or with a hermit who joins the clan and brings a good pick.
 

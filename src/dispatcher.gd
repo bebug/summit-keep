@@ -103,7 +103,7 @@ static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites
 			offers.append([eta, d, task])
 		for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
 			var n: Vector2i = c + dir
-			if not time.has(n) and world.get_c(n.x, n.y) == World.TUNNEL:
+			if not time.has(n) and world.may_step(c, n):
 				time[n] = time[c] + (Dwarf.STEP_TIME if dir.y == 0 else Dwarf.CLIMB_TIME)
 				queue.append(n)
 
@@ -124,7 +124,7 @@ static func nearest_where(world: World, from: Vector2i, fits: Callable) -> Vecto
 			return c
 		for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
 			var n: Vector2i = c + dir
-			if not seen.has(n) and world.get_c(n.x, n.y) == World.TUNNEL:
+			if not seen.has(n) and world.may_step(c, n):
 				seen[n] = true
 				queue.append(n)
 	return Vector2i(-1, -1)
@@ -150,7 +150,7 @@ static func nearest_free(world: World, dwarves: Array, cell: Vector2i) -> Dwarf:
 			return at[c]
 		for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
 			var n: Vector2i = c + dir
-			if not seen.has(n) and world.get_c(n.x, n.y) == World.TUNNEL:
+			if not seen.has(n) and world.may_step(n, c):
 				seen[n] = true
 				queue.append(n)
 	return null

@@ -401,7 +401,7 @@ func demolish(b: Building) -> void:
 
 
 func flooded(b: Building) -> bool:
-	return world.depth(b.work_spot()) > World.DEEP_WATER
+	return world.is_soaked(b.work_spot())
 
 
 ## True if the next batch can be made right now.
@@ -1088,7 +1088,7 @@ func _cell_info(c: Vector2i) -> String:
 	if t == World.TUNNEL and world.vein[i] > 0:
 		return "%s vein, %d left in this spot\nBuild a mine on it" % [World.ORE_NAME[world.vein[i]], world.rich[i]]
 	if world.depth(c) > 0.05:
-		return "Water\nIt flows down and slowly seeps away"
+		return "Water\nIt flows down and slowly seeps away. Dwarves wait until it is gone"
 	if world.has_fit(c, World.BEAM):
 		return "Wooden floor"
 	return s

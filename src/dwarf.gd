@@ -84,7 +84,8 @@ var idle_t := 0.0
 var supply: Building  ## trap or workplace we fetch goods for
 var fare := 1
 var meal_t := MEAL_TIME * randf_range(0.3, 1.0)  ## seconds until the next meal
-var errand := ""  ## "flee" from gas or "eat"
+var escape_t := 0.0
+var errand := ""  ## "flee" from gas or water, or "eat"
 var stunned := 0.0  ## seconds until they get up again
 var delivering := false  ## they are in the basket
 
@@ -126,6 +127,11 @@ func _process(dt: float) -> void:
 		_release()
 		world.pit_ladder(cellp + Vector2i.DOWN)
 		state = FALL
+	if world.is_soaked(cellp):
+		escape_t -= dt
+		if escape_t <= 0.0 and state != FALL and not (state == WALK and world.dry_way(cellp, path)):
+			escape_t = 0.5
+			_leave_water()
 	match state:
 		IDLE:
 			if pick_from:
@@ -313,6 +319,26 @@ func flee(danger: Vector2) -> void:
 		state = IDLE
 
 
+## Drops everything and gets out of the water, if possible to firm ground some steps away from it.
+func _leave_water() -> void:
+	_release()
+	var away := func(c: Vector2i) -> bool:
+		if not world.is_solid(world.get_c(c.x, c.y + 1)) and not world.has_fit(c + Vector2i.DOWN, World.BEAM):
+			return false
+		for y in range(-1, 2):
+			for x in range(-2, 3):
+				if world.is_soaked(c + Vector2i(x, y)):
+					return false
+		return true
+	var spot := Dispatcher.nearest_where(world, cellp, away)
+	if spot.x < 0:
+		spot = Dispatcher.nearest_where(world, cellp, func(c: Vector2i): return not world.is_soaked(c) and world.supported(c))
+	if spot.x >= 0 and _go(spot):
+		errand = "flee"
+	elif state == WORK:
+		state = IDLE
+
+
 ## Knocked out by a blast.
 func stun(secs: float) -> void:
 	_release()
@@ -398,7 +424,7 @@ func _haul() -> void:
 
 func _go(spot: Vector2i) -> bool:
 	var p := world.astar.get_id_path(cellp, spot)
-	if p.is_empty() and cellp != spot:
+	if (p.is_empty() and cellp != spot) or not world.dry_way(cellp, p):
 		return false
 	# called off between two cells while strolling: go back first unless the way leads on
 	var next := path[0] if state == WALK and not path.is_empty() else cellp
@@ -437,6 +463,13 @@ func _walk(dt: float) -> void:
 	if build_t > 0.0:
 		build_t -= dt
 		return
+	if not step_ready and not world.may_step(cellp, path[0]):
+		# water has come in: go round it, or give up
+		if strolling or not _go(path[-1]):
+			path.clear()
+			_release()
+			state = IDLE
+			return
 	if not step_ready:
 		step_ready = true
 		if path[0] != cellp and world.prepare_step(cellp, path[0]):
