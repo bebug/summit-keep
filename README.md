@@ -211,7 +211,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - `python tools/make_art.py [--force] [name ...]` paints everything. Buildings, traps, goods and figures are cast (`tools/cast.py`): all shapes melt into one relief, which gets its light and its brush strokes as a whole.
 - Rooms (`tools/rooms.py`) reach a little behind the stones of their arch, and the arch throws its shadow into them. That keeps hearths and shelves behind the frame.
 - Figures (`tools/figures.py`) are whole painted bodies, one picture per step. Dwarves have layers for coat, beard, apron and hands, cut out of the same painting and tinted by the game; hat and tool are separate, `art/sprites/dwarf/marks.json` says where they sit. Elves and humans are finished pictures with clothes and weapon.
-- `python tools/ai_sheet.py export` and `import` let a picture AI repaint dwarves and forge, see `art/ai/PROMPTS.md`.
+- `python tools/ai_sheet.py export` and `import` let a picture AI repaint every picture of the game, see `art/ai/PROMPTS.md`.
 
 ### Sound
 - `python tools/make_sound.py [--force] [name ...]` makes every effect from sine waves and noise, into `sound/<name>_<take>.wav`. Files replaced by hand are kept. More takes (`_4`, `_5`) are found on their own.
@@ -274,6 +274,7 @@ sound/                    All effects
 music/                    Place for the music
 tools/make_sound.py       Makes the effects; needs Python with numpy
 tools/ai_sheet.py         Templates for a picture AI, and its results back into the game
+tools/ai_pages.py         What is on which template, and the words for its prompt
 export_presets.cfg     Windows Desktop export (embedded pck)
 DESIGN.md              Design notes
 ```

@@ -2,3 +2,4 @@ build/
 .godot/
 *.tmp
 __pycache__/
+art/ai/templates/
