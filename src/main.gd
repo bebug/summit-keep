@@ -16,6 +16,7 @@ const DWARF_FOOD := 8
 const KEEP_CAP := 30
 const KEEP_BEDS := 2
 const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on screen never hide the keep
+const FAR_SIGHT := 60  ## cells beside the tunnels that fit on the screen at most, see _min_zoom
 const FUSE := 3.0
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
@@ -876,7 +877,12 @@ func horn_or_look() -> void:
 	if raid.calm():
 		raid.sound_horn()
 	elif not raid.elves.is_empty():
-		cam.position = raid.at(raid.elves[0].s) * World.CELL
+		var first: Elf = raid.elves.reduce(func(a: Elf, b: Elf): return b if b.s > a.s else a)
+		var at := raid.at(first.s) * World.CELL
+		cam.position = at
+		_keep_view_inside()
+		if not view_rect().has_point(at):
+			hud.flash("The elves are still too far away to be seen from here")
 
 
 func _start_keep_site(type := "keep") -> void:
@@ -1053,13 +1059,30 @@ func _view_area() -> Rect2:
 	return Rect2(0, -SKY_ABOVE, World.W * World.CELL, World.H * World.CELL + SKY_ABOVE)
 
 
+## All tunnels and a strip around them fill the screen. So the view widens as the colony grows.
 func _min_zoom() -> float:
-	var r := get_viewport_rect().size / _view_area().size
-	return maxf(r.x, r.y)
+	var vp := get_viewport_rect().size
+	var r := vp / _view_area().size
+	var least := maxf(r.x, r.y)
+	if not args.has("cam"):
+		var wide := maxf(world.dug.size.x, world.dug.size.y * vp.x / vp.y) + FAR_SIGHT
+		least = maxf(least, vp.x / (wide * World.CELL))
+	return least
 
 
+## What the screen shows of the world.
+func view_rect() -> Rect2:
+	var size := get_viewport_rect().size / cam.zoom.x
+	return Rect2(cam.position - size * 0.5, size)
+
+
+## The middle of the screen stays above the tunnels: rock without a tunnel is never seen
+## further than half a screen to the left, to the right and below.
 func _keep_view_inside() -> void:
 	cam.zoom = Vector2.ONE * maxf(cam.zoom.x, _min_zoom())
+	if not args.has("cam"):
+		var dug := Rect2(world.dug.position * World.CELL, world.dug.size * World.CELL)
+		cam.position = cam.position.clamp(Vector2(dug.position.x, -SKY_ABOVE), dug.end)
 	var area := _view_area()
 	var half := get_viewport_rect().size * 0.5 / cam.zoom.x
 	cam.position = cam.position.clamp(area.position + half, area.end - half)

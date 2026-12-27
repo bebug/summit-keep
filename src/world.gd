@@ -127,6 +127,7 @@ var cave_x0 := 114
 var cave_x1 := 138
 var keep_cell := Vector2i.ZERO
 var hall := Rect2i(176, 17, 12, 3)  ## under the summit, see peak_x
+var dug := Rect2i()  ## around all tunnels, limits the view
 var img: Image
 var tex: ImageTexture
 var astar := TunnelPath.new()
@@ -857,7 +858,15 @@ func _build_astar() -> void:
 				astar.set_point_solid(Vector2i(x, y), true)
 
 
+func _measure_dug() -> void:
+	dug = hall
+	for i in W * H:
+		if cell[i] == TUNNEL:
+			dug = dug.merge(Rect2i(i % W, i / W, 1, 1))
+
+
 func _build_image() -> void:
+	_measure_dug()
 	img = Image.create(W, H, false, Image.FORMAT_RGBA8)
 	for y in H:
 		for x in W:
@@ -1190,6 +1199,7 @@ func dig(x: int, y: int) -> Dictionary:
 func _open(c: Vector2i) -> void:
 	var i := idx(c.x, c.y)
 	cell[i] = TUNNEL
+	dug = dug.merge(Rect2i(c, Vector2i.ONE))
 	ore[i] = 0
 	mark[i] = 0
 	marked.erase(i)

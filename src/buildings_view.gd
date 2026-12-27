@@ -68,6 +68,7 @@ func _draw_signs() -> void:
 			var at := (world.pocket_middle(k) + Vector2(0.5, 0.5)) * World.CELL
 			Art.put_glow(signs, at, 34.0, Color(1.0, 0.8, 0.4, 0.45))
 			Art.put(signs, "plan", at + Vector2(0, sin(t * 2.4) * 2.0), Color.WHITE, 1.5)
+			_point_to(at)
 
 	# all texts last: switching between pictures and font is slow
 	var font := ThemeDB.fallback_font
@@ -82,6 +83,23 @@ func _draw_signs() -> void:
 		if b.dealt >= 0.5:
 			var s := Num.short(b.dealt)
 			Art.put_text(signs, top + Vector2(-font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x * 0.5, 7.0), s, Color(1.0, 0.70, 0.50), 10)
+
+
+## A small scroll with an arrow at the edge of the screen, if the hall lies outside.
+func _point_to(at: Vector2) -> void:
+	var view: Rect2 = main.view_rect()
+	if view.has_point(at):
+		return
+	var px: float = 1.0 / main.cam.zoom.x
+	# clear of the boxes at the top and at the bottom
+	var free := view.grow_individual(-60.0 * px, -330.0 * px, -60.0 * px, -170.0 * px)
+	var from := at.clamp(free.position, free.end)
+	var dir := (at - from).normalized()
+	var tip := from + dir * (46.0 + 4.0 * sin(t * 4.0)) * px
+	var side := dir.orthogonal() * 13.0 * px
+	Art.put_glow(signs, from, 60.0 * px, Color(1.0, 0.8, 0.4, 0.5))
+	Art.put(signs, "plan", from, Color.WHITE, 2.6 * px)
+	signs.draw_colored_polygon(PackedVector2Array([tip, tip - dir * 18.0 * px + side, tip - dir * 18.0 * px - side]), Color(1.0, 0.8, 0.3))
 
 
 ## Finished goods in front of the workplace, and picks at the forge.

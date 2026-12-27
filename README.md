@@ -203,7 +203,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Steam vent (trap) | 4 blocks, 4 pipes | 2 coal per shot, holds 12. Scalds every elf within 3 cells for 3 seconds, 9 damage per second, armour or not |
 
 - **Uses.** Steel: steel and crystal picks, Golden keep, Summit Keep and its reinforcement, crystal beam, traps from level 6 on. Copper becomes pipes: steam vent and pitch spout. The smelter makes both metals, whichever is scarcer; copper stops at 16 to save coal.
-- **Plans.** At the start the clan can only build rockfall and bolt thrower. The plans for the other six traps hang in old halls: rolling boulder and trapdoor in limestone, steam vent and pitch spout in granite, blast chamber and crystal beam in basalt (`Building.PLANS`). Every layer has more halls than it needs or just as many, about ten in all; deeper ones make up for plans that were missed above. After a wave the guards of the keep tell of one, in rock the picks can dig, unless another known one is still waiting. A scroll marks known halls with a plan on the map.
+- **Plans.** At the start the clan can only build rockfall and bolt thrower. The plans for the other six traps hang in old halls: rolling boulder and trapdoor in limestone, steam vent and pitch spout in granite, blast chamber and crystal beam in basalt (`Building.PLANS`). Every layer has more halls than it needs or just as many, about ten in all; deeper ones make up for plans that were missed above. After a wave the guards of the keep tell of one, in rock the picks can dig, unless another known one is still waiting. A scroll marks known halls with a plan on the map; an arrow at the edge of the screen points to those out of sight.
 - Older saved games load. They know every plan, and copper and wolfram ore are added to undug granite.
 
 ## Controls
@@ -218,8 +218,8 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
-| Right or middle drag, WASD, arrows | Pan; the view stops at the edges of the mountain |
-| Mouse wheel | Zoom |
+| Right or middle drag, WASD, arrows | Pan. Rock without a tunnel can be seen half a screen far to the left, right and below |
+| Mouse wheel | Zoom; the more is dug, the further out |
 | Space, 1, 2, 3 | Pause, speed 1x / 2x / 4x |
 
 ## Project layout
@@ -273,7 +273,7 @@ DISPLAY=:99 godot --path . --rendering-driver opengl3 --resolution 1920x1080 -- 
   --shot=/tmp/s.png --frames=400 --zoom=2 --auto --speed=4 --cam=170,32
 ```
 
-User args: `--seed=N`, `--zoom=F`, `--cam=x,y` (cells), `--auto` (scripted dig orders), `--speed=F`, `--shot=path --frames=N`.
+User args: `--seed=N`, `--zoom=F`, `--cam=x,y` (cells, also lifts the limits of the view), `--auto` (scripted dig orders), `--speed=F`, `--shot=path --frames=N`.
 
 ## Conventions
 
