@@ -45,7 +45,7 @@ func _open(head: String, text: String) -> void:
 	note.text = text
 	note.visible = text != ""
 	for c in box.get_children():
-		if c is Button:
+		if c != title and c != note:
 			box.remove_child(c)
 			c.queue_free()
 
@@ -76,6 +76,7 @@ func show_start() -> void:
 	_open("Summit Keep", "")
 	_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
 	_button("New mountain", main.new_mountain)
+	_button("Sound", show_sound.bind(show_start))
 	_button("Quit", func(): main.get_tree().quit())
 
 
@@ -84,8 +85,42 @@ func show_pause(text := "") -> void:
 	_button("Resume", close)
 	_button("Save game   [F5]", func(): show_pause("Game saved" if main.save_game() else "Could not save the game"))
 	_load_buttons()
+	_button("Sound", show_sound.bind(show_pause))
 	_button("New mountain", _ask_new)
 	_button("Save and quit", main.save_and_quit)
+
+
+## Sliders for the volume, `back` is the page to return to.
+func show_sound(back: Callable) -> void:
+	_open("Sound", "M switches all of it off and on during the game")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 12)
+	box.add_child(grid)
+	for bus: String in Sound.BUSES:
+		var l := Label.new()
+		l.text = "Everything" if bus == "Master" else bus
+		grid.add_child(l)
+		var s := HSlider.new()
+		s.max_value = 1.0
+		s.step = 0.05
+		s.value = Sound.levels[bus]
+		s.custom_minimum_size = Vector2(270, 34)
+		s.focus_mode = Control.FOCUS_NONE
+		s.scrollable = false
+		s.value_changed.connect(func(n: float):
+			Sound.set_level(bus, n)
+			if bus in ["Master", "Effects"]:
+				main.sound.ui("anvil", 0.6))
+		s.drag_ended.connect(func(_changed: bool): Sound.store())
+		grid.add_child(s)
+	_button("Sound is off" if Sound.muted else "Sound is on", func():
+		Sound.set_muted(not Sound.muted)
+		show_sound(back))
+	_button("Back", func():
+		Sound.store()
+		back.call())
 
 
 func _ask_new() -> void:

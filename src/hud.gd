@@ -63,6 +63,15 @@ static func icon(name: String) -> Texture2D:
 	return load("res://art/ui/%s.png" % name)
 
 
+## The nugget that is dragged along a slider.
+static func _knob() -> Texture2D:
+	var img := icon("gold").get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.resize(38, 38, Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(img)
+
+
 ## Painted board, stretched between its corners.
 func _board(name: String, pad: float, tint := Color.WHITE) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
@@ -87,6 +96,15 @@ func setup(m: Node) -> void:
 	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	th.set_stylebox("disabled", "Button", _board("button", 9, Color(0.86, 0.84, 0.84, 0.85)))
 	th.set_stylebox("panel", "TooltipPanel", _board("panel", 10))
+	for k in ["slider", "grabber_area", "grabber_area_highlight"]:
+		var bar := StyleBoxFlat.new()
+		bar.bg_color = Color(INK, 0.35) if k == "slider" else Color("d9822b")
+		bar.set_corner_radius_all(5)
+		bar.content_margin_top = 5
+		bar.content_margin_bottom = 5
+		th.set_stylebox(k, "HSlider", bar)
+	for k in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		th.set_icon(k, "HSlider", _knob())
 	th.set_color("font_color", "TooltipLabel", INK)
 	th.set_constant("icon_max_width", "Button", 42)
 	th.set_color("font_disabled_color", "Button", Color(INK, 0.5))

@@ -454,6 +454,8 @@ func _fall(dt: float) -> void:
 		cellp += Vector2i.DOWN
 		state = IDLE
 		think = 0.0
+		if world.supported(cellp):
+			game.sound.at("thud", position)
 
 
 func _walk(dt: float) -> void:
@@ -544,6 +546,7 @@ func _start_work() -> void:
 		else:
 			b.stock += batches
 		pack = {}
+		game.sound.at("drop", position)
 		_release()
 		state = IDLE
 		if self != b.worker and b.porter == null and not b.out.is_empty():
@@ -591,8 +594,12 @@ func _work(dt: float) -> void:
 		return
 	if site:
 		site.progress += dt * effort(Building.FARE.get(site.type, 1) if site.built else 1) * (dig_speed() if site.built and site.type in ["mine", "quarry"] else 1.0)
-		if not site.built and _strikes(dt):
-			game.spawn_chips(position + Vector2(facing * 8.0, -8.0), World.MANTLE, 2)
+		if _strikes(dt):
+			if site.built:
+				game.sound.at(Sound.WORK.get(site.type, ""), position)
+			else:
+				game.spawn_chips(position + Vector2(facing * 8.0, -8.0), World.MANTLE, 2)
+				game.sound.at("hammer_wood", position)
 		if site.progress >= site.work_need():
 			game.finish_site(site, self)
 			_release()
@@ -605,6 +612,7 @@ func _work(dt: float) -> void:
 	var y: int = job / World.W
 	if _strikes(dt):
 		game.spawn_chips(Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL), world.cell[job], 3)
+		game.sound.strike(world.cell[job], position)
 	if work_t >= work_need:
 		var t := world.cell[job]
 		if t == World.TUNNEL:

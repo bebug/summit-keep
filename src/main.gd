@@ -57,6 +57,7 @@ var plans := []  ## traps from Building.PLANS that the clan can build
 var pick_queue := []  ## tiers of the picks that are paid for and wait for a forge
 var dwarf_layer: Node2D
 var selected: Building
+var sound: Sound
 var dispatch_now := false
 var dispatch_t := 0.0
 var drag_from := Vector2i(-1, -1)
@@ -89,6 +90,9 @@ func _ready() -> void:
 		world.restore(saved["world"])
 	print("world ready in %d ms: %s" % [Time.get_ticks_msec() - t0, world.stats()])
 
+	sound = Sound.new()
+	add_child(sound)
+	sound.setup(self)
 	var sky_layer := CanvasLayer.new()
 	sky_layer.layer = -10
 	add_child(sky_layer)
@@ -186,8 +190,10 @@ func _ready() -> void:
 		set_speed(1.0)
 	if args.is_empty() and start.is_empty() and SaveGame.newest() != "":
 		menu.show_start()
+		Music.want(get_tree().root, "title")
 	else:
 		playing = true
+		Music.want(get_tree().root, "calm" if raid.calm() else "raid")
 
 
 func _add_buildings_view(ghost: bool) -> void:
@@ -430,11 +436,13 @@ func try_build() -> bool:
 	var err := build_error(r)
 	if err != "":
 		overlay.add_pop(Vector2(r.position) * World.CELL, err, Color(1.0, 0.55, 0.45))
+		sound.ui("deny")
 		return false
 	_pay(Building.TYPES[build_type]["cost"])
 	var b := world.place(build_type, r)
 	if Building.DEFENCE.has(build_type):
 		raid.set_exit(b)
+	sound.ui("place")
 	return true
 
 
@@ -464,6 +472,7 @@ func demolish(b: Building) -> void:
 		var kind: String = Building.AMMO[b.type]["res"]
 		back[kind] = back.get(kind, 0) + b.ammo
 	world.remove_building(b)
+	sound.at("crumble", Vector2(b.work_spot()) * World.CELL)
 	add_gain(back, Vector2(b.work_spot()) * World.CELL)
 
 
@@ -487,6 +496,7 @@ func order_levels(b: Building, most: int) -> void:
 		if not upgrade(b):
 			if k == 0 and b.can_upgrade():
 				overlay.add_pop(Vector2(b.rect.position) * World.CELL, "Needs " + cost_text(Building.upgrade_cost(b.type, b.level + b.ordered)), Color(1.0, 0.55, 0.45))
+				sound.ui("deny")
 			return
 
 
@@ -613,6 +623,8 @@ func nearest_depot(from: Vector2i) -> Vector2i:
 
 ## A dwarf stands at a storage and empties the basket.
 func unload(d: Dwarf) -> void:
+	if not d.pack.is_empty():
+		sound.at("drop", d.position)
 	add_gain(d.pack, d.position + Vector2(-20, -24))
 	d.pack = {}
 
@@ -640,11 +652,13 @@ func load_goods(d: Dwarf, b: Building) -> bool:
 
 
 func cell_dug(c: Vector2i, pocket := -1) -> void:
+	sound.at_cell("crumble", c)
 	if pocket >= 0:
 		break_pocket(pocket)
 	if world.is_new_vein(c):
 		var kind: int = world.vein[world.idx(c.x, c.y)]
 		overlay.add_pop(Vector2(c) * World.CELL + Vector2(-20, -10), World.ORE_NAME[kind] + " vein found!", Color(1.0, 0.9, 0.6), 4.0)
+		sound.at_cell("vein", c)
 
 
 func break_pocket(k: int) -> void:
@@ -654,6 +668,7 @@ func break_pocket(k: int) -> void:
 	var plan := plan_in(k)
 	world.open_pocket(k)
 	var at := world.pocket_middle(k) * World.CELL + Vector2(-40, -20)
+	sound.at({World.WATER: "flood", World.GAS: "gas", World.OLD_HALL: "chest"}[p["kind"]], at)
 	match p["kind"]:
 		World.WATER:
 			overlay.add_pop(at, "Water breaks in!", Color(0.6, 0.85, 1.0), 4.0)
@@ -699,6 +714,7 @@ func _run_fuses(dt: float) -> void:
 func _gas_blast(k: int) -> void:
 	var mid := world.pocket_middle(k)
 	raid.booms.append({"p": mid + Vector2(0.5, 1.0), "t": 0.0})
+	sound.at_cell("boom", mid)
 	for c in world.blast_cells(k):
 		var other := world.pocket_at(c)
 		if world.is_solid(world.get_c(c.x, c.y)):
@@ -715,6 +731,7 @@ func _gas_blast(k: int) -> void:
 		if Vector2(d.cellp).distance_to(mid) < World.GAS_REACH + 1.0:
 			d.stun(STUN)
 			overlay.add_pop(d.position + Vector2(-30, -24), d.dname + " is knocked out", Color(1.0, 0.55, 0.45), 3.0)
+			sound.at("bonk", d.position)
 
 
 func _tell_pockets() -> void:
@@ -733,17 +750,20 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		world.keep_site = null
 		if b.type == "repair":
 			raid.keep_hp = minf(raid.keep_hp + Building.REPAIR_HP * raid.might(), raid.max_hp())
+			sound.ui("done")
 			return
 		if b.type == "reinforce":
 			var share := raid.keep_hp / raid.max_hp()
 			raid.rank += 1
 			raid.keep_hp = share * raid.max_hp()
 			overlay.add_pop(pos, "Walls reinforced", Color(1.0, 0.9, 0.6), 4.0)
+			sound.ui("level")
 			return
 		keep_level += 1
 		raid.keep_hp += Raid.KEEP_HP_STAGE
 		overlay.add_pop(pos, Building.KEEP[keep_level - 1]["name"] + " finished", Color(1.0, 0.9, 0.6), 4.0)
 		hud.flash("%s finished\n%s" % [Building.KEEP[keep_level - 1]["name"], Building.KEEP[keep_level - 1]["draws"]], 8.0)
+		sound.ui("level", 1.4)
 		if keep_level == Building.KEEP.size():
 			raid.call_last_assault()
 		return
@@ -755,6 +775,7 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		if up.ordered > 0:
 			up.start_works()
 		overlay.add_pop(pos, up.title(), Color(1.0, 0.9, 0.6), 2.5)
+		sound.at("level", pos)
 		return
 	if not b.built:
 		b.built = true
@@ -763,6 +784,7 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		if b.needs_worker() and dwarves.filter(func(d: Dwarf): return d.home == null).size() > KEEP_FREE:
 			assign_worker(b)
 		overlay.add_pop(pos, b.title() + (": assign a dwarf" if b.needs_worker() and b.worker == null else " finished"), Color(1.0, 0.9, 0.6))
+		sound.at("done", pos)
 		return
 	if Building.RECIPES.has(b.type):
 		var n := mini(b.stock, b.times())
@@ -792,6 +814,7 @@ func assign_worker(b: Building) -> void:
 	var d := Dispatcher.nearest_free(world, dwarves, b.work_spot())
 	if d == null:
 		overlay.add_pop(Vector2(b.rect.position) * World.CELL, "No free dwarf", Color(1.0, 0.55, 0.45))
+		sound.ui("deny")
 		return
 	b.worker = d
 	d.set_home(b)
@@ -851,6 +874,8 @@ func wave_started() -> void:
 		if raid.queue.has(kind) and not met.has(kind):
 			met.append(kind)
 	hud.flash(text)
+	sound.ui("horn_elves")
+	Music.want(get_tree().root, "raid")
 
 
 func wave_over(gold: int) -> void:
@@ -860,14 +885,20 @@ func wave_over(gold: int) -> void:
 	if _hear_of_hall():
 		text += "\nThe guards tell of an old hall in the rock.\nA scroll marks it on the map."
 	hud.flash(text, 8.0)
+	sound.ui("wave_over")
+	Music.want(get_tree().root, "calm")
 
 
 func mountain_won() -> void:
+	sound.ui("victory")
+	Music.want(get_tree().root, "victory")
 	menu.show_win()
 
 
 func keep_lost() -> void:
 	playing = false
+	sound.ui("defeat")
+	Music.want(get_tree().root, "defeat")
 	menu.show_defeat()
 
 
@@ -906,6 +937,7 @@ func order_pick(tier: int) -> void:
 	if can_order_pick(tier):
 		_pay(Building.PICK_COST[tier])
 		pick_queue.append(tier)
+		sound.ui("place")
 
 
 func can_order_pick(tier: int) -> bool:
@@ -932,6 +964,7 @@ func _hand_out_picks() -> void:
 
 func got_pick(d: Dwarf) -> void:
 	overlay.add_pop(d.position + Vector2(-30, -24), "%s has a %s" % [d.dname, World.PICK_NAME[d.tier].to_lower()], Color(1.0, 0.9, 0.6))
+	sound.at("done", d.position)
 
 
 ## Nobody moves in while the food hardly lasts for those who live here.
@@ -956,6 +989,7 @@ func feed(d: Dwarf) -> void:
 		d.fare = 1
 	else:
 		return
+	sound.at("cheers" if d.fare == 3 else "munch", d.position)
 	d.meal_t = Dwarf.MEAL_TIME * randf_range(0.9, 1.1)
 
 
@@ -970,6 +1004,7 @@ func _update_colony(dt: float) -> void:
 		res["food"] -= DWARF_FOOD
 		_spawn_dwarf()
 		overlay.add_pop(dwarves[-1].position + Vector2(-30, -20), dwarves[-1].dname + " moves in", Color(1.0, 0.9, 0.6))
+		sound.at("hello", dwarves[-1].position)
 
 
 func add_gain(gain: Dictionary, pos: Vector2) -> void:
@@ -1009,12 +1044,15 @@ func _apply_rect() -> void:
 			beams += 1
 		if beams > 0:
 			add_gain({"beams": beams}, Vector2(a) * World.CELL)
+	var orders := world.marked.size()
 	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
 		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
 			# only a click on a single cell breaks through to a pocket that is known
 			var k := world.pocket_at(Vector2i(x, y))
 			if mode != "dig" or a == b or k < 0 or not world.pockets[k]["known"]:
 				world.set_mark(x, y, mode == "dig")
+	if world.marked.size() != orders:
+		sound.ui("mark" if mode == "dig" else "unmark")
 
 
 ## Dragging cancels sites only. A finished building needs a direct click.
@@ -1044,9 +1082,12 @@ func _lay_floor() -> void:
 	var cost := {"beams": cells.size()}
 	if not can_afford(cost):
 		overlay.add_pop(Vector2(drag_from) * World.CELL, "Needs " + cost_text(cost), Color(1.0, 0.55, 0.45))
+		sound.ui("deny")
 		return
 	_pay(cost)
 	world.order_floor(cells)
+	if not cells.is_empty():
+		sound.ui("place")
 	if cells.is_empty() and (drag_from != drag_to or world.get_c(drag_from.x, drag_from.y) == World.TUNNEL):
 		overlay.add_pop(Vector2(drag_from) * World.CELL, "A floor needs rock or floor beside it", Color(1.0, 0.55, 0.45))
 	elif not Input.is_key_pressed(KEY_SHIFT):
@@ -1153,7 +1194,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_U:
 				if selected:
 					order_levels(selected, 10 if e.shift_pressed else 1)
+			KEY_M:
+				Sound.set_muted(not Sound.muted)
+				hud.flash("Sound off" if Sound.muted else "Sound on")
 			KEY_F5:
+				sound.ui("save")
 				hud.flash("Game saved" if save_game() else "Could not save the game")
 			KEY_SPACE:
 				set_speed(last_speed if speed == 0.0 else 0.0)

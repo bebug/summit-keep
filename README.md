@@ -213,6 +213,12 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - Figures (`tools/figures.py`) are whole painted bodies, one picture per step. Dwarves have layers for coat, beard, apron and hands, cut out of the same painting and tinted by the game; hat and tool are separate, `art/sprites/dwarf/marks.json` says where they sit. Elves and humans are finished pictures with clothes and weapon.
 - `python tools/ai_sheet.py export` and `import` let a picture AI repaint dwarves and forge, see `art/ai/PROMPTS.md`.
 
+### Sound
+- `python tools/make_sound.py [--force] [name ...]` makes every effect from sine waves and noise, into `sound/<name>_<take>.wav`. Files replaced by hand are kept. More takes (`_4`, `_5`) are found on their own.
+- `src/sound.gd` plays them: louder when closer, from the side where it happens, with the echo of the tunnels. A few (blast, blows on the gate, water, gas) are heard from everywhere. Gaps in real time (`GAPS`) keep a busy colony at speed 4x from rattling.
+- Wind, cave, fire, water, steam and crystal beam are loops that follow what the screen shows.
+- Music goes into `music/`, see `music/README.md`. Volumes are in the menu under Sound and are kept in `user://settings.cfg`.
+
 ## Controls
 
 | Input | Action |
@@ -225,6 +231,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
+| M | Sound off and on |
 | Right or middle drag, WASD, arrows | Pan. At every zoom, at most 20 cells beyond the tunnels can be seen to the left, right and below (`FAR_SIGHT`) |
 | Mouse wheel | Zoom; the more is dug, the further out |
 | Space, 1, 2, 3 | Pause and go on at the speed before, speed 1x / 2x / 4x |
@@ -238,6 +245,8 @@ src/main.gd            Game root: layers, camera, input, test hooks
 src/world.gd           Cell grid, generation, ores, fog, pathfinding, digging
 src/tunnel_path.gd     Pathfinding cost: prefers existing ladders and planks
 src/art.gd             Loads the painted pictures, area of each in game units
+src/sound.gd           Effects, ambience and volumes
+src/music.gd           Picks and fades the pieces in music/
 src/num.gd             Growth of levels, short text for big numbers
 src/building.gd        Building types, costs and state
 src/buildings_view.gd  Draws buildings and the placement preview
@@ -261,6 +270,9 @@ shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)
 tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py
+sound/                    All effects
+music/                    Place for the music
+tools/make_sound.py       Makes the effects; needs Python with numpy
 tools/ai_sheet.py         Templates for a picture AI, and its results back into the game
 export_presets.cfg     Windows Desktop export (embedded pck)
 DESIGN.md              Design notes

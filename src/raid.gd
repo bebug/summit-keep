@@ -284,6 +284,7 @@ func sound_horn() -> void:
 	var gold := int(timer / HORN_GOLD)
 	if gold > 0:
 		main.add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
+	main.sound.ui("horn")
 	start_wave()
 
 
@@ -368,11 +369,13 @@ func _run_wave(dt: float) -> void:
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
 			e.siege += dt
+			main.sound.at_cell("siege", at(e.s))
 	var left: Array[Elf] = []
 	for e in elves:
 		if e.hp <= 0.0 or e.siege >= SIEGE_TIME:
 			puffs.append({"p": at(e.s), "t": 0.0})
 			if e.hp <= 0.0:
+				main.sound.at_cell("puff", at(e.s))
 				loot += roundi(Elf.KINDS[e.kind]["loot"] * e.strength)
 				_tell_damage(e, 9.0)
 		else:
@@ -430,6 +433,7 @@ func _run_archers(dt: float) -> void:
 			if a["t"] <= 0.0:
 				a["t"] = ARCHER_TIME * randf_range(0.9, 1.1)
 				bolts.append({"p": from, "at": best, "pic": "arrow", "damage": ARROW_DAMAGE * might(), "speed": ARROW_SPEED})
+				main.sound.at_cell("arrow", from)
 
 
 func _move_guards(dt: float) -> void:
@@ -478,6 +482,7 @@ func _duel(g: Guard, dt: float) -> void:
 	if g.hit_t >= Guard.HIT_TIME:
 		g.hit_t = 0.0
 		_hit(g.foe, Guard.HIT * might())
+		main.sound.at_cell("clash", at(g.foe.s))
 		g.hurt = 0.2
 	g.hp -= Elf.KINDS[g.foe.kind]["power"] * 0.5 * dt * menace() / might()
 	if g.hp <= 0.0:
@@ -586,6 +591,7 @@ func _run_trapdoor(b: Building) -> void:
 				b.ammo = 0
 				b.progress = 0.0
 				b.reload = PIT_OPEN
+				main.sound.at_cell("hatch", at(b.exit_s))
 			e.pit = PIT_TIME
 			e.s = b.exit_s
 			_hit(e, PIT_DAMAGE * b.power(), "fall", b)
@@ -594,6 +600,7 @@ func _run_trapdoor(b: Building) -> void:
 func _jump(e: Elf) -> void:
 	if e.leap <= 0.0:
 		e.leap = LEAP
+		main.sound.at_cell("leap", at(e.s))
 
 
 func _heal_others(d: Elf, dt: float) -> void:
@@ -609,6 +616,7 @@ func in_pitch(s: float) -> bool:
 func _pour(b: Building) -> void:
 	b.ammo -= b.shot()
 	b.reload = PITCH_RELOAD
+	main.sound.at_cell("pour", at(b.exit_s))
 	pools.append({"from": b.exit_s + 0.6, "to": maxf(b.exit_s - PITCH_LONG, 0.0), "t": PITCH_TIME, "fire": false, "power": b.power(), "by": b})
 
 
@@ -622,6 +630,7 @@ func _light(p: Vector2, reach: float) -> void:
 			if at(s).distance_to(p) < reach:
 				q["fire"] = true
 				q["t"] = FIRE_TIME
+				main.sound.at_cell("ignite", at(s))
 				break
 			s += 0.5
 
@@ -641,6 +650,7 @@ func _blow_up(b: Building) -> void:
 	b.reload = BLAST_RELOAD
 	var c := at(b.exit_s)
 	booms.append({"p": c, "t": 0.0})
+	main.sound.at_cell("boom", c)
 	main.spawn_chips(c * World.CELL + Vector2(0, -8), World.MANTLE, 14)
 	for e in elves:
 		var way := at(e.s).distance_to(c)
@@ -681,12 +691,14 @@ func _shine(b: Building, dt: float) -> void:
 func _roll(b: Building) -> void:
 	b.ammo -= b.shot()
 	b.reload = ROLL_RELOAD
+	main.sound.at_cell("roll", at(b.exit_s))
 	rocks.append({"s": b.exit_s, "from": b.exit_s, "v": ROLL_START, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true, "power": b.power(), "by": b})
 
 
 func _drop_rocks(b: Building) -> void:
 	b.ammo -= b.shot()
 	b.reload = ROCK_RELOAD
+	main.sound.at_cell("rocks", at(b.exit_s))
 	for k in ROCKS:
 		rocks.append({"s": b.exit_s, "from": b.exit_s, "v": ROCK_START, "wait": k * 0.22, "hits": [], "size": randf_range(0.8, 1.15), "spin": randf() * TAU, "power": b.power(), "by": b})
 
@@ -751,6 +763,7 @@ func _tell_damage(e: Elf, dt: float) -> void:
 
 func _hit(e: Elf, n: float, how := "", by: Building = null) -> void:
 	_burn(e, n, how, by)
+	main.sound.at_cell("hit", at(e.s))
 	main.spawn_chips(at(e.s) * World.CELL + Vector2(0, -10), World.LIME, 4)
 
 
@@ -782,6 +795,7 @@ func shoot(b: Building) -> void:
 	if e and b.ammo >= b.shot():
 		b.ammo -= b.shot()
 		bolts.append({"p": b.exit, "at": e, "pic": "bolt", "damage": BOLT_DAMAGE * b.power(), "by": b, "speed": BOLT_SPEED})
+		main.sound.at_cell("bolt", b.exit)
 
 
 func _move_bolts(dt: float) -> void:

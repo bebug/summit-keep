@@ -1,0 +1,246 @@
+class_name Sound
+extends Node
+## Plays the effects of the game. The rest of the game only says what happened and where:
+## `at("anvil", position)` for the world, `ui("click")` for the hand of the player.
+## Files are sound/<name>_<take>.wav, made by tools/make_sound.py.
+
+const SETTINGS := "user://settings.cfg"
+const BUSES := ["Master", "Effects", "Ambience", "Music"]
+const START := {"Master": 0.9, "Effects": 0.8, "Ambience": 0.7, "Music": 0.6}
+const VOICES := 24  ## at the same time in the world
+const VARY := 0.06  ## pitch of each note differs by this much
+const GAP := 70  ## ms before the same effect may sound again
+const FADE_WAY := 0.6  ## effects fade out within this part of the screen beyond its edge
+const FAR_LEVEL := 0.35  ## what is left of FAR effects wherever the camera is
+## Must never be missed, so these are heard from everywhere.
+const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "rocks", "roll", "hello", "bonk"]
+## Longer or shorter breaks for effects that many cause at once. They keep a busy colony from rattling.
+const GAPS := {"pick_soil": 90, "pick_stone": 90, "pick_hard": 100, "crumble": 110, "hammer_wood": 100, "anvil": 260, "chisel": 200,
+	"saw": 330, "stir": 420, "grind": 430, "ratchet": 300, "drop": 160, "munch": 500, "cheers": 900, "hit": 60, "siege": 520,
+	"clash": 220, "arrow": 80, "puff": 90, "leap": 150, "boom": 200, "deny": 250, "mark": 60, "done": 300, "level": 300, "quench": 2400}
+## Louder or softer than the file, in dB.
+const TRIM := {"anvil": -4.0, "chisel": -4.0, "ratchet": -3.0, "drop": -3.0, "munch": -3.0, "pick_hard": -2.0, "arrow": -2.0}
+## What is heard at a workplace whenever the tool comes down.
+const WORK := {"forge": "anvil", "steelworks": "quench", "coppersmith": "anvil", "sawmill": "saw", "stonecutter": "chisel", "quarry": "pick_stone",
+	"mine": "pick_hard", "grove": "chop", "farm": "dig_bed", "kitchen": "stir", "brewery": "stir", "pitch": "stir", "powder": "grind",
+	"workshop": "ratchet", "trapdoor": "ratchet", "smelter": "quench", "copper_smelter": "quench"}
+const LOOPS := ["wind", "cave", "fire", "water", "steam", "beam"]
+
+static var takes := {}  ## name -> streams, kept when a new mountain starts
+static var levels := {}  ## bus -> 0 to 1, what the player has set
+static var muted := false
+
+var main: Node
+var voices: Array[AudioStreamPlayer2D] = []
+var flat: AudioStreamPlayer
+var loops := {}  ## name -> player
+var goal := {}  ## name -> loudness it moves to
+var last := {}  ## name -> time it sounded, in ms
+var look_t := 0.0
+
+
+func setup(m: Node) -> void:
+	main = m
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_make_buses()
+	if takes.is_empty():
+		_load_takes()
+	for k in VOICES:
+		var p := AudioStreamPlayer2D.new()
+		p.max_distance = 1e6  # only for the side it comes from, the loudness is set in at()
+		p.bus = "Cave"
+		add_child(p)
+		voices.append(p)
+	flat = AudioStreamPlayer.new()
+	flat.bus = "Effects"
+	var many := AudioStreamPolyphonic.new()
+	many.polyphony = 12
+	flat.stream = many
+	add_child(flat)
+	flat.play()
+	for name: String in LOOPS:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Ambience"
+		p.volume_linear = 0.0
+		if takes.has("loop_" + name):
+			p.stream = takes["loop_" + name][0]
+		add_child(p)
+		loops[name] = p
+		goal[name] = 0.0
+	get_tree().node_added.connect(_listen)
+
+
+## Every button of the game clicks.
+func _listen(n: Node) -> void:
+	if n is BaseButton:
+		n.pressed.connect(ui.bind("click"))
+
+
+static func _load_takes() -> void:
+	for file in ResourceLoader.list_directory("res://sound"):
+		if file.ends_with(".wav"):
+			var name := file.get_basename().rsplit("_", true, 1)[0]
+			if not takes.has(name):
+				takes[name] = []
+			takes[name].append(load("res://sound/" + file))
+
+
+# --- volume
+
+static func _make_buses() -> void:
+	if AudioServer.get_bus_index("Effects") >= 0:
+		return
+	for name: String in ["Effects", "Ambience", "Music", "Cave"]:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, name)
+	# the world sounds through the tunnels
+	var room := AudioEffectReverb.new()
+	room.room_size = 0.55
+	room.damping = 0.6
+	room.wet = 0.16
+	room.dry = 0.95
+	room.hipass = 0.15
+	var cave := AudioServer.get_bus_index("Cave")
+	AudioServer.set_bus_send(cave, "Effects")
+	AudioServer.add_bus_effect(cave, room)
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	var f := ConfigFile.new()
+	f.load(SETTINGS)
+	for name: String in BUSES:
+		levels[name] = clampf(float(f.get_value("sound", name.to_lower(), START[name])), 0.0, 1.0)
+	muted = bool(f.get_value("sound", "muted", false))
+	_apply()
+
+
+static func _apply() -> void:
+	for name: String in BUSES:
+		# squared: a slider at half sounds half as loud
+		AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(name), levels[name] ** 2)
+	AudioServer.set_bus_mute(0, muted)
+
+
+static func set_level(bus: String, n: float) -> void:
+	levels[bus] = clampf(n, 0.0, 1.0)
+	_apply()
+
+
+static func set_muted(on: bool) -> void:
+	muted = on
+	_apply()
+	store()
+
+
+static func store() -> void:
+	var f := ConfigFile.new()
+	f.load(SETTINGS)
+	for name: String in BUSES:
+		f.set_value("sound", name.to_lower(), levels[name])
+	f.set_value("sound", "muted", muted)
+	f.save(SETTINGS)
+
+
+# --- effects
+
+## False while the same effect has only just started. The clock is real time, so a faster game does not rattle.
+func _may(name: String) -> bool:
+	var now := Time.get_ticks_msec()
+	if not takes.has(name) or now - last.get(name, -99999) < GAPS.get(name, GAP):
+		return false
+	last[name] = now
+	return true
+
+
+## How well the camera hears this place, 0 to 1. Closer up is louder.
+func _heard(pos: Vector2) -> float:
+	var r: Rect2 = main.view_rect()
+	var off := pos.distance_to(pos.clamp(r.position, r.end)) / (r.size.x * FADE_WAY)
+	return maxf(1.0 - off, 0.0) ** 2 * clampf(sqrt(main.cam.zoom.x / 2.0), 0.45, 1.15)
+
+
+## Something happens in the world, `pos` in pixels.
+func at(name: String, pos: Vector2, gain := 1.0) -> void:
+	if main.cam == null:
+		return
+	gain *= maxf(_heard(pos), FAR_LEVEL if name in FAR else 0.0)
+	if gain < 0.02 or not _may(name):
+		return
+	for p in voices:
+		if not p.playing:
+			p.stream = takes[name].pick_random()
+			p.position = pos
+			p.pitch_scale = randf_range(1.0 - VARY, 1.0 + VARY)
+			p.volume_db = linear_to_db(gain) + TRIM.get(name, 0.0)
+			p.play()
+			return
+
+
+## The same for a cell or a place on the elf path.
+func at_cell(name: String, c: Vector2, gain := 1.0) -> void:
+	at(name, c * World.CELL, gain)
+
+
+## Not in the world: buttons, news and signals.
+func ui(name: String, gain := 1.0) -> void:
+	if _may(name):
+		var play := flat.get_stream_playback() as AudioStreamPlaybackPolyphonic
+		if play:
+			play.play_stream(takes[name].pick_random(), 0.0, linear_to_db(gain))
+
+
+## A tool hits this rock.
+func strike(rock: int, pos: Vector2) -> void:
+	at("pick_soil" if rock == World.SOIL else ("hammer_wood" if rock == World.TUNNEL else ("pick_stone" if rock <= World.GRANITE else "pick_hard")), pos)
+
+
+# --- what goes on all the time
+
+func _process(dt: float) -> void:
+	var rdt := dt / Engine.time_scale if Engine.time_scale > 0.0 else 1.0 / 60.0
+	look_t -= rdt
+	if look_t <= 0.0 and main.cam:
+		look_t = 0.12
+		_look_round()
+	for name: String in loops:
+		var p: AudioStreamPlayer = loops[name]
+		var now := move_toward(p.volume_linear, goal[name], rdt * 1.6)
+		p.volume_linear = now
+		if now > 0.001 and not p.playing and p.stream:
+			p.play(randf() * p.stream.get_length())
+		elif now <= 0.001 and p.playing:
+			p.stop()
+
+
+func _look_round() -> void:
+	var world: World = main.world
+	var raid: Raid = main.raid
+	var r: Rect2 = main.view_rect()
+	var open := 0
+	for y in 5:
+		for x in 7:
+			var c := Vector2i(((r.position + r.size * Vector2((x + 0.5) / 7.0, (y + 0.5) / 5.0)) / World.CELL).floor())
+			if c.y < 0 or (world.get_c(c.x, c.y) == World.AIR and not world.backdrop.has(c)):
+				open += 1
+	var out := open / 35.0
+	goal["wind"] = sqrt(out)
+	goal["cave"] = 1.0 - out
+	var still: float = 0.35 if main.speed == 0.0 else 1.0  # paused
+	var fire := 0.0
+	for c in world.fires:
+		fire += _heard(Vector2(c) * World.CELL) ** 2
+	for p in raid.pools:
+		if p["fire"]:
+			fire += 2.0 * _heard(raid.at(p["from"]) * World.CELL) ** 2
+	goal["fire"] = minf(sqrt(fire) * 0.7, 1.3) * still
+	var wet := 0.0
+	for i: int in world.falls:
+		wet = maxf(wet, world.falls[i] * _heard(Vector2(i % World.W, i / World.W) * World.CELL))
+	goal["water"] = minf(wet, 1.0) * still
+	var steam := 0.0
+	var beam := 0.0
+	for b in world.buildings:
+		if b.type == "steam" and raid.steaming(b):
+			steam = maxf(steam, _heard(raid.at(b.exit_s) * World.CELL))
+		elif b.type == "prism" and b.beam_at:
+			beam = maxf(beam, _heard(raid.at(b.exit_s) * World.CELL))
+	goal["steam"] = steam * still
+	goal["beam"] = beam * still
