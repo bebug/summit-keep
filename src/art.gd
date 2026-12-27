@@ -27,6 +27,7 @@ const AREA := {
 	"mine": ROOM, "crates": Rect2(-15, -18, 30, 20),
 	"beam": Rect2(0, -1, 16, 8), "brace": Rect2(-1, -1, 14, 14),
 	"farm": WIDE_ROOM, "frame_farm": WIDE_ROOM,
+	"footing": Rect2(-10, -2, 20, 10), "footing_end": Rect2(-12, -2, 24, 20),
 	"rubble": Rect2(-24, -7, 48, 8),
 	"mushroom_red": Rect2(-6, -11, 12, 12), "mushroom_blue": Rect2(-6, -11, 12, 12),
 	"flame": Rect2(-6, -15, 12, 16), "smoke": Rect2(-6, -6, 12, 12),

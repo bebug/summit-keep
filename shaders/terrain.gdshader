@@ -7,6 +7,11 @@ uniform vec2 grid = vec2(240.0, 140.0);
 uniform float px_per_cell = 16.0;
 uniform sampler2DArray art : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D light_tex : filter_linear, repeat_disable;
+uniform sampler2D fire_tex : filter_linear, repeat_disable;
+uniform vec2 cam = vec2(120.0, 20.0);  // middle of the screen, in cells
+
+const float DEPTH = 0.045;  // how much slower the back wall of a tunnel moves
+const float DEPTH_MAX = 0.75;  // cells of floor or side wall that can be seen at most
 
 // Integer hash: float hashes tear at lattice borders on GPUs that reorder float math.
 float h21(vec2 p) {
@@ -43,6 +48,12 @@ ivec4 C(sampler2D tx, vec2 c) {
 
 bool solid(int t) {
 	return t >= 1 && t <= 6;
+}
+
+// Where the line of sight through p meets the back wall. Seen a little from above.
+vec2 sunk(vec2 p) {
+	vec2 v = (p - cam) * DEPTH + vec2(0.0, 0.34);
+	return p + v / (1.0 + length(v) / DEPTH_MAX);
 }
 
 // Open sky at this point, with the same smooth outline as the rock.
@@ -135,6 +146,7 @@ void fragment() {
 	// lamp light, one value per cell, with a slow flicker
 	float lit = texture(light_tex, q / grid).r;
 	lit *= 0.94 + 0.06 * sin(TIME * 5.0 + vn(p * 0.15) * 20.0);
+	float fire = texture(fire_tex, q / grid).r * (0.86 + 0.14 * sin(TIME * 9.0 + sin(TIME * 5.3 + p.x * 0.2) * 2.0));
 	vec4 col = vec4(0.0);
 	// cave wall against open sky: decide by bilinear weight for a smooth outline
 	vec4 bil = vec4((1.0 - fq.x) * (1.0 - fq.y), fq.x * (1.0 - fq.y), (1.0 - fq.x) * fq.y, fq.x * fq.y);
@@ -169,7 +181,8 @@ void fragment() {
 		col = vec4(base, 1.0);
 	} else if (t == 7) {
 		// hewn back wall, sunk behind the rock around it
-		vec3 base = painted(art, 6, p, px, py) * wash * 0.78;
+		vec2 deep = sunk(p);
+		vec3 base = painted(art, 6, deep, px, py) * wash * 0.78;
 		// uncovered vein: a band of ore in the wall with lumps sticking out
 		ivec4 vc = C(TEXTURE, q);
 		ivec4 around[4] = { c00, c10, c01, c11 };
@@ -189,9 +202,29 @@ void fragment() {
 				base = mix(base, lump.rgb * glint, lump.a);
 			}
 		}
-		float near_rock = smoothstep(0.0, 0.5, sol);
-		base *= 1.0 - near_rock * (0.5 + 0.25 * max(facing * -1.0, 0.0));
+		// floor, ceiling and sides of the tunnel between its mouth and the back wall
+		vec2 qd = deep + w * 0.36 + dab * 0.16;
+		vec2 gd = floor(qd - 0.5);
+		vec2 fd = qd - 0.5 - gd;
+		float d00 = float(solid(C(TEXTURE, gd + 0.5).r));
+		float d10 = float(solid(C(TEXTURE, gd + vec2(1.5, 0.5)).r));
+		float d01 = float(solid(C(TEXTURE, gd + vec2(0.5, 1.5)).r));
+		float d11 = float(solid(C(TEXTURE, gd + 1.5).r));
+		float sol_d = mix(mix(d00, d10, fd.x), mix(d01, d11, fd.x), fd.y);
+		vec2 slope_d = vec2(mix(d10 - d00, d11 - d01, fd.y), mix(d01 - d00, d11 - d10, fd.x));
+		slope_d /= max(length(slope_d), 0.001);
+		float side = smoothstep(0.47, 0.53, sol_d);
+		// the back wall is darkest in the corners
+		base *= 1.0 - 0.62 * smoothstep(0.0, 0.5, sol_d) * (1.0 - side);
+		if (side > 0.0) {
+			float front = smoothstep(0.0, 0.5, sol);
+			float up = max(slope_d.y, 0.0);  // 1 = floor
+			vec3 cut = painted(art, 6, p * 1.3 + 5.0, px * 1.3, py * 1.3) * wash;
+			cut *= mix(0.42, 1.35, up) * (0.72 + 0.4 * front);
+			base = mix(base, cut, side);
+		}
 		base *= mix(vec3(0.50, 0.46, 0.66), vec3(2.0, 1.55, 1.05), lit);
+		base += base * vec3(0.62, 0.34, 0.08) * fire;
 		col = vec4(base, 1.0);
 	} else if (so) {
 		vec3 base = painted(art, t - 1, p, px, py) * wash;
@@ -236,6 +269,13 @@ void fragment() {
 			float lum = dot(base, vec3(0.33));
 			base = mix(base, mix(vec3(lum), base, 0.45) * vec3(0.42, 0.37, 0.52), fogv);
 			base *= mix(vec3(0.86, 0.84, 0.94), vec3(1.35, 1.18, 0.92), lit * (1.0 - fogv));
+			base += base * vec3(0.42, 0.22, 0.04) * fire * (1.0 - fogv);
+			// edges that face a lamp or a fire
+			vec2 e = vec2(1.2, 0.0);
+			vec2 to = vec2(texture(light_tex, (q + e.xy) / grid).r + texture(fire_tex, (q + e.xy) / grid).r - texture(light_tex, (q - e.xy) / grid).r - texture(fire_tex, (q - e.xy) / grid).r,
+				texture(light_tex, (q + e.yx) / grid).r + texture(fire_tex, (q + e.yx) / grid).r - texture(light_tex, (q - e.yx) / grid).r - texture(fire_tex, (q - e.yx) / grid).r);
+			float hit = max(dot(-slope / max(length(slope), 0.001), to / max(length(to), 0.05)), 0.0);
+			base += base * vec3(0.75, 0.50, 0.22) * rim * hit * clamp(lit + fire, 0.0, 1.0) * (1.0 - fogv);
 		}
 		if ((c.b & 1) == 1) {
 			float st = smoothstep(0.35, 0.65, abs(fract((p.x - p.y) * 1.0 - TIME * 0.3 + dab * 0.8) - 0.5) * 2.0);

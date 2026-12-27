@@ -1037,6 +1037,30 @@ def b_crates(rng):
     return s.finish(rng, 0.7, rough=0.2)
 
 
+def footing_stone(s, rng, x, y, w, h):
+    s.add(s.box(x + 0.15, y + 0.15, w - 0.3, h - 0.3, 0.7), rgb("d8d4d0") * rng.uniform(0.82, 1.04), bevel=1.2, shadow=0.7)
+
+
+def b_footing(rng):
+    """One cell of foundation, x -8..8, below the floor line y = 0. Light grey, tinted like the rock."""
+    s = Sheet(20, 10, 10, 2, 16)
+    for x, w, h in [(-8.4, 5.6, 3.6), (-2.6, 4.4, 4.4), (2.0, 6.4, 3.4)]:
+        footing_stone(s, rng, x, 1.2, w, h)
+    s.add(s.box(-8.6, -0.7, 17.2, 2.3, 0.4), rgb("e2ded8"), bevel=1.0, shadow=0.8)
+    return s.finish(rng, 0.6, rough=0.22)
+
+
+def b_footing_end(rng):
+    """Pier under the right end of a building where the rock stops at x = 8. Mirrored for the left end."""
+    s = Sheet(24, 20, 12, 2, 16)
+    for y, h, parts in [(1.4, 4.2, [(-2.6, 5.0), (2.4, 6.4)]), (5.4, 4.0, [(0.0, 8.4)]), (9.2, 3.8, [(2.2, 5.8)])]:
+        for x, w in parts:
+            footing_stone(s, rng, x, y, w, h)
+    s.add(s.poly([(4.2, 12.8), (7.6, 12.8), (6.8, 16.2), (5.4, 16.0)]) - 0.2, rgb("c8c2bc"), bevel=1.2)
+    s.add(s.box(-6.0, -0.8, 15.4, 2.7, 0.5), rgb("e6e2dc"), bevel=1.1, shadow=0.9)
+    return s.finish(rng, 0.6, rough=0.22)
+
+
 def b_rubble(rng):
     s = Sheet(48, 8, 24, 7, 8)
     for _ in range(22):

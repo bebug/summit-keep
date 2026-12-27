@@ -70,6 +70,7 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 | arrow | 224 x 64 | Points to the right, centred, the game turns it |
 | bolt | 320 x 96 | Points to the right, centred, the game turns it |
 | plank, lamp, vacancy | 352 x 96, 160 x 224, 288 x 352 | Bridge, lantern, "nobody works here" bubble |
+| footing, footing_end | 320 x 160, 384 x 320 | Foundation per cell, and the pier where the rock ends beside a building. Light grey, tinted like the rock |
 | hungry | 128 x 144 | Thought bubble over hungry dwarves, its tip at the bottom middle |
 
 ## Dwarf: `art/sprites/dwarf/`, 448 x 448 each

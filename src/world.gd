@@ -50,6 +50,7 @@ const LAMP := 4
 const BEAM := 8  ## wooden floor on the upper edge of its cell
 const LAMP_SPACING := 6
 const LIGHT_RANGE := 8
+const FIRE_RANGE := 6
 
 ## Offsets from a dig order to where the dwarf may stand; the last three reach upwards.
 const DIG_SPOTS := [
@@ -113,6 +114,10 @@ var lamps: Array[Vector2i] = []
 var light_img: Image
 var light_tex: ImageTexture
 var light_dirty := false
+var fire_img: Image  ## light of fires in workplaces, comes and goes
+var fire_tex: ImageTexture
+var fires: Array[Vector2i] = []
+var fires_stale := false
 var buildings: Array[Building] = []
 var keep_site: Building  ## expansion of the keep in progress, worked on from the hall
 var occupied := {}  ## cell -> Building
@@ -679,6 +684,8 @@ func _build_image() -> void:
 	tex = ImageTexture.create_from_image(img)
 	light_img = Image.create(W, H, false, Image.FORMAT_R8)
 	light_tex = ImageTexture.create_from_image(light_img)
+	fire_img = Image.create(W, H, false, Image.FORMAT_R8)
+	fire_tex = ImageTexture.create_from_image(fire_img)
 
 
 func _px(x: int, y: int) -> void:
@@ -927,28 +934,49 @@ func _add_lamp(c: Vector2i) -> void:
 ## Light flows through tunnels only and stops at the first rock cell.
 ## Digging never removes light, so keeping the maximum is enough.
 func _spread_light(from: Vector2i) -> void:
+	if _flood_light(light_img, from, LIGHT_RANGE):
+		light_dirty = true
+
+
+## Cells of the workplaces with a burning fire.
+func set_fires(now: Array[Vector2i]) -> void:
+	if now == fires and not fires_stale:
+		return
+	fires = now
+	fires_stale = false
+	fire_img.fill(Color.BLACK)
+	for c in fires:
+		_flood_light(fire_img, c, FIRE_RANGE)
+	fire_tex.update(fire_img)
+
+
+## Returns whether anything got brighter.
+func _flood_light(on: Image, from: Vector2i, reach: int) -> bool:
+	var changed := false
 	var dist := {from: 0}
 	var queue: Array[Vector2i] = [from]
 	var head := 0
 	while head < queue.size():
 		var c := queue[head]
 		head += 1
-		var v := 1.0 - Vector2(c - from).length() / LIGHT_RANGE
+		var v := 1.0 - Vector2(c - from).length() / reach
 		if v <= 0.0:
 			continue
-		if v > light_img.get_pixel(c.x, c.y).r:
-			light_img.set_pixel(c.x, c.y, Color(v, 0, 0))
-			light_dirty = true
-		if get_c(c.x, c.y) != TUNNEL or dist[c] >= LIGHT_RANGE:
+		if v > on.get_pixel(c.x, c.y).r:
+			on.set_pixel(c.x, c.y, Color(v, 0, 0))
+			changed = true
+		if get_c(c.x, c.y) != TUNNEL or dist[c] >= reach:
 			continue
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var n: Vector2i = c + d
 			if inb(n.x, n.y) and not dist.has(n):
 				dist[n] = dist[c] + 1
 				queue.append(n)
+	return changed
 
 
 func _light_dug_cell(c: Vector2i) -> void:
+	fires_stale = true
 	var lit := false
 	for l in lamps:
 		var d := Vector2(l - c).length()

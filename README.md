@@ -170,6 +170,7 @@ Each mission caps the tech level.
   - Smiths, mechanics, powder makers and diggers in basalt need warm meals, diggers in deep stone also beer. Otherwise they work at half speed. Beer makes everything 15 % quicker.
   - A new game starts with 20 food. New dwarves move in when there is enough food for the others too.
 
+- **Depth and light.** Tunnels have a floor, sides and a back wall that moves slower than the front. Fires in forge, smelter, kitchen and pitch cooker light the rock around them. Every building stands on a stone foundation.
 - Numbers are constants at the top of `src/raid.gd`, `src/elf.gd` and `src/building.gd`.
 
 Not yet verified: mouse feel, balance with real players (only with a scripted one).
@@ -213,6 +214,7 @@ src/build_tree.gd      Build menu: buildings as a tree of suppliers and consumer
 src/menu.gd            Start, pause, victory and defeat menu
 src/save_game.gd       Reads and writes saved games
 shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark and pocket sign, a=seen)
+shaders/lit.gdshader   Light of lamps and fires on dwarves, buildings and fittings
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)

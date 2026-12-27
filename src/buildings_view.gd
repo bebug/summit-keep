@@ -6,15 +6,33 @@ const INK := Color(0.16, 0.10, 0.12)
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
 const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "kitchen": "frame_room", "brewery": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
 
+## Workplaces with an open fire, and the cell it burns in.
+const FIRE := {"forge": Vector2i(0, 1), "smelter": Vector2i(1, 1), "kitchen": Vector2i(1, 1), "pitch": Vector2i(1, 1)}
+
 var main: Node
 var world: World
 var ghost := false
 var t := 0.0
+var signs: Node2D  ## marks for the player, not dimmed by the darkness
+
+
+func _ready() -> void:
+	if not ghost:
+		signs = Node2D.new()
+		signs.draw.connect(_draw_signs)
+		add_child(signs)
 
 
 func _process(dt: float) -> void:
 	t += dt
 	queue_redraw()
+	if not ghost:
+		signs.queue_redraw()
+		var fires: Array[Vector2i] = []
+		for b: Building in world.buildings:
+			if b.built and FIRE.has(b.type) and (b.type == "forge" or b.stock > 0):
+				fires.append(b.rect.position + FIRE[b.type])
+		world.set_fires(fires)
 
 
 func _draw() -> void:
@@ -33,11 +51,15 @@ func _draw() -> void:
 	for b: Building in world.buildings:
 		_building(b.type, b.rect, b.built, b)
 		_pile(b)
+
+
+func _draw_signs() -> void:
+	for b: Building in world.buildings:
 		var px := Rect2(Vector2(b.rect.position) * World.CELL, Vector2(b.rect.size) * World.CELL)
 		if b == main.selected:
-			draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
+			signs.draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
 		if b.needs_worker() and b.worker == null:
-			Art.put(self, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
+			Art.put(signs, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
 
 
 ## Finished goods in front of the workplace, and picks at the forge.
@@ -83,6 +105,7 @@ func _aim(type: String, r: Rect2i) -> void:
 ## Local origin is the middle of the floor line.
 func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
 	var o := Vector2(r.position.x + r.size.x * 0.5, r.end.y) * World.CELL
+	_footing(r)
 	draw_set_transform(o)
 	var under := world.get_c(r.position.x + r.size.x / 2, r.end.y)
 	var rock: Color = ROCK[under] if world.is_solid(under) else ROCK[World.LIME]
@@ -93,6 +116,23 @@ func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
 		_life(type, b)
 	else:
 		_site(r, b.progress / b.work_need(), rock)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Stones under the floor line, and a pier of blocks where the rock ends beside the building.
+func _footing(r: Rect2i) -> void:
+	var y := r.end.y
+	for x in range(r.position.x, r.end.x):
+		var under := world.get_c(x, y)
+		if not world.is_solid(under):
+			continue  # stands on a wooden floor
+		var p := Vector2(x + 0.5, y) * World.CELL
+		draw_set_transform(p, 0.0, Vector2(1 if (x + y) % 2 == 0 else -1, 1))
+		Art.put(self, "footing", Vector2.ZERO, ROCK[under])
+		for side in [-1, 1]:
+			if (x == r.position.x if side < 0 else x == r.end.x - 1) and not world.is_solid(world.get_c(x + side, y)):
+				draw_set_transform(p, 0.0, Vector2(side, 1))
+				Art.put(self, "footing_end", Vector2.ZERO, ROCK[under])
 	draw_set_transform(Vector2.ZERO)
 
 

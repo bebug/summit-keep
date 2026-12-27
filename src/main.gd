@@ -28,6 +28,7 @@ var world := World.new()
 var terrain: Sprite2D
 var tmat: ShaderMaterial
 var sky_mat: ShaderMaterial
+var lit_mat: ShaderMaterial  ## lamp light on everything inside the mountain
 var cam: Camera2D
 var hud: Hud
 var overlay: Node2D
@@ -106,21 +107,28 @@ func _ready() -> void:
 	tmat = ShaderMaterial.new()
 	tmat.shader = load("res://shaders/terrain.gdshader")
 	tmat.set_shader_parameter("grid", Vector2(World.W, World.H))
-	tmat.set_shader_parameter("light_tex", world.light_tex)
 	tmat.set_shader_parameter("art", Art.terrain_array())
 	terrain.material = tmat
 	add_child(terrain)
+	lit_mat = ShaderMaterial.new()
+	lit_mat.shader = load("res://shaders/lit.gdshader")
+	lit_mat.set_shader_parameter("grid", Vector2(World.W, World.H))
+	for mat: ShaderMaterial in [tmat, lit_mat]:
+		mat.set_shader_parameter("light_tex", world.light_tex)
+		mat.set_shader_parameter("fire_tex", world.fire_tex)
 
 	raid = Raid.new()
 	raid.setup(self, world)
 	_add_buildings_view(false)
 	var fittings := FittingsS.new()
 	fittings.world = world
+	fittings.material = lit_mat
 	add_child(fittings)
 
 	add_child(raid)
 	dwarf_layer = Node2D.new()
 	dwarf_layer.name = "Dwarves"
+	dwarf_layer.material = lit_mat
 	add_child(dwarf_layer)
 	if saved.is_empty():
 		for n in START_DWARVES:
@@ -186,6 +194,8 @@ func _add_buildings_view(ghost: bool) -> void:
 	v.ghost = ghost
 	if ghost:
 		v.modulate.a = 0.7
+	else:
+		v.material = lit_mat
 	add_child(v)
 
 
@@ -200,6 +210,7 @@ func _spawn_dwarf() -> void:
 func _add_dwarf(c: Vector2i, look: int) -> Dwarf:
 	var d := Dwarf.new()
 	d.setup(world, self, c, look)
+	d.use_parent_material = true
 	dwarf_layer.add_child(d)
 	dwarves.append(d)
 	return d
@@ -1113,6 +1124,7 @@ func _process(dt: float) -> void:
 	tmat.set_shader_parameter("px_per_cell", World.CELL * cam.zoom.x)
 	var vp := get_viewport_rect().size
 	sky_mat.set_shader_parameter("cam", cam.position)
+	tmat.set_shader_parameter("cam", cam.position / World.CELL)
 	sky_mat.set_shader_parameter("zoom", cam.zoom.x)
 	sky_mat.set_shader_parameter("screen", vp)
 	var busy := 0
