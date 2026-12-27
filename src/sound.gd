@@ -19,7 +19,7 @@ const GAPS := {"pick_soil": 90, "pick_stone": 90, "pick_hard": 100, "crumble": 1
 	"saw": 330, "stir": 420, "grind": 430, "ratchet": 300, "drop": 160, "munch": 500, "cheers": 900, "hit": 60, "siege": 520,
 	"clash": 220, "arrow": 80, "puff": 90, "leap": 150, "boom": 200, "deny": 250, "mark": 60, "done": 300, "level": 300, "quench": 6000}
 ## Louder or softer than the file, in dB.
-const TRIM := {"rocks": -9.0, "roll": -9.0, "bolt": -9.0, "quench": -7.0, "anvil": -4.0, "chisel": -4.0, "ratchet": -3.0, "drop": -3.0, "munch": -3.0, "pick_hard": -2.0, "arrow": -2.0}
+const TRIM := {"rocks": -9.0, "roll": -9.0, "quench": -7.0, "anvil": -4.0, "chisel": -4.0, "ratchet": -3.0, "drop": -3.0, "munch": -3.0, "pick_hard": -2.0, "arrow": -2.0}
 ## What is heard at a workplace whenever the tool comes down.
 const WORK := {"forge": "anvil", "steelworks": "quench", "coppersmith": "anvil", "sawmill": "saw", "stonecutter": "chisel", "quarry": "pick_stone",
 	"mine": "pick_hard", "grove": "chop", "farm": "dig_bed", "kitchen": "stir", "brewery": "stir", "pitch": "stir", "powder": "grind",

@@ -520,19 +520,22 @@ def _(r):
     return lower(put(out, 0.1, crumbs(r, 2.8, 36, 300, 1600, 0.012, 0.0), 0.25), 0.7)
 
 
-@recipe("bolt", 3, loud=-16)
-def _(r):
-    out = empty(0.6)
-    put(out, 0, pluck(r, 98 * r.uniform(0.95, 1.05), 0.4, 0.5), 1.0)
-    put(out, 0, ring(r, 0.3, scaled(WOOD, 0.8)), 0.8)
-    return lower(put(out, 0.02, moving(r, 0.3, lambda at, f: bump(f, 2000 - 3600 * at, 0.6)) * swell(0.3, 0.02, 0.25), 0.6), 0.62)
+def whoosh(r, t, low, high):
+    """Something quick flies past: the air rises and falls in pitch."""
+    k = r.uniform(0.92, 1.08)
+    return moving(r, t, lambda at, f: bump(f, k * (low + (high - low) * np.sin(np.pi * min(at / t, 1))), 0.45)) * swell(t, 0.25 * t, 0.5 * t)
 
 
-@recipe("arrow", 4, loud=-22)
+@recipe("bolt", 3, loud=-23)
 def _(r):
-    out = empty(0.35)
-    put(out, 0, pluck(r, 247 * r.uniform(0.93, 1.07), 0.2, 0.5), 0.8)
-    return put(out, 0.01, moving(r, 0.22, lambda at, f: bump(f, 4200 - 6000 * at, 0.5)) * swell(0.22, 0.02, 0.18), 1.0)
+    """Like the leap of the dancers, but heavier."""
+    return whoosh(r, 0.42, 420, 3300)
+
+
+@recipe("arrow", 4, loud=-25)
+def _(r):
+    """Like the leap of the dancers, but shorter and lighter."""
+    return whoosh(r, 0.25, 800, 4700)
 
 
 @recipe("hit", 5, loud=-19)
