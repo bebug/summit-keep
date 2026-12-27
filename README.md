@@ -24,7 +24,7 @@ Full game design: [DESIGN.md](DESIGN.md)
 - **Spoil is ammo.** Dug stone feeds rockfall and boulder traps.
 - **Rock layers** need time and a pick tier: soil, limestone (stone pick), granite (iron), basalt (steel), deep stone (crystal).
 - **Hard blocks.** Blocks of the next harder rock lie in every softer layer, often with a rich vein inside. There is always a way around, but not every room or trap site is free from the start.
-- **Resources by depth:** coal, iron ore, gold veins, crystal. Unexplored rock is fogged.
+- **Resources by depth:** coal and iron ore on top, copper and wolfram ore only in the granite, gold, sulphur and crystal further down. Unexplored rock is fogged.
 - **Rooms:** buildings sit in dug chambers (house, mushroom farm, smelter, forge, storage).
 - **Waves** with calm phases. A horn calls the next wave early for a bonus.
 
@@ -50,6 +50,7 @@ Each mission caps the tech level.
 | M3c | Carriers, quarry, one pick per dwarf, looks per profession, build tree; pitch, powder and crystal traps, special elves | done |
 | M3d | Hard blocks, announced waves, water, gas and old halls, fare, stages of the keep | done |
 | M3e | Generated mountains with several peaks, endless levels for buildings and traps, damage numbers | done |
+| M3f | Copper and steel from the granite, plans for traps in old halls | done |
 | M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
 
 ### What M1 contains
@@ -71,7 +72,7 @@ Each mission caps the tech level.
 | Mushroom farm | 4x2 | 15 | 4 food per harvest |
 | Quarry | 3x2 | 10 | 2 stone per batch, never runs out. Needs solid rock below |
 | Mine | 3x2 | 15 | Stands on an uncovered vein and never runs out |
-| Smelter | 3x2 | 25 | 2 iron ore + 1 coal = 1 iron |
+| Smelter | 3x2 | 25 | 2 iron ore or 2 copper ore + 1 coal = 1 iron or 1 copper |
 | Forge | 3x2 | 20 | Makes iron, steel and crystal picks, one per order and dwarf |
 
 - Every task goes to the dwarf who can be there first by walking distance; construction comes before digging.
@@ -80,8 +81,8 @@ Each mission caps the tech level.
 - Cancel tool: removes sites (full refund); a direct click also removes finished buildings (half refund).
 
 ### What M2b contains
-- **Veins.** 53 large deposits (coal, iron, gold, crystal, sulphur) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it.
-- **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It never runs out and gives 2 coal, iron ore or sulphur, or 1 gold or crystal, every 10 seconds. Better picks make the miner faster.
+- **Veins.** Up to 67 large deposits (coal, iron, gold, crystal, sulphur, copper, wolfram) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it.
+- **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It never runs out and gives 2 coal, iron ore, copper ore or sulphur, or 1 gold, crystal or wolfram ore, every 10 seconds. Better picks make the miner faster.
 - **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
 - **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered.
 - **Keep.** Three expansions, the goals of a game. Each adds 30 storage per resource and 2 beds, and draws new kinds of elves. The panel under the wave shows what is missing.
@@ -89,8 +90,8 @@ Each mission caps the tech level.
 | Stage | Cost | Wave to beat first |
 |---|---|---|
 | Guarded keep | 40 stone, 10 gold, 10 meals | 3 |
-| Golden keep | 20 blocks, 10 iron, 40 gold, 10 beer | 7 |
-| Summit Keep | 40 blocks, 25 iron, 80 gold, 15 crystal | 11 |
+| Golden keep | 20 blocks, 8 steel, 40 gold, 10 beer | 7 |
+| Summit Keep | 40 blocks, 20 steel, 80 gold, 15 crystal | 11 |
 
   After the Summit Keep the elves gather for 5 minutes and make their last assault. Beating it completes the mountain; you can keep playing.
 - **Saved games.** One manual save and one autosave (every 2 minutes and on quitting) in `user://`. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
@@ -133,7 +134,7 @@ Each mission caps the tech level.
 ### What M3c contains
 - **Carriers.** Craftsmen stay at their place. Finished goods pile up beside it, and free dwarves carry them to a storage and bring new input. While there is something to dig, at most half of the free dwarves carry. If nobody comes, the craftsman goes.
 - **Off duty.** Dwarves without a task stroll to houses, farms and storages and have a drink. They take new orders at once.
-- **One pick per dwarf.** Every order at the forge makes one pick (iron: 2 iron, 2 stone; steel: 2 iron, 3 coal; crystal: 2 iron, 2 crystal). Diggers fetch theirs first. Each tier makes its owner 25 % faster at digging and mining, and only they can dig the harder rock. Pick and helmet show the tier.
+- **One pick per dwarf.** Every order at the forge makes one pick (iron: 2 iron, 2 stone; steel: 2 steel, 1 coal; crystal: 2 steel, 2 crystal). Diggers fetch theirs first. Each tier makes its owner 25 % faster at digging and mining, and only they can dig the harder rock. Pick and helmet show the tier.
 - **Professions.** Every profession has its own hat, tool and clothes (`Dwarf.JOBS`).
 - **Build tree.** The build menu shows who supplies whom. The number at a line says how many suppliers keep one consumer busy, usually two. It turns green or red once the consumer stands, depending on whether the running workplaces make enough.
 - **New chains**, 3x2 cells each:
@@ -147,19 +148,19 @@ Each mission caps the tech level.
 
 | Trap | Cost | Ammunition | Effect |
 |---|---|---|---|
-| Pitch spout | 10 stone, 4 beams, 2 iron | 3 pitch per load, holds 12 | Covers 7 cells of path for 14 seconds. Elves in it walk at 40 % speed |
+| Pitch spout | 10 stone, 4 beams, 2 pipes | 3 pitch per load, holds 12 | Covers 7 cells of path for 14 seconds. Elves in it walk at 40 % speed |
 | Blast chamber | 4 blocks, 4 iron | 2 powder per shot, holds 8 | 45 damage within 3 cells, less at the edge |
-| Crystal beam | 4 blocks, 2 gears, 3 crystal | 1 crystal per 6 seconds, holds 6 | 9 damage per second to the elf closest to the keep, 12 cells reach, needs free sight |
+| Crystal beam | 3 steel, 2 gears, 3 crystal | 1 crystal per 6 seconds, holds 6 | 9 damage per second to the elf closest to the keep, 12 cells reach, needs free sight |
 
 - **Fire.** A blast or a crystal beam lights pitch. It burns for 6 seconds and does 5 damage per second to everybody in it.
-- **Special elves.** Druids (from wave 5) heal the elves around them. Blade dancers (wave 6) are fast and leap over rocks, boulders and trapdoors. Ironclads (wave 7) take half damage from bolts, arrows, swords and rocks, full damage from powder, fire, crystal and trapdoors. Point at an elf to read this in the game.
+- **Special elves.** Druids (from wave 5) heal the elves around them. Blade dancers (wave 6) are fast and leap over rocks, boulders and trapdoors. Ironclads (wave 7) take half damage from bolts, arrows, swords and rocks, full damage from powder, fire, steam, crystal and trapdoors. Point at an elf to read this in the game.
 - Saved games from before M3c load: every dwarf keeps the pick the colony had, sulphur is added to undug rock.
 
 ### What M3d contains
 - **Pockets in the rock.** Water, gas and old halls lie hidden in every layer. The rock two cells around them shows it: drops, yellow-green haze or masonry. When the dwarves see such a sign for the first time, they call off the orders there. Dragging leaves the pocket out; a click on a single cell breaks through.
   - Water floods the tunnels below. Dwarves leave the water at once and do not enter it again until it is gone. They go round it if they can. Flooded workplaces stand still. It falls to the ground at once, spreads out and seeps away within some minutes, so a drain helps.
   - Gas blows up 3 seconds after the breakthrough. It breaks every rock within 3.6 cells, however hard, knocks dwarves out for 25 seconds and turns buildings back into sites. Rock that carries a building holds.
-  - Old halls are ready rooms of 7 x 3 cells with goods left behind, or with a hermit who joins the clan and brings a good pick.
+  - Old halls are ready rooms of 7 x 3 cells with goods left behind, or with a hermit who joins the clan and brings the pick for the rock around the hall. Most also hold a plan, see M3f.
 
 - **Fare.** Every dwarf eats about every 200 seconds at the nearest storage: a warm meal if there is one, with beer if there is any, otherwise raw mushrooms. Without food they get hungry, walk slowly and work at half speed. Nobody starves.
 
@@ -191,6 +192,19 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - **Damage.** Numbers above the elves show what traps do to them. Each trap shows the damage it has done in all; the info box adds the last wave. Large numbers are written as 1.2k, 3.4M, 5B, 6T, 7Qa and so on.
 - **Place of rocks.** Rockfall and rolling boulder can only be built where the rocks really roll down. Ledges and dips stop them.
 - Older saved games load. Their mountain keeps its shape, empty mines work again, and the lowest rows turn into crust.
+
+### What M3f contains
+- **Treasures of the granite.** Copper ore (green) and wolfram ore (violet) lie only in the granite layer, up to seven veins each. Steel needs wolfram, so the way to steel picks and to the last two stages of the keep leads through the granite.
+
+| Building | Cost | Effect |
+|---|---|---|
+| Steelworks | 6 blocks, 4 iron | 2 iron + 1 wolfram ore + 1 coal = 1 steel. Leaves 10 iron in store, needs warm meals |
+| Coppersmith | 20 stone, 4 beams | 2 copper = 2 pipes |
+| Steam vent (trap) | 4 blocks, 4 pipes | 2 coal per shot, holds 12. Scalds every elf within 3 cells for 3 seconds, 9 damage per second, armour or not |
+
+- **Uses.** Steel: steel and crystal picks, Golden keep, Summit Keep and its reinforcement, crystal beam, traps from level 6 on. Copper becomes pipes: steam vent and pitch spout. The smelter makes both metals, whichever is scarcer; copper stops at 16 to save coal.
+- **Plans.** At the start the clan can only build rockfall and bolt thrower. The plans for the other six traps hang in old halls: rolling boulder and trapdoor in limestone, steam vent and pitch spout in granite, blast chamber and crystal beam in basalt (`Building.PLANS`). Every layer has more halls than it needs or just as many, about ten in all; deeper ones make up for plans that were missed above. After a wave the guards of the keep tell of one, in rock the picks can dig, unless another known one is still waiting. A scroll marks known halls with a plan on the map.
+- Older saved games load. They know every plan, and copper and wolfram ore are added to undug granite.
 
 ## Controls
 

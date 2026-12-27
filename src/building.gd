@@ -30,7 +30,11 @@ const TYPES := {
 	"powder": {"name": "Powder mill", "size": Vector2i(3, 2), "cost": {"beams": 4, "blocks": 4}, "time": 10.0,
 		"tip": "An assigned dwarf grinds 2 sulphur and 1 coal into 2 powder."},
 	"smelter": {"name": "Smelter", "size": Vector2i(3, 2), "cost": {"stone": 25}, "time": 10.0,
-		"tip": "An assigned dwarf turns 2 iron ore and 1 coal into 1 iron."},
+		"tip": "An assigned dwarf turns 2 iron ore or 2 copper ore and 1 coal into 1 iron or 1 copper."},
+	"steelworks": {"name": "Steelworks", "size": Vector2i(3, 2), "cost": {"blocks": 6, "iron": 4}, "time": 12.0,
+		"tip": "An assigned dwarf melts 2 iron and 1 wolfram ore over 1 coal into 1 steel.\nWolfram ore lies in the granite. Always leaves 10 iron in the storage."},
+	"coppersmith": {"name": "Coppersmith", "size": Vector2i(3, 2), "cost": {"stone": 20, "beams": 4}, "time": 10.0,
+		"tip": "An assigned dwarf bends 2 copper into 2 pipes, for steam and pitch."},
 	"forge": {"name": "Forge", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 10.0,
 		"tip": "An assigned dwarf makes better picks, one for each dwarf you order it for. Also makes simple bolts."},
 	"rockfall": {"name": "Rockfall", "size": Vector2i(2, 2), "cost": {"stone": 15}, "time": 8.0,
@@ -41,15 +45,17 @@ const TYPES := {
 		"tip": "Sends one big boulder down the path. It hits every elf on its way. Works on its own.\nMust touch the outer crust at the top of a long slope. Needs boulders from the stonecutter."},
 	"trapdoor": {"name": "Trapdoor", "size": Vector2i(2, 2), "cost": {"beams": 6, "gears": 2}, "time": 10.0,
 		"tip": "Opens under the elves and drops them onto spikes. Needs no ammunition, a dwarf winds it up again.\nMust stand right below the path, with only the outer crust between."},
-	"spout": {"name": "Pitch spout", "size": Vector2i(2, 2), "cost": {"stone": 10, "beams": 4, "iron": 2}, "time": 10.0,
+	"spout": {"name": "Pitch spout", "size": Vector2i(2, 2), "cost": {"stone": 10, "beams": 4, "pipes": 2}, "time": 10.0,
 		"tip": "Pours pitch over the path below. Elves in it are slow, and a blast or a crystal beam sets it on fire.\nMust touch the outer crust beside the path. Needs pitch."},
+	"steam": {"name": "Steam vent", "size": Vector2i(2, 2), "cost": {"blocks": 4, "pipes": 4}, "time": 10.0,
+		"tip": "Scalds every elf within 3 cells of its opening for 3 seconds, armour or not. Works on its own.\nMust touch the outer crust beside the path. Burns coal."},
 	"blast": {"name": "Blast chamber", "size": Vector2i(2, 2), "cost": {"blocks": 4, "iron": 4}, "time": 10.0,
 		"tip": "Blows up everything within 3 cells of its opening, armour or not. Lights pitch.\nMust touch the outer crust beside the path. Needs powder."},
-	"prism": {"name": "Crystal beam", "size": Vector2i(2, 2), "cost": {"blocks": 4, "gears": 2, "crystal": 3}, "time": 12.0,
+	"prism": {"name": "Crystal beam", "size": Vector2i(2, 2), "cost": {"steel": 3, "gears": 2, "crystal": 3}, "time": 12.0,
 		"tip": "Burns the first elf in sight, up to 12 cells away, armour or not. Lights pitch. Works on its own.\nMust touch the outer crust beside the path. One crystal lasts 6 seconds."},
 	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
 	"upgrade": {"name": "Upgrade", "size": Vector2i(1, 1), "cost": {}, "time": 6.0, "tip": ""},
-	"reinforce": {"name": "Stronger walls", "size": Vector2i(1, 1), "cost": {"blocks": 40, "iron": 20, "gold": 60}, "time": 20.0, "tip": ""},
+	"reinforce": {"name": "Stronger walls", "size": Vector2i(1, 1), "cost": {"blocks": 40, "steel": 20, "gold": 60}, "time": 20.0, "tip": ""},
 	"keep": {"name": "Keep", "size": Vector2i(1, 1), "cost": {}, "time": 30.0, "tip": ""},
 }
 ## Upgrades have no end. Every level costs this much more than the one before.
@@ -58,12 +64,12 @@ const NO_UPGRADE := ["house", "repair", "keep", "upgrade", "reinforce"]
 const POWER := 1.4  ## damage of a trap per level
 const HUNGRIER := 1.2  ## ammunition per shot and level
 const ROOMIER := 1.6  ## storage per level; more than DEARER, so that the next level always fits in
-const ORDER := ["storage", "house", "farm", "quarry", "mine", "smelter", "forge"]
-const CRAFT := ["grove", "sawmill", "stonecutter", "workshop", "pitch", "powder"]
-const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor", "spout", "blast", "prism"]
+const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor", "spout", "steam", "blast", "prism"]
+## Traps the clan has to find the plans for, in old halls: tier of the pick for the rock where they turn up.
+const PLANS := {"roller": 0, "trapdoor": 0, "steam": 1, "spout": 1, "blast": 2, "prism": 2}
 ## What a trap shoots with: goods, room for how many, use per shot.
 const AMMO := {"rockfall": {"res": "stone", "cap": 16, "shot": 2}, "thrower": {"res": "bolts", "cap": 24, "shot": 1}, "roller": {"res": "boulders", "cap": 4, "shot": 1},
-	"spout": {"res": "pitch", "cap": 12, "shot": 3}, "blast": {"res": "powder", "cap": 8, "shot": 2}, "prism": {"res": "crystal", "cap": 6, "shot": 1}}
+	"spout": {"res": "pitch", "cap": 12, "shot": 3}, "steam": {"res": "coal", "cap": 12, "shot": 2}, "blast": {"res": "powder", "cap": 8, "shot": 2}, "prism": {"res": "crystal", "cap": 6, "shot": 1}}
 const ARM_TIME := 6.0  ## to wind up a trapdoor
 const BOLT_COST := {"iron": 1, "coal": 1}
 const BOLT_BATCH := 8
@@ -72,7 +78,9 @@ const REPAIR_HP := 25.0
 
 ## Workplaces that turn goods into others. The worker fetches the input from a storage.
 const RECIPES := {
-	"smelter": [{"in": {"iron_ore": 2, "coal": 1}, "out": {"iron": 1}}],
+	"smelter": [{"in": {"iron_ore": 2, "coal": 1}, "out": {"iron": 1}}, {"in": {"copper_ore": 2, "coal": 1}, "out": {"copper": 1}}],
+	"steelworks": [{"in": {"iron": 2, "wolfram": 1, "coal": 1}, "out": {"steel": 1}}],
+	"coppersmith": [{"in": {"copper": 2}, "out": {"pipes": 2}}],
 	"sawmill": [{"in": {"wood": 2}, "out": {"beams": 2}}],
 	"stonecutter": [{"in": {"stone": 2}, "out": {"blocks": 1}}, {"in": {"stone": 2}, "out": {"boulders": 1}}],
 	"pitch": [{"in": {"wood": 2, "coal": 1}, "out": {"pitch": 2}}],
@@ -84,29 +92,29 @@ const RECIPES := {
 ## Workplaces that need no input and never run out.
 const GROWS := {"farm": {"food": 4}, "grove": {"wood": 4}, "quarry": {"stone": 2}}
 ## Production stops at this much in store, below the general limit.
-const STOCK := {"beams": 60, "blocks": 48, "boulders": 8, "gears": 8, "bolts": BOLT_STOCK, "pitch": 24, "powder": 24, "meals": 40, "beer": 40}
+const STOCK := {"beams": 60, "blocks": 48, "boulders": 8, "gears": 8, "copper": 16, "steel": 40, "pipes": 16, "bolts": BOLT_STOCK, "pitch": 24, "powder": 24, "meals": 40, "beer": 40}
 ## Recipes leave this much in store for other uses.
 const RESERVE := {"stone": 20, "iron": 10, "food": 8}
 ## The fare that crafts need, see Dwarf.FARE. The others are content with raw mushrooms.
-const FARE := {"forge": 2, "workshop": 2, "powder": 2}
+const FARE := {"forge": 2, "steelworks": 2, "workshop": 2, "powder": 2}
 ## Room that one unit takes in the basket, if not 1.
 const WEIGHT := {"boulders": 2}
 ## Seconds per batch. Buildings listed here need an assigned dwarf. Together with the recipes
 ## these give the balance of the build tree: about two suppliers for each consumer.
-const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
+const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "steelworks": 10.0, "coppersmith": 10.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
 	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0, "pitch": 5.0, "powder": 5.0, "kitchen": 15.0, "brewery": 15.0}
 const TRIP := 3  ## batches a dwarf brings at once
 const OUT_CAP := 16  ## work stops when so many goods lie at the workplace
-const MINE_YIELD := [0, 2, 2, 1, 1, 2]  ## units per batch, by ore kind
+const MINE_YIELD := [0, 2, 2, 1, 1, 2, 2, 1]  ## units per batch, by ore kind
 ## Price of one pick for one dwarf: iron, steel, crystal.
-const PICK_COST := [{}, {"iron": 2, "stone": 2}, {"iron": 2, "coal": 3}, {"iron": 2, "crystal": 2}]
+const PICK_COST := [{}, {"iron": 2, "stone": 2}, {"steel": 2, "coal": 1}, {"steel": 2, "crystal": 2}]
 ## Stages of the keep: price, the wave that has to be beaten first, and whom the new splendour draws.
 ## After the last one the elves make their last assault. Beating it completes the mountain.
 const KEEP := [
 	{"name": "Stone keep", "cost": {}},
 	{"name": "Guarded keep", "cost": {"stone": 40, "gold": 10, "meals": 10}, "wave": 3, "draws": "Druids and blade dancers have heard of it."},
-	{"name": "Golden keep", "cost": {"blocks": 20, "iron": 10, "gold": 40, "beer": 10}, "wave": 7, "draws": "Ironclads and captains want its gold."},
-	{"name": "Summit Keep", "cost": {"blocks": 40, "iron": 25, "gold": 80, "crystal": 15}, "wave": 11, "draws": "The elves gather for a last assault."}]
+	{"name": "Golden keep", "cost": {"blocks": 20, "steel": 8, "gold": 40, "beer": 10}, "wave": 7, "draws": "Ironclads and captains want its gold."},
+	{"name": "Summit Keep", "cost": {"blocks": 40, "steel": 20, "gold": 80, "crystal": 15}, "wave": 11, "draws": "The elves gather for a last assault."}]
 
 var type := ""
 var rect := Rect2i()
@@ -174,6 +182,8 @@ static func upgrade_cost(kind_: String, from: int) -> Dictionary:
 		out["iron"] = out.get("iron", 0) + ceili(f)
 	if trap and from >= 4:
 		out["gold"] = ceili(2.0 * Num.grow(DEARER, from - 2))
+	if trap and from >= 5:
+		out["steel"] = out.get("steel", 0) + ceili(Num.grow(DEARER, from - 4))
 	return out
 
 

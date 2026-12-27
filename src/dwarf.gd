@@ -26,6 +26,8 @@ const JOBS := {
 	"sawmill": {"name": "Sawyer", "tool": "saw", "move": "stir", "tunic": Color(0.86, 0.62, 0.34), "apron": Color(0.62, 0.40, 0.24)},
 	"stonecutter": {"name": "Stonecutter", "tool": "hammer", "move": "swing", "tunic": Color(0.72, 0.74, 0.80), "apron": Color(0.95, 0.93, 0.88)},
 	"smelter": {"name": "Smelter", "tool": "tongs", "move": "stir", "tunic": Color(0.80, 0.36, 0.20), "apron": Color(0.36, 0.26, 0.24)},
+	"steelworks": {"name": "Steelmaker", "tool": "tongs", "move": "stir", "tunic": Color(0.34, 0.42, 0.62), "apron": Color(0.30, 0.26, 0.30)},
+	"coppersmith": {"name": "Coppersmith", "tool": "hammer", "move": "swing", "tunic": Color(0.30, 0.58, 0.52), "apron": Color(0.78, 0.46, 0.26)},
 	"forge": {"name": "Smith", "tool": "hammer", "move": "swing", "tunic": Color(0.90, 0.88, 0.82), "apron": Color(0.48, 0.30, 0.20)},
 	"workshop": {"name": "Mechanic", "tool": "wrench", "move": "stir", "tunic": Color(0.36, 0.50, 0.78), "apron": Color(0.80, 0.66, 0.36)},
 	"thrower": {"name": "Gunner", "tool": "", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},

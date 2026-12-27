@@ -3,18 +3,20 @@ extends Control
 ## Build menu as a tree: left what the mountain gives, right what is made of it.
 ## Lines show who supplies whom, and how many suppliers one consumer keeps busy.
 
-const COL_W := 330.0
-const ROW_H := 68.0
-const BOX := Vector2(214, 58)
+const COL_W := 318.0
+const ROW_H := 64.0
+const BOX := Vector2(214, 54)
 const TOP := 28.0
-const HEAD := ["Raw goods", "First step", "Second step", "Traps"]
+const HEAD := ["Raw goods", "First step", "Second step", "Third step", "Traps"]
+const TRAPS := 4  ## column
 ## Place of each building: column and row.
 const PLACE := {
 	"quarry": Vector2(0, 0), "grove": Vector2(0, 1.7), "mine": Vector2(0, 4.05),
 	"stonecutter": Vector2(1, 0), "sawmill": Vector2(1, 1.15), "pitch": Vector2(1, 2.3), "smelter": Vector2(1, 3.45), "powder": Vector2(1, 4.6),
-	"workshop": Vector2(2, 1.15), "forge": Vector2(2, 2.9),
-	"rockfall": Vector2(3, 0), "roller": Vector2(3, 0.97), "trapdoor": Vector2(3, 1.94), "thrower": Vector2(3, 2.91),
-	"spout": Vector2(3, 3.88), "blast": Vector2(3, 4.85), "prism": Vector2(3, 5.82)}
+	"workshop": Vector2(2, 1.15), "steelworks": Vector2(2, 2.9), "coppersmith": Vector2(2, 4.3),
+	"forge": Vector2(3, 2.4),
+	"rockfall": Vector2(4, 0), "roller": Vector2(4, 0.89), "trapdoor": Vector2(4, 1.78), "thrower": Vector2(4, 2.67),
+	"spout": Vector2(4, 3.56), "steam": Vector2(4, 4.45), "blast": Vector2(4, 5.34), "prism": Vector2(4, 6.23)}
 
 const INK := Color(0.30, 0.20, 0.13)
 const GOOD := Color(0.24, 0.50, 0.16)
@@ -81,9 +83,11 @@ func setup(m: Node, hud: Hud) -> void:
 					links.append({"from": from, "to": to, "good": good, "need": maxi(1, ceili(rate_in(to, good) / rate_out(from, good) - 0.25))})
 				elif Building.AMMO.has(to) and Building.AMMO[to]["res"] == good:
 					links.append({"from": from, "to": to, "good": good, "need": 0})
-				elif PLACE[to].x == 3 and good in ["beams", "gears"] and Building.TYPES[to]["cost"].has(good):
+				elif to == "forge" and good == "steel":
+					links.append({"from": from, "to": to, "good": good, "need": 0})
+				elif PLACE[to].x == TRAPS and good in ["beams", "gears", "pipes", "steel"] and Building.TYPES[to]["cost"].has(good):
 					links.append({"from": from, "to": to, "good": good, "need": 0, "price": true})
-	custom_minimum_size = Vector2(3 * COL_W + BOX.x + 34.0, TOP + rows() * ROW_H)
+	custom_minimum_size = Vector2(TRAPS * COL_W + BOX.x + 34.0, TOP + rows() * ROW_H)
 
 
 static func rows() -> float:

@@ -4,10 +4,10 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "kitchen": "frame_room", "brewery": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "steam": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "kitchen": "frame_room", "brewery": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "steelworks": "frame_room", "coppersmith": "frame_room", "forge": "frame_room"}
 
 ## Workplaces with an open fire, and the cell it burns in.
-const FIRE := {"forge": Vector2i(0, 1), "smelter": Vector2i(1, 1), "kitchen": Vector2i(1, 1), "pitch": Vector2i(1, 1)}
+const FIRE := {"forge": Vector2i(0, 1), "smelter": Vector2i(1, 1), "kitchen": Vector2i(1, 1), "steelworks": Vector2i(0, 1), "pitch": Vector2i(1, 1)}
 
 var main: Node
 var world: World
@@ -62,6 +62,13 @@ func _draw_signs() -> void:
 			Art.put(signs, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
 
 
+	# scrolls mark the halls where plans hang
+	for k in world.pockets.size():
+		if world.pockets[k]["known"] and main.plan_in(k) != "":
+			var at := (world.pocket_middle(k) + Vector2(0.5, 0.5)) * World.CELL
+			Art.put_glow(signs, at, 34.0, Color(1.0, 0.8, 0.4, 0.45))
+			Art.put(signs, "plan", at + Vector2(0, sin(t * 2.4) * 2.0), Color.WHITE, 1.5)
+
 	# all texts last: switching between pictures and font is slow
 	var font := ThemeDB.fallback_font
 	for b: Building in world.buildings:
@@ -103,9 +110,9 @@ func _aim(type: String, r: Rect2i) -> void:
 		return
 	var from := (Vector2(e["cell"]) + Vector2(0.5, 0.5)) * World.CELL
 	Art.put(self, "embrasure", from)
-	var round: float = {"thrower": Raid.BOLT_RANGE, "blast": Raid.BLAST_REACH, "prism": Raid.PRISM_RANGE}.get(type, 0.0)
+	var round: float = {"thrower": Raid.BOLT_RANGE, "blast": Raid.BLAST_REACH, "steam": Raid.STEAM_REACH, "prism": Raid.PRISM_RANGE}.get(type, 0.0)
 	if round > 0.0:
-		if type == "blast":
+		if type in ["blast", "steam"]:
 			from = raid.at(e["s"]) * World.CELL
 		draw_circle(from, round * World.CELL, Color(1.0, 0.8, 0.3, 0.10))
 		draw_arc(from, round * World.CELL, 0, TAU, 64, Color(1.0, 0.8, 0.3, 0.7), 1.5)
@@ -175,7 +182,7 @@ func _life(type: String, b: Building) -> void:
 			if b:
 				Art.put_dot(self, Vector2(0, 3.2), 2.6, INK)
 				Art.put_dot(self, Vector2(0, 3.2), 1.8, Color(0.45, 0.85, 0.35) if b.ammo > 0 else Color(0.95, 0.3, 0.2))
-		"rockfall", "thrower", "roller", "spout", "blast", "prism":
+		"rockfall", "thrower", "roller", "spout", "steam", "blast", "prism":
 			if type == "prism" and (b == null or b.ammo > 0 or b.reload > 0.0):
 				Art.put_glow(self, Vector2(0.4, -18.4), 20.0 + 3.0 * sin(t * 2.0), Color(0.4, 0.95, 1.0, 0.7 if b and b.beam_at else 0.3))
 			if b:
@@ -190,6 +197,14 @@ func _life(type: String, b: Building) -> void:
 				for k in 3:
 					var u := fmod(t * 0.9 + k * 0.37, 1.0)
 					Art.put_dot(self, Vector2(-8.0 + k * 4.0, -15.0 - u * 1.6), 1.5 * sin(u * PI), Color(0.32, 0.26, 0.36))
+		"steelworks":
+			if b and b.stock > 0:
+				Art.put_glow(self, Vector2(-10, -12), 32.0, Color(1.0, 0.72, 0.35, 0.55))
+				Art.put_flame(self, Vector2(-10.0, -18.6), 0.8, t)
+				Art.put_glow(self, Vector2(8, -4), 12.0 + 2.0 * sin(t * 7.0), Color(1.0, 0.55, 0.2, 0.6))
+				for k in 4:
+					var u := fmod(t * 1.3 + k * 0.29, 1.0)
+					Art.put_dot(self, Vector2(-1.0 + u * (6.0 + k * 3.0), -9.0 - sin(u * PI) * (5.0 + k)), 0.8 * (1.0 - u), Color(1.0, 0.9, 0.5))
 		"kitchen":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(-9, -4), 18.0, Color(1.0, 0.5, 0.18, 0.5))

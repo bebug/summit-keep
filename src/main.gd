@@ -19,7 +19,7 @@ const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on sc
 const FUSE := 3.0
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
-const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock"]
+const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans"]
 
 ## What the scene starts with after a reload: {"load": data} or {"seed": number}.
 static var next_start := {}
@@ -33,8 +33,8 @@ var cam: Camera2D
 var hud: Hud
 var overlay: Node2D
 var dwarves: Array = []
-var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "sulphur": 0, "food": 20, "meals": 0, "beer": 0, "pitch": 0, "powder": 0,
-	"beams": 10, "blocks": 0, "iron": 0, "gears": 0, "boulders": 0, "bolts": 0}
+var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "sulphur": 0, "copper_ore": 0, "wolfram": 0, "food": 20, "meals": 0, "beer": 0, "pitch": 0, "powder": 0,
+	"beams": 10, "blocks": 0, "iron": 0, "copper": 0, "steel": 0, "pipes": 0, "gears": 0, "boulders": 0, "bolts": 0}
 ## The best pick of all dwarves. Setting it hands one to everybody.
 var pick_tier: int:
 	get:
@@ -52,6 +52,7 @@ var autosave_t := 0.0
 var pan_dist := 0.0
 var fuses := []  ## gas that is about to blow up: number of the pocket, seconds left
 var met := []  ## kinds of elves that came before
+var plans := []  ## traps from Building.PLANS that the clan can build
 var pick_queue := []  ## tiers of the picks that are paid for and wait for a forge
 var dwarf_layer: Node2D
 var selected: Building
@@ -223,6 +224,8 @@ func _restore_colony(d: Dictionary) -> void:
 	if d.get("pick_ordered", false):
 		pick_queue = [d["pick_tier"] + 1]  # from the time when all dwarves shared one pick
 	res.merge(fresh)  # goods that are newer than the saved game
+	if not d.has("plans"):
+		plans = Building.PLANS.keys()  # from the time when everybody knew every trap
 	if d.has("raid"):
 		raid.restore(d["raid"])
 	for b in world.buildings:
@@ -376,12 +379,50 @@ func ghost_rect() -> Rect2i:
 
 
 func build_error(r: Rect2i) -> String:
+	if not knows(build_type):
+		return "The plan is missing. Search the old halls"
 	var err := world.place_error(r, build_type)
 	if err == "" and Building.DEFENCE.has(build_type):
 		err = raid.trap_error(build_type, r)
 	if err == "" and not can_afford(Building.TYPES[build_type]["cost"]):
 		err = "Needs " + cost_text(Building.TYPES[build_type]["cost"])
 	return err
+
+
+## False for a trap whose plan still lies in some old hall.
+func knows(type: String) -> bool:
+	return not Building.PLANS.has(type) or plans.has(type)
+
+
+## The plan that hangs in this hall, or "". Every layer has halls enough for its own plans,
+## the others make up for what was missed above.
+func plan_in(k: int) -> String:
+	var p: Dictionary = world.pockets[k]
+	if p["kind"] != World.OLD_HALL or p["open"]:
+		return ""
+	for tier in range(p.get("tier", 0), -1, -1):
+		var left := Building.PLANS.keys().filter(func(t: String): return Building.PLANS[t] == tier and not plans.has(t))
+		if not left.is_empty():
+			return left[hash([k, world.peak_x]) % left.size()]
+	return ""
+
+
+## The humans remember where a hall of the old clan lies. Halls in rock that the picks can dig come first.
+func _hear_of_hall() -> bool:
+	var best := -1
+	for k in world.pockets.size():
+		var p: Dictionary = world.pockets[k]
+		if plan_in(k) == "":
+			continue
+		if p["known"] and p.get("tier", 0) <= pick_tier:
+			return false  # there is one to go for already
+		if not p["known"] and (best < 0 or p.get("tier", 0) < world.pockets[best].get("tier", 0)):
+			best = k
+	if best < 0 or world.pockets[best].get("tier", 0) > pick_tier:
+		return false
+	world.show_pocket(best)
+	world.noticed.clear()  # the message about the hall matters more than what lies beside it
+	return true
 
 
 func try_build() -> bool:
@@ -610,6 +651,7 @@ func break_pocket(k: int) -> void:
 	var p: Dictionary = world.pockets[k]
 	if p["open"]:
 		return
+	var plan := plan_in(k)
 	world.open_pocket(k)
 	var at := world.pocket_middle(k) * World.CELL + Vector2(-40, -20)
 	match p["kind"]:
@@ -622,22 +664,27 @@ func break_pocket(k: int) -> void:
 				if Vector2(d.cellp).distance_to(world.pocket_middle(k)) < World.GAS_REACH + 2.5:
 					d.flee(world.pocket_middle(k))
 		World.OLD_HALL:
-			_loot_hall(p, at)
+			_loot_hall(p, at, plan)
 
 
-func _loot_hall(p: Dictionary, at: Vector2) -> void:
+func _loot_hall(p: Dictionary, at: Vector2, plan: String) -> void:
 	var loot: Dictionary = World.LOOT[p["loot"]]
+	var found := ""
+	if plan != "":
+		plans.append(plan)
+		found = "\nOn the wall hangs a plan: %s" % Building.TYPES[plan]["name"].to_lower()
+		overlay.add_pop(at + Vector2(0, -16), "Plan found: " + Building.TYPES[plan]["name"], Color(1.0, 0.8, 0.4), 6.0)
 	if loot.is_empty():
 		# somebody has lived here all alone, with a good pick
 		var c: Vector2i = p["cells"][-4]
 		var d := _add_dwarf(c, dwarves.size())
-		d.tier = clampi(1 + (c.y - 30) / 35, 1, 3)
-		hud.flash("%s has lived alone in this old hall\nand joins the clan with a %s" % [d.dname, World.PICK_NAME[d.tier].to_lower()])
+		d.tier = maxi(p.get("tier", 1), 1)
+		hud.flash("%s has lived alone in this old hall\nand joins the clan with a %s%s" % [d.dname, World.PICK_NAME[d.tier].to_lower(), found], 8.0)
 		overlay.add_pop(at, d.dname + " joins the clan", Color(1.0, 0.9, 0.6), 4.0)
 		return
-	for k in loot:
-		res[k] += loot[k]  # even if the storages are full
-	hud.flash("The old hall still held %s" % cost_text(loot))
+	for good in loot:
+		res[good] += loot[good]  # even if the storages are full
+	hud.flash("The old hall still held %s%s" % [cost_text(loot), found], 8.0)
 	overlay.add_pop(at, "Old hall: " + cost_text(loot), Color(1.0, 0.9, 0.6), 4.0)
 
 
@@ -809,7 +856,10 @@ func wave_started() -> void:
 func wave_over(gold: int) -> void:
 	if gold > 0:
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
-	hud.flash("Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.THEMES[raid.next_theme]["name"]])
+	var text := "Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.THEMES[raid.next_theme]["name"]]
+	if _hear_of_hall():
+		text += "\nThe guards tell of an old hall in the rock.\nA scroll marks it on the map."
+	hud.flash(text, 8.0)
 
 
 func mountain_won() -> void:
@@ -1116,7 +1166,7 @@ func _building_info(b: Building) -> String:
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
 		"trapdoor":
 			s = ("Ready" if b.ammo > 0 else ("Waits for a dwarf to wind it up" if b.refill else "Not wound up")) + _damage_info(b)
-		"rockfall", "thrower", "roller", "spout", "blast", "prism":
+		"rockfall", "thrower", "roller", "spout", "steam", "blast", "prism":
 			s = "%s: %s/%s" % [Hud.RES_LABEL[Building.AMMO[b.type]["res"]], Num.short(b.ammo), Num.short(b.ammo_cap())]
 			if b.ammo < b.shot():
 				s += "  -  out of ammunition"

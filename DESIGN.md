@@ -24,8 +24,8 @@ exploration. Defense comes from what you dig towards.
 - **Spoil is ammo.** Dug stone feeds rockfall/boulder traps; dwarves haul it.
 - **Rock layers** need time and pick tier: soil, limestone (stone pick), granite (iron
   pick), basalt (steel pick), deep stone (crystal pick).
-- **Resources by depth:** coal (shallow), iron (granite+), gold veins (basalt+),
-  crystal (deep). Mines on veins (later), unexplored interior is fogged.
+- **Resources by depth:** coal and iron (shallow), copper and wolfram (granite only), gold and
+  sulphur (granite+), crystal (basalt+). Mines on veins (later), unexplored interior is fogged.
 - **Rooms:** buildings sit in dug chambers of a given size (house, mushroom farm,
   smelter, forge, storage).
 - **Waves** with calm phases; a horn calls the next wave early for a bonus.
@@ -42,6 +42,11 @@ choice between two ways, never just more waiting.
    After the last stage comes the last assault.
 6. **Levels without end.** Buildings, traps and elves grow exponentially. Prices grow faster than output, so choosing
    what to upgrade matters. The brewery sets how much dwarves carry and with that how far everything else pays off.
+
+7. **Every layer has a reason.** Limestone feeds the iron pick, granite the steel pick and copper, basalt crystal and
+   powder. A pick always needs a good from the rock that the pick before it opened.
+8. **Plans in old halls.** Most traps have to be found first, which draws the player down and sideways into the rock.
+   The guards give hints, so that luck never blocks the way.
 
 ## Missions (ideas)
 1. One flank (tutorial) with one cave and two climbing walls

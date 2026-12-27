@@ -20,14 +20,16 @@ const ORE_IRON := 2
 const ORE_GOLD := 3
 const ORE_CRYSTAL := 4
 const ORE_SULPHUR := 5
+const ORE_COPPER := 6
+const ORE_WOLFRAM := 7
 
 const ROCK_NAME := ["Sky", "Mantle rock", "Soil", "Limestone", "Granite", "Basalt", "Deep stone", "Tunnel"]
 const DIG_TIME := [0.0, 0.0, 1.4, 2.6, 4.2, 6.0, 8.5, 0.0]
 const PICK_TIER := [0, 99, 0, 0, 1, 2, 3, 0]
 const DIG_FARE := [0, 0, 1, 1, 1, 2, 3, 1]  ## see Dwarf.FARE
 const PICK_NAME := ["Stone pick", "Iron pick", "Steel pick", "Crystal pick"]
-const ORE_NAME := ["", "Coal", "Iron ore", "Gold", "Crystal", "Sulphur"]
-const ORE_KEY := ["", "coal", "iron_ore", "gold", "crystal", "sulphur"]
+const ORE_NAME := ["", "Coal", "Iron ore", "Gold", "Crystal", "Sulphur", "Copper ore", "Wolfram ore"]
+const ORE_KEY := ["", "coal", "iron_ore", "gold", "crystal", "sulphur", "copper_ore", "wolfram"]
 
 const CAVE_H := 4
 const CAVE_WALL := 8  ## only in the data texture: rock wall behind the open cave
@@ -54,10 +56,13 @@ const BEAM_SPOTS := [
 const BEAM_TIME := 1.2
 
 ## Veins: large deposits that show only on the back wall of a dug tunnel. Index = ore kind.
-const VEIN_ROCK := [[], [LIME, GRANITE], [LIME, GRANITE], [GRANITE, BASALT, DEEP], [BASALT, DEEP], [GRANITE, BASALT]]
-const VEIN_COUNT := [0, 12, 12, 12, 8, 9]
-const VEIN_TIER := [0, 0, 0, 1, 2, 1]  ## the first vein of a kind can be reached with this pick
+const VEIN_ROCK := [[], [LIME, GRANITE], [LIME, GRANITE], [GRANITE, BASALT, DEEP], [BASALT, DEEP], [GRANITE, BASALT], [GRANITE], [GRANITE]]
+const VEIN_COUNT := [0, 12, 12, 12, 8, 9, 7, 7]
+const VEIN_TIER := [0, 0, 0, 1, 2, 1, 1, 1]  ## the first vein of a kind can be reached with this pick
 const VEIN_GAP := 9
+## The treasures of the granite: only in the layer itself, not in the hard blocks above it.
+## They come first, so that the other veins leave room for them.
+const LAYER_ORE := [ORE_COPPER, ORE_WOLFRAM]
 const MINE_CELLS := 2  ## a mine must cover at least this many vein cells
 
 ## Blocks of harder rock inside each softer layer: rock around them, their own rock, how many,
@@ -75,7 +80,7 @@ const POCKET_SIGN := ["", "Damp rock: water behind it", "Smells of gas", "Old ma
 const POCKET_TIP := ["", "It floods the tunnels below. Dig a drain first, or leave it alone.",
 	"It blows up 3 seconds after a breakthrough and breaks even the hardest rock around it.", "Nobody has been in there for ages."]
 ## How many of each kind (water, gas, hall) lie in each layer.
-const POCKETS := [[[SOIL, LIME], [1, 1, 1]], [[GRANITE], [4, 4, 2]], [[BASALT], [4, 4, 2]], [[DEEP], [4, 4, 3]]]
+const POCKETS := [[[SOIL, LIME], [1, 1, 2]], [[GRANITE], [4, 4, 3]], [[BASALT], [4, 4, 3]], [[DEEP], [4, 4, 2]]]
 const SIGN_REACH := 2  ## cells
 const HALL_SIZE := Vector2i(7, 3)
 const GAS_REACH := 3.6
@@ -89,7 +94,7 @@ const DRY_FROM := 0.1  ## and come back when it has fallen to this
 const LOOT := [{"gold": 25, "gears": 2}, {"beams": 24, "blocks": 12}, {"bolts": 24, "powder": 8}, {"food": 40, "gold": 10}, {}, {"meals": 20, "beer": 20}]  ## {} is a hermit
 
 var cell := PackedByteArray()
-var pockets := []  ## each: kind, cells, known, open, loot
+var pockets := []  ## each: kind, cells, known, open, loot, tier of the pick that digs the rock around it
 var near_pocket := PackedByteArray()  ## number of the pocket + 1, for its cells and those around it
 var noticed: Array[int] = []  ## pockets seen for the first time, for the game to tell
 var water := {}  ## cell index -> filling, more than 1 is under pressure
@@ -482,7 +487,7 @@ func _place_veins(seed_: int) -> void:
 	for core: Array in cores:
 		if _vein_fits(core[0], core[1], centres):
 			_add_vein(core[0], core[1], rng, centres)
-	for kind: int in [ORE_COAL, ORE_IRON, ORE_GOLD, ORE_CRYSTAL, ORE_SULPHUR]:
+	for kind: int in LAYER_ORE + [ORE_COAL, ORE_IRON, ORE_GOLD, ORE_CRYSTAL, ORE_SULPHUR]:
 		_scatter(kind, rng, centres)
 
 
@@ -508,7 +513,18 @@ func _vein_fits(c: Vector2i, kind: int, centres: Array[Vector2i]) -> bool:
 		for x in range(c.x - 2, c.x + 3):
 			if not VEIN_ROCK[kind].has(get_c(x, y)) or vein[idx(x, y)] > 0:
 				return false
+	if LAYER_ORE.has(kind) and not _in_layer(c, VEIN_ROCK[kind][0]):
+		return false
 	return not centres.any(func(o: Vector2i): return Vector2(o - c).length() < VEIN_GAP)
+
+
+## True inside the layer of this rock, false in a mere block of it.
+func _in_layer(c: Vector2i, rock: int) -> bool:
+	var n := 0
+	for y in range(c.y - 6, c.y + 7):
+		for x in range(c.x - 8, c.x + 9):
+			n += 1 if get_c(x, y) == rock else 0
+	return n > 150  # of 221; the largest block has about 70
 
 
 ## A solid core of 3 x 2 cells with a ragged rim, and a few loose lumps around it as a hint.
@@ -547,7 +563,7 @@ func _place_pockets(seed_: int) -> void:
 					left -= 1
 					for p in part:
 						ore[idx(p.x, p.y)] = 0
-					pockets.append({"kind": kind, "cells": part, "known": false, "open": false, "loot": rng.randi_range(0, LOOT.size() - 1)})
+					pockets.append({"kind": kind, "cells": part, "known": false, "open": false, "loot": rng.randi_range(0, LOOT.size() - 1), "tier": PICK_TIER[layer[0][-1]]})
 					_sign_pocket(pockets.size() - 1)
 
 
@@ -605,6 +621,13 @@ func _notice(k: int) -> void:
 			for x in range(c.x - 1, c.x + 2):
 				if is_solid(get_c(x, y)):
 					set_mark(x, y, false)
+
+
+## Shows a hall that nobody has seen yet through the rock.
+func show_pocket(k: int) -> void:
+	pockets[k]["known"] = true
+	var mid := Vector2i(pocket_middle(k).round())
+	_reveal(mid.x, mid.y, 6)
 
 
 func open_pocket(k: int) -> void:
@@ -1209,6 +1232,12 @@ func restore(d: Dictionary) -> void:
 		rng.seed = hash(floor_row)
 		var centres: Array[Vector2i] = []
 		_scatter(ORE_SULPHUR, rng, centres)
+	for kind: int in LAYER_ORE:
+		if not vein.has(kind) and not ore.has(kind):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(floor_row) + kind
+			var centres: Array[Vector2i] = []
+			_scatter(kind, rng, centres)
 	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
 	near_pocket.resize(W * H)
 	pockets = d.get("pockets", [])

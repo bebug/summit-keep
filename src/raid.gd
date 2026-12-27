@@ -21,7 +21,7 @@ const THEMES := {
 	"shields": {"name": "Shield wall", "first": 4, "mix": {"warrior": 0.85, "scout": 0.15}, "hint": "Tough elves in a row. Boulders, trapdoors and bolts wear them down."},
 	"circle": {"name": "Druid circle", "kind": "druid", "mix": {"druid": 0.4, "warrior": 0.4, "scout": 0.2}, "hint": "They heal each other. Burn them in pitch or blow them up together."},
 	"dance": {"name": "Blade dance", "kind": "dancer", "mix": {"dancer": 0.75, "scout": 0.25}, "hint": "Fast, and they leap over rocks and trapdoors. Pitch slows them, bolts and crystal hit them."},
-	"iron": {"name": "Iron column", "kind": "ironclad", "mix": {"ironclad": 0.7, "warrior": 0.3}, "hint": "Only powder, fire, crystal and trapdoors get through the armour."},
+	"iron": {"name": "Iron column", "kind": "ironclad", "mix": {"ironclad": 0.7, "warrior": 0.3}, "hint": "Only powder, fire, steam, crystal and trapdoors get through the armour."},
 	"assault": {"name": "Great assault", "first": 999, "force": 1.5, "mix": {"scout": 0.3, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.16, "captain": 0.25}, "hint": "Much stronger than the waves before. Fill every trap."},
 	"last": {"name": "Last assault", "first": 999, "force": 1.8, "mix": {"scout": 0.25, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.2, "captain": 0.3}, "hint": "Everything the elves have. Beat it, and the mountain is yours."},
 }
@@ -75,6 +75,11 @@ const PITCH_SLOW := 0.4
 const PITCH_RELOAD := 16.0
 const FIRE_TIME := 6.0
 const FIRE_DAMAGE := 5.0  ## per second
+const STEAM_WAIT := 2.4  ## the vent opens when an elf is this close
+const STEAM_REACH := 3.0
+const STEAM_TIME := 3.0
+const STEAM_RELOAD := 11.0  ## from one opening to the next
+const STEAM_DAMAGE := 9.0  ## per second
 const BLAST_WAIT := 1.8
 const BLAST_REACH := 3.0
 const BLAST_DAMAGE := 45.0
@@ -86,7 +91,7 @@ const HEAL_REACH := 4.0
 const HEAL := 3.0  ## per second and druid
 const LEAP := 0.7
 ## Damage that goes through armour.
-const PIERCING := ["fire", "blast", "beam", "fall"]
+const PIERCING := ["fire", "blast", "beam", "fall", "steam"]
 
 var world: World
 var main: Node
@@ -323,6 +328,8 @@ func _process(dt: float) -> void:
 			b.reload -= dt
 			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return e.pit <= 0.0 and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT):
 				_blow_up(b)
+		elif b.type == "steam" and b.built:
+			_run_steam(b, dt)
 		elif b.type == "prism" and b.built:
 			_shine(b, dt)
 	_run_pitch(dt)
@@ -641,6 +648,22 @@ func _blow_up(b: Building) -> void:
 	_light(c, BLAST_REACH)
 
 
+func steaming(b: Building) -> bool:
+	return b.type == "steam" and b.reload > STEAM_RELOAD - STEAM_TIME
+
+
+func _run_steam(b: Building, dt: float) -> void:
+	b.reload -= dt
+	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return e.pit <= 0.0 and at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT):
+		b.ammo -= b.shot()
+		b.reload = STEAM_RELOAD
+	if steaming(b):
+		var c := at(b.exit_s)
+		for e in elves:
+			if e.pit <= 0.0 and at(e.s).distance_to(c) < STEAM_REACH:
+				_burn(e, STEAM_DAMAGE * b.power() * dt, "steam", b)
+
+
 ## The beam stays on the first elf in sight. `reload` counts down the crystal in use.
 func _shine(b: Building, dt: float) -> void:
 	b.beam_at = target(b, PRISM_RANGE) if not elves.is_empty() and (b.ammo >= b.shot() or b.reload > 0.0) else null
@@ -798,6 +821,8 @@ func _draw() -> void:
 			b.beam_at = null
 		if b.beam_at:
 			_draw_beam(b)
+		if steaming(b):
+			_draw_steam(b)
 	for p in booms:
 		_draw_boom(p)
 	for r in rocks:
@@ -867,6 +892,17 @@ func _draw_beam(b: Building) -> void:
 	draw_line(from, to, Color(1.0, 1.0, 1.0, 0.95), 1.5)
 	Art.put_glow(self, from, 16.0, Color(0.5, 0.95, 1.0, 0.7))
 	Art.put_glow(self, to, 20.0 * w, Color(0.6, 1.0, 1.0, 0.8))
+
+
+## White clouds that shoot out of the vent and spread over the path.
+func _draw_steam(b: Building) -> void:
+	var from := b.exit * World.CELL
+	var to := (at(b.exit_s) - Vector2(0, 0.9)) * World.CELL
+	var ends := clampf((b.reload - STEAM_RELOAD + STEAM_TIME) * 2.0, 0.0, 1.0)
+	for k in 12:
+		var u := fmod(anim * 1.6 + k / 12.0, 1.0)
+		var side := Vector2.from_angle(k * 2.4) * STEAM_REACH * World.CELL * 0.9 * u
+		Art.put(self, "smoke", from.lerp(to, minf(u * 2.0, 1.0)) + side, Color(1.35, 1.4, 1.45, 0.9 * (1.0 - u) * ends), 0.7 + 3.0 * u)
 
 
 func _draw_boom(p: Dictionary) -> void:

@@ -19,9 +19,10 @@ const FLAME_FRAMES := 4
 const AREA := {
 	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
 	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
-	"sawmill": ROOM, "quarry": ROOM, "stonecutter": ROOM, "pitch": ROOM, "powder": ROOM, "kitchen": ROOM, "brewery": ROOM, "hungry": Rect2(-8, -17, 16, 18), "workshop": ROOM,
+	"sawmill": ROOM, "quarry": ROOM, "stonecutter": ROOM, "pitch": ROOM, "powder": ROOM, "steelworks": ROOM, "coppersmith": ROOM, "kitchen": ROOM, "brewery": ROOM, "hungry": Rect2(-8, -17, 16, 18), "workshop": ROOM,
 	"grove": TALL_ROOM, "frame_grove": TALL_ROOM, "giant": Rect2(-12, -38, 24, 40),
-	"rockfall": TRAP, "thrower": TRAP, "roller": TRAP, "trapdoor": TRAP, "spout": TRAP, "blast": TRAP, "prism": TRAP,
+	"rockfall": TRAP, "thrower": TRAP, "roller": TRAP, "trapdoor": TRAP, "spout": TRAP, "steam": TRAP, "blast": TRAP, "prism": TRAP,
+	"plan": Rect2(-9, -9, 18, 18),
 	"hatch": Rect2(-14, -4, 28, 10), "hatch_open": Rect2(-14, -4, 28, 20), "embrasure": Rect2(-10, -10, 20, 20),
 	"boulder": Rect2(-6, -6, 12, 12), "bolt": Rect2(-10, -3, 20, 6), "arrow": Rect2(-7, -2, 14, 4),
 	"mine": ROOM, "crates": Rect2(-15, -18, 30, 20),

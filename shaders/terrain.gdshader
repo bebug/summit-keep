@@ -30,7 +30,7 @@ bool sky_at(sampler2D tx, vec2 c) {
 
 const int GRASS = 8;
 const int ORE = 9;
-const vec3 VEIN[6] = { vec3(0.0), vec3(0.10, 0.09, 0.13), vec3(0.62, 0.27, 0.13), vec3(0.95, 0.66, 0.16), vec3(0.22, 0.68, 0.80), vec3(0.56, 0.78, 0.12) };
+const vec3 VEIN[8] = { vec3(0.0), vec3(0.10, 0.09, 0.13), vec3(0.62, 0.27, 0.13), vec3(0.95, 0.66, 0.16), vec3(0.22, 0.68, 0.80), vec3(0.56, 0.78, 0.12), vec3(0.10, 0.50, 0.36), vec3(0.42, 0.36, 0.58) };
 
 // Lumps of one ore cell, mirrored at random.
 vec4 lumps(sampler2DArray tx, int kind, vec2 q, vec2 dx, vec2 dy) {
@@ -38,11 +38,14 @@ vec4 lumps(sampler2DArray tx, int kind, vec2 q, vec2 dx, vec2 dy) {
 	vec2 f = q - cp;
 	if (h21(cp + 3.0) > 0.5) f.x = 1.0 - f.x;
 	if (h21(cp + 5.0) > 0.5 && kind != 4) f.y = 1.0 - f.y;
-	bool sulphur = kind == 5;  // painted like gold, but pale and greenish
-	if (sulphur) kind = 3;
+	int own = kind;
+	if (kind == 5 || kind == 6) kind = 3;  // painted like gold: sulphur pale and greenish, copper ore malachite
+	if (kind == 7) kind = 2;  // painted like iron ore: wolfram ore, violet and shiny
 	vec2 quarter = vec2(float((kind - 1) % 2), float((kind - 1) / 2));
 	vec4 c = textureGrad(tx, vec3((quarter + clamp(f, 0.01, 0.99)) * 0.5, float(ORE)), dx * 0.5, dy * 0.5);
-	if (sulphur) c.rgb = vec3(0.80, 1.06, 0.26) * dot(c.rgb, vec3(0.4, 0.5, 0.1)) * 1.1;
+	if (own == 5) c.rgb = vec3(0.80, 1.06, 0.26) * dot(c.rgb, vec3(0.4, 0.5, 0.1)) * 1.1;
+	if (own == 6) c.rgb = vec3(0.10, 0.88, 0.62) * pow(dot(c.rgb, vec3(0.4, 0.5, 0.1)), 1.3) * 1.15;
+	if (own == 7) c.rgb = vec3(0.62, 0.48, 1.0) * dot(c.rgb, vec3(0.5, 0.6, 0.2)) * 1.25;
 	return c;
 }
 

@@ -10,7 +10,7 @@ const KINDS := {
 	"dancer": {"name": "Blade dancer", "hp": 30.0, "speed": 3.8, "power": 8.0, "loot": 4, "tint": Color(0.86, 0.36, 0.46), "first": 6, "stage": 2, "leaps": true,
 		"hint": "Blade dancers leap over rocks and trapdoors"},
 	"ironclad": {"name": "Ironclad", "hp": 90.0, "speed": 1.4, "power": 16.0, "loot": 7, "tint": Color(0.60, 0.62, 0.78), "first": 7, "stage": 3, "armour": 0.5,
-		"hint": "Ironclads shrug off bolts and rocks. Use powder, fire or crystal"},
+		"hint": "Ironclads shrug off bolts and rocks. Use powder, fire, steam or crystal"},
 	"captain": {"name": "Captain", "hp": 260.0, "speed": 1.5, "power": 40.0, "loot": 24, "tint": Color(0.98, 0.76, 0.30), "first": 10, "stage": 3, "armour": 0.7, "size": 1.3,
 		"hint": "Captains are armoured and hit the gate hard. Keep powder and fire ready"},
 }

@@ -3,14 +3,16 @@ extends CanvasLayer
 ## Painted UI: resources on top, tools at the bottom, cell info bottom-left.
 
 const INK := Color(0.16, 0.11, 0.08)
-## Two rows: what the mountain gives, and what is made of it.
-const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "sulphur", "gold", "crystal", "food", "meals", "blocks", "beams", "iron", "gears", "boulders", "bolts", "pitch", "powder", "beer"]
-const RES_COLUMNS := 9
+## What the mountain gives first, then what is made of it.
+const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "copper_ore", "wolfram", "sulphur", "gold", "crystal", "food", "meals", "beer",
+	"blocks", "beams", "iron", "copper", "steel", "pipes", "gears", "boulders", "bolts", "pitch", "powder"]
+const RES_COLUMNS := 8
 const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts",
-	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder", "meals": "Meals", "beer": "Beer"}
-const RES_TIP := {"food": "\nHungry dwarves eat it raw. A new dwarf moves in when enough is left.", "meals": "\nWarm meals from the kitchen. Smiths, mechanics, powder makers and\ndiggers in basalt work at half speed without them.", "beer": "\nGoes with a warm meal. Makes dwarves 15 % quicker and is needed\nto dig deep stone at full speed."}
+	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder", "meals": "Meals", "beer": "Beer", "copper_ore": "Copper ore", "wolfram": "Wolfram", "copper": "Copper", "steel": "Steel", "pipes": "Pipes"}
+const RES_TIP := {"copper_ore": "\nOnly in the granite. The smelter makes copper of it, for pipes.", "wolfram": "\nOnly in the granite. The steelworks need it.", "steel": "\nFor steel and crystal picks, the keep and strong traps.",
+	"food": "\nHungry dwarves eat it raw. A new dwarf moves in when enough is left.", "meals": "\nWarm meals from the kitchen. Smiths, mechanics, powder makers and\ndiggers in basalt work at half speed without them.", "beer": "\nGoes with a warm meal. Makes dwarves 15 % quicker and is needed\nto dig deep stone at full speed."}
 const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35),
-	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25), "sulphur": Color(0.80, 0.82, 0.22), "pitch": Color(0.24, 0.18, 0.26), "powder": Color(0.77, 0.23, 0.19), "meals": Color(0.90, 0.60, 0.30), "beer": Color(0.95, 0.80, 0.42)}
+	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25), "sulphur": Color(0.80, 0.82, 0.22), "pitch": Color(0.24, 0.18, 0.26), "powder": Color(0.77, 0.23, 0.19), "meals": Color(0.90, 0.60, 0.30), "beer": Color(0.95, 0.80, 0.42), "copper_ore": Color(0.20, 0.62, 0.48), "wolfram": Color(0.52, 0.44, 0.68), "copper": Color(0.86, 0.48, 0.26), "steel": Color(0.36, 0.52, 0.80), "pipes": Color(0.92, 0.58, 0.36)}
 const FULL := Color(0.72, 0.26, 0.06)  ## no room for more
 
 var main: Node
@@ -373,14 +375,18 @@ func _refresh_defence() -> void:
 
 ## Button for a building: picture, name and price. Choosing it closes the tree.
 func type_button(type: String) -> Button:
-	var def: Dictionary = Building.TYPES[type]
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 15)
 	b.icon = Art.tex(type)
-	b.tooltip_text = "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
+	b.tooltip_text = _type_tip(type)
 	_add_type_button(b, type)
 	return b
+
+
+func _type_tip(type: String) -> String:
+	var def: Dictionary = Building.TYPES[type]
+	return "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
 
 
 func _add_type_button(b: Button, type: String) -> void:
@@ -505,6 +511,15 @@ func _refresh_build_row() -> void:
 			continue
 		var def: Dictionary = Building.TYPES[type]
 		var n: int = main.count_built(type)
+		build_btns[type].icon = Art.tex(type if main.knows(type) else "plan")
+		if not main.knows(type):
+			build_btns[type].text = "%s\nplan is missing" % def["name"]
+			build_btns[type].tooltip_text = "The plan for this trap hangs in one of the old halls in the rock.\nLook for old masonry. The guards of the keep know some, too."
+			build_btns[type].disabled = true
+			build_btns[type].modulate.a = 0.75
+			continue
+		build_btns[type].disabled = false
+		build_btns[type].tooltip_text = _type_tip(type)
 		build_btns[type].text = "%s%s\n%s" % [def["name"], "  (%d)" % n if n > 0 else "", main.cost_text(def["cost"])]
 		build_btns[type].modulate.a = 1.0 if main.can_afford(def["cost"]) else 0.6
 	for k in 3:
