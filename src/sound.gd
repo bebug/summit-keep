@@ -24,6 +24,11 @@ const TRIM := {"anvil": -4.0, "chisel": -4.0, "ratchet": -3.0, "drop": -3.0, "mu
 const WORK := {"forge": "anvil", "steelworks": "quench", "coppersmith": "anvil", "sawmill": "saw", "stonecutter": "chisel", "quarry": "pick_stone",
 	"mine": "pick_hard", "grove": "chop", "farm": "dig_bed", "kitchen": "stir", "brewery": "stir", "pitch": "stir", "powder": "grind",
 	"workshop": "ratchet", "trapdoor": "ratchet", "smelter": "quench", "copper_smelter": "quench"}
+## Everyday work stays in the background: softer, only from close by, and no two blows alike.
+const LABOUR := ["pick_soil", "pick_stone", "pick_hard", "crumble", "hammer_wood", "drop", "anvil", "saw", "chisel", "chop", "dig_bed", "ratchet", "stir", "grind", "quench"]
+const LABOUR_LEVEL := 0.35  ## the loudest blow
+const LABOUR_WAY := 20.0  ## cells from the middle of the screen until nothing is left
+const LABOUR_VARY := 0.13  ## pitch
 const LOOPS := ["wind", "cave", "fire", "water", "steam", "beam"]
 
 static var takes := {}  ## name -> streams, kept when a new mountain starts
@@ -35,7 +40,7 @@ var voices: Array[AudioStreamPlayer2D] = []
 var flat: AudioStreamPlayer
 var loops := {}  ## name -> player
 var goal := {}  ## name -> loudness it moves to
-var last := {}  ## name -> time it sounded, in ms
+var next := {}  ## name -> time from which it may sound again, in ms
 var look_t := 0.0
 
 
@@ -144,9 +149,9 @@ static func store() -> void:
 ## False while the same effect has only just started. The clock is real time, so a faster game does not rattle.
 func _may(name: String) -> bool:
 	var now := Time.get_ticks_msec()
-	if not takes.has(name) or now - last.get(name, -99999) < GAPS.get(name, GAP):
+	if not takes.has(name) or now < next.get(name, 0):
 		return false
-	last[name] = now
+	next[name] = now + int(GAPS.get(name, GAP) * randf_range(0.7, 1.8))  # an even gap would sound like a beat
 	return true
 
 
@@ -157,18 +162,28 @@ func _heard(pos: Vector2) -> float:
 	return maxf(1.0 - off, 0.0) ** 2 * clampf(sqrt(main.cam.zoom.x / 2.0), 0.45, 1.15)
 
 
+## The same for everyday work. It fades from the middle of the screen, and the more the further out the camera is.
+func _heard_labour(pos: Vector2) -> float:
+	var way: float = pos.distance_to(main.cam.position) / (LABOUR_WAY * World.CELL)
+	return maxf(1.0 - way, 0.0) ** 1.5 * clampf(main.cam.zoom.x / 3.0, 0.2, 1.0) * LABOUR_LEVEL
+
+
 ## Something happens in the world, `pos` in pixels.
 func at(name: String, pos: Vector2, gain := 1.0) -> void:
 	if main.cam == null:
 		return
-	gain *= maxf(_heard(pos), FAR_LEVEL if name in FAR else 0.0)
-	if gain < 0.02 or not _may(name):
+	var labour := name in LABOUR
+	if labour:
+		gain *= _heard_labour(pos) * randf_range(0.4, 1.0)
+	else:
+		gain *= maxf(_heard(pos), FAR_LEVEL if name in FAR else 0.0)
+	if gain < 0.01 or not _may(name):
 		return
 	for p in voices:
 		if not p.playing:
 			p.stream = takes[name].pick_random()
 			p.position = pos
-			p.pitch_scale = randf_range(1.0 - VARY, 1.0 + VARY)
+			p.pitch_scale = 1.0 + randf_range(-1.0, 1.0) * (LABOUR_VARY if labour else VARY)
 			p.volume_db = linear_to_db(gain) + TRIM.get(name, 0.0)
 			p.play()
 			return
@@ -230,7 +245,7 @@ func _look_round() -> void:
 	for p in raid.pools:
 		if p["fire"]:
 			fire += 2.0 * _heard(raid.at(p["from"]) * World.CELL) ** 2
-	goal["fire"] = minf(sqrt(fire) * 0.7, 1.3) * still
+	goal["fire"] = minf(sqrt(fire) * 0.4, 0.6) * still
 	var wet := 0.0
 	for i: int in world.falls:
 		wet = maxf(wet, world.falls[i] * _heard(Vector2(i % World.W, i / World.W) * World.CELL))

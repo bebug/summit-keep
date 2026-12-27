@@ -60,6 +60,9 @@ var home: Building  ## workplace the player assigned us to
 var work_t := 0.0
 var work_need := 1.0
 var anim := 0.0
+var beat := 0.0  ## how far the movement went in this frame
+var pace := 1.0  ## of the present blow
+var breath := 0.0  ## seconds until the next blow
 var facing := 1
 var dig_dir := Vector2i(1, 0)
 var think := 0.0
@@ -121,7 +124,7 @@ func _process(dt: float) -> void:
 		queue_redraw()
 		if world.supported(cellp):
 			return
-	anim += dt
+	_move_on(dt)
 	meal_t -= dt
 	if meal_t < -GRACE:
 		fare = 0
@@ -169,6 +172,20 @@ func _process(dt: float) -> void:
 			mug = false
 	climbing = state == FALL or (state == WALK and not path.is_empty() and path[0].x == cellp.x)
 	queue_redraw()
+
+
+## Nobody works like a clock: every blow has its own pace, and now and then they catch their breath.
+## This is for the eye and the ear only, the work itself goes on evenly.
+func _move_on(dt: float) -> void:
+	beat = dt
+	if state == WORK:
+		breath -= dt
+		beat = dt * pace if breath <= 0.0 else 0.0
+		if floori((anim + beat) / SWING) != floori(anim / SWING):
+			pace = randf_range(0.78, 1.22)
+			if randf() < 0.3:
+				breath = randf_range(0.25, 1.4)
+	anim += beat
 
 
 func _release() -> void:
@@ -594,7 +611,7 @@ func _work(dt: float) -> void:
 		return
 	if site:
 		site.progress += dt * effort(Building.FARE.get(site.type, 1) if site.built else 1) * (dig_speed() if site.built and site.type in ["mine", "quarry"] else 1.0)
-		if _strikes(dt):
+		if _strikes():
 			if site.built:
 				game.sound.at(Sound.WORK.get(site.type, ""), position)
 			else:
@@ -610,7 +627,7 @@ func _work(dt: float) -> void:
 	work_t += dt * effort(World.DIG_FARE[world.cell[job]])
 	var x: int = job % World.W
 	var y: int = job / World.W
-	if _strikes(dt):
+	if _strikes():
 		game.spawn_chips(Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL), world.cell[job], 3)
 		game.sound.strike(world.cell[job], position)
 	if work_t >= work_need:
@@ -638,8 +655,8 @@ const HOLD := {"saw": 1.57, "tongs": 1.45, "ladle": 2.5, "wrench": 0.8, "": 0.0}
 
 
 ## True at the moment the tool hits.
-func _strikes(dt: float) -> bool:
-	return fposmod(anim - SWING * SWING_AT[5], SWING) < dt
+func _strikes() -> bool:
+	return fposmod(anim - SWING * SWING_AT[5], SWING) < beat
 
 
 func tool_is_hammer() -> bool:
