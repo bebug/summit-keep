@@ -10,7 +10,7 @@ digging, buildings, traps and research; dwarves do the work. Focus: building and
 exploration. Defense comes from what you dig towards.
 
 ## Core rules
-- **Fixed mountain shape.** The outer crust ("mantle", 2 cells) is indestructible, so
+- **Generated mountain, fixed while playing.** The outer crust ("mantle", 2 cells) is indestructible, so
   the elves always have a path to the summit. Elves cannot destroy traps.
 - **Interior only.** Dwarves start in the keep hall below the summit and dig inward/down.
   The interior is never connected to the outside path.
@@ -40,6 +40,8 @@ choice between two ways, never just more waiting.
 4. **Fare.** Raw mushrooms, warm meals, beer. Crafts and deep digging need the better fare to run at full speed.
 5. **Stages of the keep** each ask for a new good and a beaten wave, and each draws new kinds of elves.
    After the last stage comes the last assault.
+6. **Levels without end.** Buildings, traps and elves grow exponentially. Prices grow faster than output, so choosing
+   what to upgrade matters. The brewery sets how much dwarves carry and with that how far everything else pays off.
 
 ## Missions (ideas)
 1. One flank (tutorial) with one cave and two climbing walls

@@ -81,7 +81,7 @@ func _ready() -> void:
 	next_start = {}
 	var saved: Dictionary = start.get("load", {})
 	if saved.is_empty():
-		world.generate(int(args.get("seed", start.get("seed", 7))))
+		world.generate(int(args.get("seed", start.get("seed", randi() % 100000))))
 	else:
 		world.restore(saved["world"])
 	print("world ready in %d ms: %s" % [Time.get_ticks_msec() - t0, world.stats()])
@@ -146,7 +146,7 @@ func _ready() -> void:
 	add_child(overlay)
 
 	cam = Camera2D.new()
-	cam.position = Vector2((world.peak_x - 6) * World.CELL, 22 * World.CELL)
+	cam.position = Vector2((world.peak_x - 6) * World.CELL, (world.floor_row[world.peak_x] + 10) * World.CELL)
 	cam.zoom = Vector2.ONE * float(args.get("zoom", "2.0"))
 	if args.has("cam"):
 		var cp: PackedStringArray = args["cam"].split(",")
@@ -318,7 +318,29 @@ func count_built(type: String) -> int:
 
 
 func cap() -> int:
-	return BASE_CAP + STORAGE_CAP * count_built("storage") + KEEP_CAP * (keep_level - 1)
+	var n := float(BASE_CAP + KEEP_CAP * (keep_level - 1))
+	for b in world.buildings:
+		if b.built and b.type == "storage":
+			n += STORAGE_CAP * Num.grow(Building.ROOMIER, b.level)
+	return int(n)
+
+
+func best_level(type: String) -> int:
+	var n := 1
+	for b in world.buildings:
+		if b.built and b.type == type:
+			n = maxi(n, b.level)
+	return n
+
+
+## How many baskets of a young dwarf everybody can carry. Strong beer makes strong dwarves.
+func carry() -> int:
+	return Num.times(best_level("brewery"))
+
+
+## Ammunition a dwarf brings to this trap at once.
+func load_for(b: Building) -> int:
+	return maxi(1, mini(b.basket(carry()), stock_limit(Building.AMMO[b.type]["res"]) / 2))
 
 
 func beds() -> int:
@@ -341,7 +363,7 @@ static func cost_text(cost: Dictionary) -> String:
 	var parts := []
 	for k in cost:
 		var word: String = Hud.RES_LABEL[k].to_lower()
-		parts.append("%d %s" % [cost[k], word.trim_suffix("s") if cost[k] == 1 else word])
+		parts.append("%s %s" % [Num.short(cost[k]), word.trim_suffix("s") if cost[k] == 1 else word])
 	return ", ".join(parts)
 
 
@@ -384,6 +406,10 @@ func demolish(b: Building) -> void:
 	var back := {}
 	for k in Building.TYPES[b.type]["cost"]:
 		back[k] = int(Building.TYPES[b.type]["cost"][k] * (0.5 if b.built else 1.0))
+	for n in range(1, b.level + b.ordered):
+		var paid := Building.upgrade_cost(b.type, n)
+		for k in paid:
+			back[k] = back.get(k, 0) + int(paid[k] * (0.5 if n < b.level else 1.0))
 	if Building.RECIPES.has(b.type):
 		var used: Dictionary = Building.RECIPES[b.type][b.batch]["in"]
 		for k in used:
@@ -400,6 +426,29 @@ func demolish(b: Building) -> void:
 	add_gain(back, Vector2(b.work_spot()) * World.CELL)
 
 
+func can_upgrade(b: Building) -> bool:
+	return b.can_upgrade() and can_afford(Building.upgrade_cost(b.type, b.level + b.ordered))
+
+
+## Pays for the next level. A dwarf does the work, and the building goes on running meanwhile.
+func upgrade(b: Building) -> bool:
+	if not can_upgrade(b):
+		return false
+	_pay(Building.upgrade_cost(b.type, b.level + b.ordered))
+	b.ordered += 1
+	if b.works == null:
+		b.start_works()
+	return true
+
+
+func order_levels(b: Building, most: int) -> void:
+	for k in most:
+		if not upgrade(b):
+			if k == 0 and b.can_upgrade():
+				overlay.add_pop(Vector2(b.rect.position) * World.CELL, "Needs " + cost_text(Building.upgrade_cost(b.type, b.level + b.ordered)), Color(1.0, 0.55, 0.45))
+			return
+
+
 func flooded(b: Building) -> bool:
 	return world.is_soaked(b.work_spot())
 
@@ -412,7 +461,7 @@ func site_ready(b: Building) -> bool:
 		return false
 	if b.type == "forge":
 		return b.stock > 0 or b.pick > 0 or not pick_queue.is_empty() or _wants_bolts(b)
-	if Building.weight(b.out) >= Building.OUT_CAP:
+	if Building.weight(b.out) >= b.out_cap():
 		return false
 	if Building.RECIPES.has(b.type):
 		return b.stock > 0 and res[b.makes()] < cap()
@@ -422,9 +471,9 @@ func site_ready(b: Building) -> bool:
 		"trapdoor":
 			return b.slack()
 		"mine":
-			return not b.spent and res[World.ORE_KEY[b.kind]] < cap()
+			return res[World.ORE_KEY[b.kind]] < cap()
 		"thrower":
-			return b.ammo > 0 and raid.target(b) != null
+			return b.ammo >= b.shot() and raid.target(b) != null
 	return false
 
 
@@ -436,13 +485,13 @@ func has_work(b: Building) -> bool:
 		return not raid.quiet()
 	if b.type == "forge":
 		return site_ready(b)
-	if b.type == "mine" and b.spent or res[b.makes()] >= cap():
+	if res[b.makes()] >= cap():
 		return false
 	return not Building.RECIPES.has(b.type) or b.stock > 0 or b.supplier != null or next_recipe(b) >= 0
 
 
 func _wants_bolts(b: Building) -> bool:
-	return b.bolts_on and can_afford(Building.BOLT_COST) and res["bolts"] < Building.BOLT_STOCK and Building.weight(b.out) < Building.OUT_CAP
+	return b.bolts_on and can_afford(Building.BOLT_COST) and res["bolts"] < stock_limit("bolts") and Building.weight(b.out) < b.out_cap()
 
 
 ## Called when the worker arrives.
@@ -453,14 +502,14 @@ func start_site(b: Building) -> bool:
 		if not pick_queue.is_empty():
 			b.pick = pick_queue.pop_front()
 		else:
-			_pay(Building.BOLT_COST)
-			b.stock = 1
+			b.stock = _batches(Building.BOLT_COST, b.times(), false)
+			_pay_times(Building.BOLT_COST, b.stock)
 	return true
 
 
 ## True if somebody should fetch input for this workplace.
 func wants_goods(b: Building) -> bool:
-	return Building.RECIPES.has(b.type) and b.stock <= Building.TRIP and b.supplier == null and next_recipe(b) >= 0
+	return Building.RECIPES.has(b.type) and b.stock <= _trip(b) and b.supplier == null and next_recipe(b) >= 0
 
 
 ## The recipe to work on: of those the player allows, the one whose product is scarcest. -1 for none.
@@ -478,7 +527,26 @@ func next_recipe(b: Building) -> int:
 
 
 func stock_limit(k: String) -> int:
-	return mini(cap(), Building.STOCK.get(k, cap()))
+	if not Building.STOCK.has(k):
+		return cap()
+	return mini(cap(), int(Building.STOCK[k] * Num.grow(Building.ROOMIER, best_level("storage"))))
+
+
+## Batches of input a dwarf brings to this workplace at once.
+func _trip(b: Building) -> int:
+	return Building.TRIP * mini(carry(), b.times())
+
+
+## How often these goods can be taken from the store, `most` at the utmost.
+func _batches(goods: Dictionary, most: int, reserve := true) -> int:
+	for k: String in goods:
+		most = mini(most, (res[k] - (Building.RESERVE.get(k, 0) if reserve else 0)) / goods[k])
+	return maxi(most, 0)
+
+
+func _pay_times(goods: Dictionary, n: int) -> void:
+	for k: String in goods:
+		res[k] -= goods[k] * n
 
 
 func _can_use(goods: Dictionary) -> bool:
@@ -512,7 +580,7 @@ func unload(d: Dwarf) -> void:
 func load_goods(d: Dwarf, b: Building) -> bool:
 	if Building.AMMO.has(b.type):
 		var kind: String = Building.AMMO[b.type]["res"]
-		var n := mini(mini(b.basket(), b.ammo_room()), res[kind])
+		var n := mini(mini(load_for(b), b.ammo_room()), res[kind])
 		if n > 0:
 			res[kind] -= n
 			d.put_in_pack({kind: n})
@@ -523,10 +591,10 @@ func load_goods(d: Dwarf, b: Building) -> bool:
 		return false
 	b.batch = k
 	var goods: Dictionary = Building.RECIPES[b.type][k]["in"]
-	while d.batches < Building.TRIP and _can_use(goods):
-		_pay(goods)
-		d.put_in_pack(goods)
-		d.batches += 1
+	d.batches = _batches(goods, _trip(b))
+	_pay_times(goods, d.batches)
+	for i: String in goods:
+		d.put_in_pack({i: goods[i] * d.batches})
 	return d.batches > 0
 
 
@@ -617,7 +685,13 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 	if b == world.keep_site:
 		world.keep_site = null
 		if b.type == "repair":
-			raid.keep_hp = minf(raid.keep_hp + Building.REPAIR_HP, raid.max_hp())
+			raid.keep_hp = minf(raid.keep_hp + Building.REPAIR_HP * raid.might(), raid.max_hp())
+			return
+		if b.type == "reinforce":
+			var share := raid.keep_hp / raid.max_hp()
+			raid.rank += 1
+			raid.keep_hp = share * raid.max_hp()
+			overlay.add_pop(pos, "Walls reinforced", Color(1.0, 0.9, 0.6), 4.0)
 			return
 		keep_level += 1
 		raid.keep_hp += Raid.KEEP_HP_STAGE
@@ -625,6 +699,15 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		hud.flash("%s finished\n%s" % [Building.KEEP[keep_level - 1]["name"], Building.KEEP[keep_level - 1]["draws"]], 8.0)
 		if keep_level == Building.KEEP.size():
 			raid.call_last_assault()
+		return
+	if b.type == "upgrade":
+		var up := b.target
+		up.level += 1
+		up.ordered -= 1
+		up.works = null
+		if up.ordered > 0:
+			up.start_works()
+		overlay.add_pop(pos, up.title(), Color(1.0, 0.9, 0.6), 2.5)
 		return
 	if not b.built:
 		b.built = true
@@ -635,20 +718,16 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		overlay.add_pop(pos, b.title() + (": assign a dwarf" if b.needs_worker() and b.worker == null else " finished"), Color(1.0, 0.9, 0.6))
 		return
 	if Building.RECIPES.has(b.type):
-		b.stock -= 1
-		b.put_out(Building.RECIPES[b.type][b.batch]["out"])
+		var n := mini(b.stock, b.times())
+		b.stock -= n
+		b.put_out(Building.RECIPES[b.type][b.batch]["out"], n)
 	elif Building.GROWS.has(b.type):
-		b.put_out(Building.GROWS[b.type])
+		b.put_out(Building.GROWS[b.type], b.times())
 	match b.type:
 		"trapdoor":
 			b.ammo = 1
 		"mine":
-			var got := world.mine_vein(b.rect, Building.MINE_YIELD[b.kind])
-			b.put_out({World.ORE_KEY[b.kind]: got})
-			if world.vein_in(b.rect)["left"] == 0:
-				b.spent = true
-				release_worker(b)
-				overlay.add_pop(pos, World.ORE_NAME[b.kind] + " mine is empty", Color(1.0, 0.9, 0.6), 4.0)
+			b.put_out({World.ORE_KEY[b.kind]: Building.MINE_YIELD[b.kind]}, b.times())
 		"thrower":
 			raid.shoot(b)
 		"forge":
@@ -656,8 +735,8 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 				b.picks.append(b.pick)
 				b.pick = 0
 			elif b.stock > 0:
+				b.put_out({"bolts": Building.BOLT_BATCH}, b.stock)
 				b.stock = 0
-				b.put_out({"bolts": Building.BOLT_BATCH})
 
 
 func assign_worker(b: Building) -> void:
@@ -675,6 +754,24 @@ func release_worker(b: Building) -> void:
 	if b.worker:
 		b.worker.set_home(null)
 		b.worker = null
+
+
+## The finished keep can be reinforced again and again.
+func reinforce_cost() -> Dictionary:
+	var out := {}
+	for k: String in Building.TYPES["reinforce"]["cost"]:
+		out[k] = ceili(Building.TYPES["reinforce"]["cost"][k] * Num.grow(Building.DEARER, raid.rank + 1))
+	return out
+
+
+func can_reinforce() -> bool:
+	return keep_level == Building.KEEP.size() and world.keep_site == null and can_afford(reinforce_cost())
+
+
+func reinforce() -> void:
+	if can_reinforce():
+		_pay(reinforce_cost())
+		_start_keep_site("reinforce")
 
 
 func can_order_keep() -> bool:
@@ -712,7 +809,7 @@ func wave_started() -> void:
 func wave_over(gold: int) -> void:
 	if gold > 0:
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
-	hud.flash("Wave %d is over, loot: %d gold\nNext: %s" % [raid.wave, gold, Raid.THEMES[raid.next_theme]["name"]])
+	hud.flash("Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.THEMES[raid.next_theme]["name"]])
 
 
 func mountain_won() -> void:
@@ -830,8 +927,12 @@ func add_gain(gain: Dictionary, pos: Vector2) -> void:
 			overlay.add_pop(pos + Vector2(0, dy), Hud.RES_LABEL[k] + " storage full", Color(1.0, 0.55, 0.45))
 			dy -= 12.0
 		if fits > 0:
-			overlay.add_pop(pos + Vector2(0, dy), "+%d %s" % [fits, Hud.RES_LABEL[k]], Hud.RES_COL[k].lightened(0.3))
+			overlay.add_pop(pos + Vector2(0, dy), "+%s %s" % [Num.short(fits), Hud.RES_LABEL[k]], Hud.RES_COL[k].lightened(0.3))
 			dy -= 12.0
+
+
+func show_damage(pos: Vector2, n: float) -> void:
+	overlay.add_damage(pos, n)
 
 
 func spawn_chips(pos: Vector2, rock: int, n: int) -> void:
@@ -981,6 +1082,9 @@ func _unhandled_input(e: InputEvent) -> void:
 					menu.show_pause()
 				selected = null
 				set_mode("dig")
+			KEY_U:
+				if selected:
+					order_levels(selected, 10 if e.shift_pressed else 1)
 			KEY_F5:
 				hud.flash("Game saved" if save_game() else "Could not save the game")
 			KEY_SPACE:
@@ -1005,29 +1109,34 @@ func _building_info(b: Building) -> String:
 		return b.title() + "\n" + _craft_info(b) + _fare_info(b)
 	match b.type:
 		"storage":
-			s = "Limit per resource: %d" % cap()
+			s = "Limit per resource: %s" % Num.short(cap())
 		"house":
 			s = "Dwarves %d, beds %d.  Next dwarf: %d food in store" % [dwarves.size(), beds(), newcomer_food()]
 		"farm", "grove", "quarry":
 			s = "Next harvest: %d %%" % int(100.0 * b.progress / b.work_need())
 		"trapdoor":
-			s = "Ready" if b.ammo > 0 else ("Waits for a dwarf to wind it up" if b.refill else "Not wound up")
+			s = ("Ready" if b.ammo > 0 else ("Waits for a dwarf to wind it up" if b.refill else "Not wound up")) + _damage_info(b)
 		"rockfall", "thrower", "roller", "spout", "blast", "prism":
-			s = "%s: %d/%d" % [Hud.RES_LABEL[Building.AMMO[b.type]["res"]], b.ammo, Building.AMMO[b.type]["cap"]]
-			if b.ammo < Building.AMMO[b.type]["shot"]:
+			s = "%s: %s/%s" % [Hud.RES_LABEL[Building.AMMO[b.type]["res"]], Num.short(b.ammo), Num.short(b.ammo_cap())]
+			if b.ammo < b.shot():
 				s += "  -  out of ammunition"
+			s += _damage_info(b)
 		"mine":
-			s = "The vein is empty" if b.spent else "%d %s left" % [world.vein_in(b.rect)["left"], Hud.RES_LABEL[World.ORE_KEY[b.kind]].to_lower()]
+			s = "Mines %s, %s at a time" % [Hud.RES_LABEL[World.ORE_KEY[b.kind]].to_lower(), Num.short(Building.MINE_YIELD[b.kind] * b.times())]
 		"forge":
 			if b.pick > 0:
 				s = "Working on: " + World.PICK_NAME[b.pick]
 			elif b.stock > 0:
 				s = "Making bolts"
 			elif b.bolts_on:
-				s = "Enough bolts in store" if res["bolts"] >= Building.BOLT_STOCK else "Bolts need " + cost_text(Building.BOLT_COST)
+				s = "Enough bolts in store" if res["bolts"] >= stock_limit("bolts") else "Bolts need " + cost_text(Building.BOLT_COST)
 			else:
 				s = "Order a pick, or click it and switch on bolts"
 	return b.title() + "\n" + s + _fare_info(b)
+
+
+func _damage_info(b: Building) -> String:
+	return "\nDamage: %s in all, %s in %s wave" % [Num.short(b.dealt), Num.short(b.dealt_wave), "the last" if raid.calm() else "this"]
 
 
 func _fare_info(b: Building) -> String:
@@ -1039,6 +1148,8 @@ func _fare_info(b: Building) -> String:
 
 func _dwarf_info(d: Dwarf) -> String:
 	var s := "%s, %s\n%s %s" % [d.dname, Dwarf.JOBS[d.home.type]["name"].to_lower() if d.home else "digger with a " + World.PICK_NAME[d.tier].to_lower(), d.dname, Dwarf.FARE[d.fare] if d.fare > 0 else "is hungry"]
+	if carry() > 1:
+		s += "\nCarries up to %s" % Num.short(Dwarf.CARRY * carry())
 	return s + ("\nKnocked out" if d.stunned > 0.0 else "")
 
 
@@ -1061,7 +1172,7 @@ func _craft_info(b: Building) -> String:
 func _cell_info(c: Vector2i) -> String:
 	var e := raid.elf_at(c)
 	if e:
-		return "%s, %d of %d health\n%s" % [Elf.KINDS[e.kind]["name"], ceili(e.hp), ceili(e.max_hp), Elf.KINDS[e.kind].get("hint", "")]
+		return "%s, %s of %s health\n%s" % [Elf.KINDS[e.kind]["name"], Num.short(ceilf(e.hp)), Num.short(ceilf(e.max_hp)), Elf.KINDS[e.kind].get("hint", "")]
 	if not world.inb(c.x, c.y):
 		return ""
 	for d: Dwarf in dwarves:
@@ -1086,7 +1197,7 @@ func _cell_info(c: Vector2i) -> String:
 		var ok := "" if need <= pick_tier else "  (nobody has it)"
 		return s + "\nDig %.1f s  -  needs %s%s" % [World.DIG_TIME[t] / (1.0 + Dwarf.PICK_BONUS * pick_tier), World.PICK_NAME[need], ok]
 	if t == World.TUNNEL and world.vein[i] > 0:
-		return "%s vein, %d left in this spot\nBuild a mine on it" % [World.ORE_NAME[world.vein[i]], world.rich[i]]
+		return "%s vein\nBuild a mine on it, it never runs out" % World.ORE_NAME[world.vein[i]]
 	if world.depth(c) > 0.05:
 		return "Water\nIt flows down and slowly seeps away. Dwarves wait until it is gone"
 	if world.has_fit(c, World.BEAM):

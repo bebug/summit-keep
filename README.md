@@ -14,7 +14,7 @@ Full game design: [DESIGN.md](DESIGN.md)
 
 ## Core rules
 
-- **Fixed mountain shape.** The outer crust (mantle, 2 cells) cannot be dug, so the elves always have a path to the summit. Elves cannot destroy traps.
+- **Generated mountain.** Every new mountain has its own outline, with up to two lower peaks in the way of the elves and up to two behind the keep. Its crust (mantle, 2 cells) cannot be dug, also not below and at the sides, so the elves always have a path to the summit. Elves cannot destroy traps.
 - **Indirect control.** The player designates; dwarves dig, haul and build.
 - **Traps from the inside.** A trap can only be built on a tunnel cell directly behind the mantle next to the elf path. The position decides the trap type:
   - path below (cave roof, overhang): rockfall, stalactites
@@ -49,10 +49,11 @@ Each mission caps the tech level.
 | M3b | Mushroom wood, sawmill, stonecutter, workshop; rolling boulder and trapdoor | done |
 | M3c | Carriers, quarry, one pick per dwarf, looks per profession, build tree; pitch, powder and crystal traps, special elves | done |
 | M3d | Hard blocks, announced waves, water, gas and old halls, fare, stages of the keep | done |
+| M3e | Generated mountains with several peaks, endless levels for buildings and traps, damage numbers | done |
 | M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
 
 ### What M1 contains
-- Mountain 240x140 cells (16 px), left flank walkable, two vertical climbing walls, a cave the path runs through, keep on the summit.
+- Mountain 240x140 cells (16 px), left flank walkable, vertical climbing walls, a cave the path runs through where there is room for one, keep on the summit.
 - Mantle and soil band from a distance-to-air BFS, strata by noise, ores by depth.
 - 7 dwarves pick the nearest reachable order (AStarGrid2D through tunnels) and dig; dig time per rock type and pick tier.
 - Fog of war reveals around dug cells.
@@ -69,7 +70,7 @@ Each mission caps the tech level.
 | House | 3x2 | 20 | Three beds; a new dwarf moves in for 8 food |
 | Mushroom farm | 4x2 | 15 | 4 food per harvest |
 | Quarry | 3x2 | 10 | 2 stone per batch, never runs out. Needs solid rock below |
-| Mine | 3x2 | 15 | Stands on an uncovered vein and empties it |
+| Mine | 3x2 | 15 | Stands on an uncovered vein and never runs out |
 | Smelter | 3x2 | 25 | 2 iron ore + 1 coal = 1 iron |
 | Forge | 3x2 | 20 | Makes iron, steel and crystal picks, one per order and dwarf |
 
@@ -80,7 +81,7 @@ Each mission caps the tech level.
 
 ### What M2b contains
 - **Veins.** 53 large deposits (coal, iron, gold, crystal, sulphur) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it.
-- **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It yields exactly what lies in these cells (about 56 coal, 48 iron ore, 48 sulphur, 32 gold or 16 crystal per cell), one batch every 10 seconds. Then it is empty and its dwarf is free again.
+- **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It never runs out and gives 2 coal, iron ore or sulphur, or 1 gold or crystal, every 10 seconds. Better picks make the miner faster.
 - **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
 - **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered.
 - **Keep.** Three expansions, the goals of a game. Each adds 30 storage per resource and 2 beds, and draws new kinds of elves. The panel under the wave shows what is missing.
@@ -95,7 +96,7 @@ Each mission caps the tech level.
 - **Saved games.** One manual save and one autosave (every 2 minutes and on quitting) in `user://`. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
 
 ### What M3a contains
-- **Waves.** The first one comes after 8 minutes, the next ones 4 minutes after the last elf is gone. Each is larger and tougher. Scouts are quick, warriors join from wave 3, special elves later or once the keep has been expanded. The horn calls the next wave at once and pays 1 gold per 20 seconds given up.
+- **Waves.** The first one comes after 8 minutes, the next ones 4 minutes after the last elf is gone. Each is larger and tougher. Scouts are quick, warriors join from wave 3, special elves later or once the keep has been expanded. The horn calls the next wave at once and pays 1 gold per 20 seconds given up. From wave 17 on the elves no longer become more. Instead they get tougher and hit harder with every wave, without end.
 - **Themes.** Every wave has a theme: raiding party, scout rush, shield wall, druid circle, blade dance, iron column. It shows beside the time as soon as the wave before is over; point at it for the numbers and what helps. Every fifth wave is a great assault, from wave 10 on with captains. Themes are data in `Raid.THEMES`.
 - **Keep.** 100 hit points, 50 more per expansion. An elf at the gate does damage for 6 seconds, then the guards throw them out. Repairs cost 10 stone for 25 points and need a dwarf. At 0 the game is lost; an autosave is made at the start of every wave, none during it.
 - **Humans.** They live in the keep and fight elves who come close. Archers on the battlements shoot 12 cells far (2 at first, 4 at most). Guards with swords meet elves up to 7 cells before the gate and hold them up (1 at first, 3 at most); a wounded guard goes inside to heal. Every expansion brings more of them. Alone they do not hold the keep for long.
@@ -152,7 +153,7 @@ Each mission caps the tech level.
 
 - **Fire.** A blast or a crystal beam lights pitch. It burns for 6 seconds and does 5 damage per second to everybody in it.
 - **Special elves.** Druids (from wave 5) heal the elves around them. Blade dancers (wave 6) are fast and leap over rocks, boulders and trapdoors. Ironclads (wave 7) take half damage from bolts, arrows, swords and rocks, full damage from powder, fire, crystal and trapdoors. Point at an elf to read this in the game.
-- Saved games from before M3c load: every dwarf keeps the pick the colony had, veins last four times longer, and sulphur is added to undug rock.
+- Saved games from before M3c load: every dwarf keeps the pick the colony had, sulphur is added to undug rock.
 
 ### What M3d contains
 - **Pockets in the rock.** Water, gas and old halls lie hidden in every layer. The rock two cells around them shows it: drops, yellow-green haze or masonry. When the dwarves see such a sign for the first time, they call off the orders there. Dragging leaves the pocket out; a click on a single cell breaks through.
@@ -175,6 +176,22 @@ Each mission caps the tech level.
 
 Not yet verified: mouse feel, balance with real players (only with a scripted one).
 
+### What M3e contains
+- **Generated mountains.** The seed decides the place and height of the summit, walls, ledges, the cave and the other peaks. Elves walk over the peaks in front of the keep; traps can be built on both sides of them. The map ends in the same hard crust as the mountain outside, at the bottom and at the sides.
+- **Levels without end.** Every building except the house can be upgraded again and again: click it and use the button or `U`, with Shift for up to ten levels. A dwarf does the work while the building goes on running. Each level costs half as much again as the one before.
+
+| What | Effect of a level |
+|---|---|
+| Workplaces | Turn over 2, 3, 4 ... times the goods at once, from level 9 on about 35 % more per level |
+| Storage | Holds 60 % more; the limits for crafted goods follow the best storage |
+| Traps | 40 % more damage. Use about 20 % more ammunition per shot and hold more of it |
+| Brewery | Besides more beer: every dwarf carries more, 8 units times the factor of the best brewery. Large workplaces depend on it |
+| Finished Summit Keep | "Reinforce keep" in the build menu: 40 % more health, and more damage for archers and guards |
+
+- **Damage.** Numbers above the elves show what traps do to them. Each trap shows the damage it has done in all; the info box adds the last wave. Large numbers are written as 1.2k, 3.4M, 5B, 6T, 7Qa and so on.
+- **Place of rocks.** Rockfall and rolling boulder can only be built where the rocks really roll down. Ledges and dips stop them.
+- Older saved games load. Their mountain keeps its shape, empty mines work again, and the lowest rows turn into crust.
+
 ## Controls
 
 | Input | Action |
@@ -185,6 +202,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Click a building | Select it: assign or release its dwarf, product, bolts, refill |
 | E / B / X | Tool: dig / build / cancel. B again closes the build tree |
 | Esc | Back to digging; again: menu |
+| U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
 | Right or middle drag, WASD, arrows | Pan; the view stops at the edges of the mountain |
 | Mouse wheel | Zoom |
@@ -199,6 +217,7 @@ src/main.gd            Game root: layers, camera, input, test hooks
 src/world.gd           Cell grid, generation, ores, fog, pathfinding, digging
 src/tunnel_path.gd     Pathfinding cost: prefers existing ladders and planks
 src/art.gd             Loads the painted pictures, area of each in game units
+src/num.gd             Growth of levels, short text for big numbers
 src/building.gd        Building types, costs and state
 src/buildings_view.gd  Draws buildings and the placement preview
 src/raid.gd            Elf path, waves, keep hit points, shots of the traps

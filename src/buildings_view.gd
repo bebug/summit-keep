@@ -62,6 +62,21 @@ func _draw_signs() -> void:
 			Art.put(signs, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
 
 
+	# all texts last: switching between pictures and font is slow
+	var font := ThemeDB.fallback_font
+	for b: Building in world.buildings:
+		var top := Vector2(b.rect.position.x + b.rect.size.x * 0.5, b.rect.position.y) * World.CELL
+		if b.works:
+			var w := b.rect.size.x * World.CELL - 10.0
+			signs.draw_rect(Rect2(top + Vector2(-w * 0.5, -5.5), Vector2(w, 3.5)), INK)
+			signs.draw_rect(Rect2(top + Vector2(-w * 0.5 + 0.8, -4.7), Vector2((w - 1.6) * clampf(b.works.progress / b.works.work_need(), 0.0, 1.0), 1.9)), Color(0.55, 0.85, 1.0))
+		if b.level > 1:
+			Art.put_text(signs, Vector2(b.rect.position.x, b.rect.end.y) * World.CELL + Vector2(1.0, -2.0), str(b.level), Color(1.0, 0.93, 0.66), 10)
+		if b.dealt >= 0.5:
+			var s := Num.short(b.dealt)
+			Art.put_text(signs, top + Vector2(-font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x * 0.5, 7.0), s, Color(1.0, 0.70, 0.50), 10)
+
+
 ## Finished goods in front of the workplace, and picks at the forge.
 func _pile(b: Building) -> void:
 	var o := Vector2(b.rect.end.x - 0.55, b.rect.end.y) * World.CELL
@@ -164,7 +179,7 @@ func _life(type: String, b: Building) -> void:
 			if type == "prism" and (b == null or b.ammo > 0 or b.reload > 0.0):
 				Art.put_glow(self, Vector2(0.4, -18.4), 20.0 + 3.0 * sin(t * 2.0), Color(0.4, 0.95, 1.0, 0.7 if b and b.beam_at else 0.3))
 			if b:
-				var full: float = float(b.ammo) / Building.AMMO[type]["cap"]
+				var full: float = minf(float(b.ammo) / b.ammo_cap(), 1.0)
 				draw_rect(Rect2(-13, 1.5, 26, 3), INK)
 				draw_rect(Rect2(-12.4, 2.1, 24.8 * full, 1.8), Color(1.0, 0.78, 0.3) if full > 0.2 else Color(0.95, 0.3, 0.2))
 		"pitch":

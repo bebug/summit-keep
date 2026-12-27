@@ -27,7 +27,9 @@ const THEMES := {
 }
 const ASSAULT_EVERY := 5
 const LAST_CALM := 300.0  ## to prepare for the last assault
-const TOUGHER := 0.08  ## more health per wave
+const TOUGHER := 1.10  ## health of the elves, per wave
+const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
+const MENACE_FROM := 16  ## after this wave they also hit harder each time
 
 ## The humans of the keep. Every expansion brings another archer and every second one a guard.
 const MAX_ARCHERS := 4
@@ -51,6 +53,10 @@ const ROCK_REACH := 16.0  ## cells a rock rolls at most
 const ROCK_WAIT := 9.0  ## fires when an elf is this close below the opening
 const ROCK_DROP := 4.0  ## needed descent over the last 7 cells of path
 
+const ROCK_START := 3.0  ## speed
+const ROCK_FAR := 6.0  ## a place where rocks roll less than this is useless
+const ROLL_START := 4.0
+const ROLL_FAR := 14.0
 const ROLL_DAMAGE := 24.0
 const ROLL_RELOAD := 12.0
 const ROLL_REACH := 34.0
@@ -96,6 +102,7 @@ var next_theme := "mixed"
 var next_wave: Array = []  ## kinds of the next wave, known in advance
 var next_for := 0  ## number of the wave these are for
 var last_stand := 0  ## 1: the last assault comes next, 2: it is beaten
+var rank := 0  ## how often the finished keep was reinforced
 var fate := randi()  ## decides the order of the themes
 var timer := FIRST_CALM
 var keep_hp := KEEP_HP
@@ -122,6 +129,9 @@ func setup(m: Node, w: World) -> void:
 		if a - b > 2:
 			pts.append(Vector2(x - 0.35, a))
 			pts.append(Vector2(x - 0.35, b))
+		elif b - a > 2:  # down the back of a lower peak
+			pts.append(Vector2(x + 0.35, a))
+			pts.append(Vector2(x + 0.35, b))
 		pts.append(Vector2(x + 0.5, b))
 	dist.append(0.0)
 	for k in range(1, pts.size()):
@@ -153,7 +163,21 @@ func on_wall(s: float) -> bool:
 # --- waves
 
 func max_hp() -> float:
-	return KEEP_HP + KEEP_HP_STAGE * (main.keep_level - 1)
+	return (KEEP_HP + KEEP_HP_STAGE * (main.keep_level - 1)) * might()
+
+
+## Reinforced walls: health of the keep, and damage of archers and guards.
+func might() -> float:
+	return Num.grow(Building.POWER, rank + 1)
+
+
+static func toughness(n: int) -> float:
+	return Num.grow(TOUGHER, n) * maxf(1.0, strength(n) / MOST_FORCE)
+
+
+## Factor on the harm that the elves of this wave do.
+func menace() -> float:
+	return Num.grow(TOUGHER, maxi(wave - MENACE_FROM, 0) + 1)
 
 
 func calm() -> bool:
@@ -179,7 +203,7 @@ static func wave_kinds(n: int, what := "mixed", stage := 4) -> Array:
 	var mix: Dictionary = THEMES[what]["mix"]
 	var kinds := mix.keys().filter(func(k: String): return comes(k, n, stage))
 	var sum: float = kinds.reduce(func(a: float, k: String): return a + mix[k], 0.0)
-	var force: float = strength(n) * THEMES[what].get("force", 1.0)
+	var force: float = minf(strength(n), MOST_FORCE) * THEMES[what].get("force", 1.0)
 	var out := []
 	for kind: String in kinds:
 		var count := maxi(1, roundi(force * mix[kind] / sum / Elf.PRICE[kind]))
@@ -243,6 +267,8 @@ func start_wave() -> void:
 	queue = next_wave
 	next_wave = []
 	spawn_t = 0.0
+	for b in world.buildings:
+		b.dealt_wave = 0.0
 	main.wave_started()
 
 
@@ -280,22 +306,22 @@ func _process(dt: float) -> void:
 	for b: Building in world.buildings:
 		if b.type == "rockfall" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= Building.AMMO["rockfall"]["shot"] and _elf_below(b, ROCK_WAIT):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, ROCK_WAIT):
 				_drop_rocks(b)
 		elif b.type == "roller" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo > 0 and _elf_below(b, ROLL_WAIT):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, ROLL_WAIT):
 				_roll(b)
 		elif b.type == "trapdoor" and b.built:
 			b.reload = maxf(b.reload - dt, 0.0)
 			_run_trapdoor(b)
 		elif b.type == "spout" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= Building.AMMO["spout"]["shot"] and _elf_below(b, PITCH_WAIT):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, PITCH_WAIT):
 				_pour(b)
 		elif b.type == "blast" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= Building.AMMO["blast"]["shot"] and elves.any(func(e: Elf): return e.pit <= 0.0 and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return e.pit <= 0.0 and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT):
 				_blow_up(b)
 		elif b.type == "prism" and b.built:
 			_shine(b, dt)
@@ -315,10 +341,11 @@ func _run_wave(dt: float) -> void:
 	spawn_t -= dt
 	if spawn_t <= 0.0 and not queue.is_empty():
 		spawn_t = RUSH_GAP if theme == "rush" else SPAWN_GAP
-		elves.append(Elf.new(queue.pop_front(), 1.0 + TOUGHER * (wave - 1)))
+		elves.append(Elf.new(queue.pop_front(), toughness(wave)))
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
+		_tell_damage(e, dt)
 		e.leap = maxf(e.leap - dt, 0.0)
 		if e.kind == "druid" and e.hp > 0.0 and e.pit <= 0.0:
 			_heal_others(e, dt)
@@ -332,14 +359,15 @@ func _run_wave(dt: float) -> void:
 		if e.s < length:
 			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) else 1.0) * (PITCH_SLOW if in_pitch(e.s) else 1.0) * dt, length)
 		else:
-			hurt_keep(Elf.KINDS[e.kind]["power"] * dt / SIEGE_TIME)
+			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
 			e.siege += dt
 	var left: Array[Elf] = []
 	for e in elves:
 		if e.hp <= 0.0 or e.siege >= SIEGE_TIME:
 			puffs.append({"p": at(e.s), "t": 0.0})
 			if e.hp <= 0.0:
-				loot += Elf.KINDS[e.kind]["loot"]
+				loot += roundi(Elf.KINDS[e.kind]["loot"] * e.strength)
+				_tell_damage(e, 9.0)
 		else:
 			left.append(e)
 	elves = left
@@ -394,7 +422,7 @@ func _run_archers(dt: float) -> void:
 			a["aim"] = (at(best.s) - Vector2(0, 0.7) - from).angle()
 			if a["t"] <= 0.0:
 				a["t"] = ARCHER_TIME * randf_range(0.9, 1.1)
-				bolts.append({"p": from, "at": best, "pic": "arrow", "damage": ARROW_DAMAGE, "speed": ARROW_SPEED})
+				bolts.append({"p": from, "at": best, "pic": "arrow", "damage": ARROW_DAMAGE * might(), "speed": ARROW_SPEED})
 
 
 func _move_guards(dt: float) -> void:
@@ -442,9 +470,9 @@ func _duel(g: Guard, dt: float) -> void:
 	g.hit_t += dt
 	if g.hit_t >= Guard.HIT_TIME:
 		g.hit_t = 0.0
-		_hit(g.foe, Guard.HIT)
+		_hit(g.foe, Guard.HIT * might())
 		g.hurt = 0.2
-	g.hp -= Elf.KINDS[g.foe.kind]["power"] * 0.5 * dt
+	g.hp -= Elf.KINDS[g.foe.kind]["power"] * 0.5 * dt * menace() / might()
 	if g.hp <= 0.0:
 		g.hp = 0.0
 		g.resting = true
@@ -471,9 +499,12 @@ func trap_exit(r: Rect2i, type := "") -> Dictionary:
 	if type == "trapdoor":
 		return _hatch_spot(r)
 	var best := {"s": -1.0}
+	var ways := [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(1, 0), Vector2i(1, -1)]
+	if type not in ["roller", "spout"]:
+		ways.append(Vector2i(0, -1))
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			for dir in ([Vector2i(-1, 0), Vector2i(-1, -1)] if type in ["roller", "spout"] else [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1)]):
+			for dir: Vector2i in ways:
 				var c := Vector2i(x, y)
 				for k in CRUST:
 					c += dir
@@ -514,9 +545,9 @@ func trap_error(type: String, r: Rect2i) -> String:
 		return "Must be right below a level part of the path"
 	if e["s"] < 0.0:
 		return "Must touch the outer crust beside the path"
-	if type == "rockfall" and at(maxf(e["s"] - 7.0, 0.0)).y - at(e["s"]).y < ROCK_DROP:
+	if type == "rockfall" and (at(maxf(e["s"] - 7.0, 0.0)).y - at(e["s"]).y < ROCK_DROP or _roll_way(e["s"], false) < ROCK_FAR):
 		return "The path below is too flat for falling rock"
-	if type == "roller" and at(maxf(e["s"] - 16.0, 0.0)).y - at(e["s"]).y < ROLL_DROP:
+	if type == "roller" and (at(maxf(e["s"] - 16.0, 0.0)).y - at(e["s"]).y < ROLL_DROP or _roll_way(e["s"], true) < ROLL_FAR):
 		return "Needs a longer slope below it"
 	if type == "trapdoor" and world.buildings.any(func(b: Building): return b.type == type and absf(b.exit_s - e["s"]) < 2.0):
 		return "Too close to another trapdoor"
@@ -549,7 +580,7 @@ func _run_trapdoor(b: Building) -> void:
 				b.reload = PIT_OPEN
 			e.pit = PIT_TIME
 			e.s = b.exit_s
-			_hit(e, PIT_DAMAGE, "fall")
+			_hit(e, PIT_DAMAGE * b.power(), "fall", b)
 
 
 func _jump(e: Elf) -> void:
@@ -560,7 +591,7 @@ func _jump(e: Elf) -> void:
 func _heal_others(d: Elf, dt: float) -> void:
 	for e in elves:
 		if e != d and e.hp > 0.0 and e.hp < e.max_hp and absf(e.s - d.s) < HEAL_REACH:
-			e.hp = minf(e.hp + HEAL * dt, e.max_hp)
+			e.hp = minf(e.hp + HEAL * d.strength * dt, e.max_hp)
 
 
 func in_pitch(s: float) -> bool:
@@ -568,9 +599,9 @@ func in_pitch(s: float) -> bool:
 
 
 func _pour(b: Building) -> void:
-	b.ammo -= Building.AMMO["spout"]["shot"]
+	b.ammo -= b.shot()
 	b.reload = PITCH_RELOAD
-	pools.append({"from": b.exit_s + 0.6, "to": maxf(b.exit_s - PITCH_LONG, 0.0), "t": PITCH_TIME, "fire": false})
+	pools.append({"from": b.exit_s + 0.6, "to": maxf(b.exit_s - PITCH_LONG, 0.0), "t": PITCH_TIME, "fire": false, "power": b.power(), "by": b})
 
 
 ## Sets the pitch within `reach` cells of this place on fire.
@@ -593,12 +624,12 @@ func _run_pitch(dt: float) -> void:
 		if p["fire"]:
 			for e in elves:
 				if e.s <= p["from"] and e.s >= p["to"] and e.pit <= 0.0:
-					_burn(e, FIRE_DAMAGE * dt, "fire")
+					_burn(e, FIRE_DAMAGE * p.get("power", 1.0) * dt, "fire", p.get("by"))
 	pools = pools.filter(func(p): return p["t"] > 0.0)
 
 
 func _blow_up(b: Building) -> void:
-	b.ammo -= Building.AMMO["blast"]["shot"]
+	b.ammo -= b.shot()
 	b.reload = BLAST_RELOAD
 	var c := at(b.exit_s)
 	booms.append({"p": c, "t": 0.0})
@@ -606,34 +637,49 @@ func _blow_up(b: Building) -> void:
 	for e in elves:
 		var way := at(e.s).distance_to(c)
 		if way < BLAST_REACH and e.pit <= 0.0:
-			_hit(e, BLAST_DAMAGE * clampf(remap(way, 1.5, BLAST_REACH, 1.0, 0.4), 0.4, 1.0), "blast")
+			_hit(e, BLAST_DAMAGE * b.power() * clampf(remap(way, 1.5, BLAST_REACH, 1.0, 0.4), 0.4, 1.0), "blast", b)
 	_light(c, BLAST_REACH)
 
 
 ## The beam stays on the first elf in sight. `reload` counts down the crystal in use.
 func _shine(b: Building, dt: float) -> void:
-	b.beam_at = target(b, PRISM_RANGE) if not elves.is_empty() and (b.ammo > 0 or b.reload > 0.0) else null
+	b.beam_at = target(b, PRISM_RANGE) if not elves.is_empty() and (b.ammo >= b.shot() or b.reload > 0.0) else null
 	if b.beam_at == null:
 		return
 	if b.reload <= 0.0:
-		b.ammo -= 1
+		b.ammo -= b.shot()
 		b.reload = PRISM_TIME
 	b.reload -= dt
-	_burn(b.beam_at, PRISM_DAMAGE * dt, "beam")
+	_burn(b.beam_at, PRISM_DAMAGE * b.power() * dt, "beam", b)
 	_light(at(b.beam_at.s), 1.0)
 
 
 func _roll(b: Building) -> void:
-	b.ammo -= 1
+	b.ammo -= b.shot()
 	b.reload = ROLL_RELOAD
-	rocks.append({"s": b.exit_s, "from": b.exit_s, "v": 4.0, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true})
+	rocks.append({"s": b.exit_s, "from": b.exit_s, "v": ROLL_START, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true, "power": b.power(), "by": b})
 
 
 func _drop_rocks(b: Building) -> void:
-	b.ammo -= Building.AMMO["rockfall"]["shot"]
+	b.ammo -= b.shot()
 	b.reload = ROCK_RELOAD
 	for k in ROCKS:
-		rocks.append({"s": b.exit_s, "from": b.exit_s, "v": 1.0, "wait": k * 0.22, "hits": [], "size": randf_range(0.8, 1.15), "spin": randf() * TAU})
+		rocks.append({"s": b.exit_s, "from": b.exit_s, "v": ROCK_START, "wait": k * 0.22, "hits": [], "size": randf_range(0.8, 1.15), "spin": randf() * TAU, "power": b.power(), "by": b})
+
+
+func _roll_speed(v: float, s: float, big: bool, dt: float) -> float:
+	var steep := (at(maxf(s - 0.5, 0.0)).y - at(s).y) / 0.5
+	return clampf(v + (16.0 * steep - (2.0 if big else 4.0)) * dt, 0.0, 14.0)
+
+
+## How far a rock gets that starts here. A ledge or a dip in the way stops it.
+func _roll_way(from: float, big: bool) -> float:
+	var s := from
+	var v := ROLL_START if big else ROCK_START
+	while v > 0.2 and s > 0.0 and from - s < ROCK_REACH:
+		v = _roll_speed(v, s, big, 0.05)
+		s -= v * 0.05
+	return from - s
 
 
 func _move_rocks(dt: float) -> void:
@@ -641,9 +687,8 @@ func _move_rocks(dt: float) -> void:
 		if r["wait"] > 0.0:
 			r["wait"] -= dt
 			continue
-		var steep := (at(maxf(r["s"] - 0.5, 0.0)).y - at(r["s"]).y) / 0.5
 		var big: bool = r.has("big")
-		r["v"] = clampf(r["v"] + (16.0 * steep - (2.0 if big else 4.0)) * dt, 0.0, 14.0)
+		r["v"] = _roll_speed(r["v"], r["s"], big, dt)
 		var before: float = r["s"]
 		r["s"] -= r["v"] * dt
 		r["spin"] -= r["v"] * dt * (1.3 if big else 2.5)
@@ -653,19 +698,35 @@ func _move_rocks(dt: float) -> void:
 					_jump(e)
 					continue
 				r["hits"].append(e)
-				_hit(e, ROLL_DAMAGE if big else ROCK_DAMAGE)
+				_hit(e, (ROLL_DAMAGE if big else ROCK_DAMAGE) * r["power"], "", r["by"])
 				if big:
 					r["v"] *= 0.8
 	rocks = rocks.filter(func(r): return r["wait"] > 0.0 or (r["v"] > 0.2 and r["s"] > 0.0 and r["from"] - r["s"] < (ROLL_REACH if r.has("big") else ROCK_REACH) and (r.has("big") or r["hits"].size() < 2)))
 
 
-func _burn(e: Elf, n: float, how: String) -> void:
-	e.hp -= n * (1.0 if how in PIERCING else Elf.KINDS[e.kind].get("armour", 1.0))
+## Traps keep count of the health they take. `by` is null for the humans of the keep.
+func _burn(e: Elf, n: float, how: String, by: Building = null) -> void:
+	n *= 1.0 if how in PIERCING else Elf.KINDS[e.kind].get("armour", 1.0)
+	if by:
+		var took := clampf(n, 0.0, maxf(e.hp, 0.0))
+		by.dealt += took
+		by.dealt_wave += took
+		e.untold += n
+	e.hp -= n
 	e.hurt = 0.25
 
 
-func _hit(e: Elf, n: float, how := "") -> void:
-	_burn(e, n, how)
+## Shows the damage of the last moments as one number above the elf.
+func _tell_damage(e: Elf, dt: float) -> void:
+	e.tell_t -= dt
+	if e.untold >= 0.5 and e.tell_t <= 0.0:
+		e.tell_t = 0.45
+		main.show_damage(at(e.s) * World.CELL + Vector2(randf_range(-9.0, 5.0), -30.0), e.untold)
+		e.untold = 0.0
+
+
+func _hit(e: Elf, n: float, how := "", by: Building = null) -> void:
+	_burn(e, n, how, by)
 	main.spawn_chips(at(e.s) * World.CELL + Vector2(0, -10), World.LIME, 4)
 
 
@@ -694,9 +755,9 @@ func _sees(from: Vector2, to: Vector2, reach: float) -> bool:
 
 func shoot(b: Building) -> void:
 	var e := target(b)
-	if e and b.ammo > 0:
-		b.ammo -= 1
-		bolts.append({"p": b.exit, "at": e, "pic": "bolt", "damage": BOLT_DAMAGE, "speed": BOLT_SPEED})
+	if e and b.ammo >= b.shot():
+		b.ammo -= b.shot()
+		bolts.append({"p": b.exit, "at": e, "pic": "bolt", "damage": BOLT_DAMAGE * b.power(), "by": b, "speed": BOLT_SPEED})
 
 
 func _move_bolts(dt: float) -> void:
@@ -707,7 +768,7 @@ func _move_bolts(dt: float) -> void:
 		b["p"] = b["p"].move_toward(goal, b["speed"] * dt)
 		if b["p"].distance_to(goal) < 0.05:
 			if b["at"].hp > 0.0:
-				_hit(b["at"], b["damage"])
+				_hit(b["at"], b["damage"], "", b.get("by"))
 		else:
 			left.append(b)
 	bolts = left
@@ -827,12 +888,16 @@ func draw_hatch(on: CanvasItem, s: float, open: bool, tint: Color) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": pools.duplicate(true),
+	var wet := pools.map(func(p: Dictionary):
+		var q := p.duplicate()
+		q["by"] = world.buildings.find(p.get("by"))
+		return q)
+	return {"rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit])}
 
 
 func restore(d: Dictionary) -> void:
-	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand"]:
+	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand", "rank"]:
 		set(k, d.get(k, get(k)))
 	wave = d["wave"]
 	timer = d["timer"]
@@ -840,6 +905,9 @@ func restore(d: Dictionary) -> void:
 	queue = d["queue"]
 	loot = d["loot"]
 	pools = d.get("pools", [])
+	for p: Dictionary in pools:
+		var n: int = p.get("by", -1)
+		p["by"] = world.buildings[n] if n >= 0 else null
 	for a: Array in d.get("guards", []):
 		var g := Guard.new()
 		g.s = a[0]
@@ -851,6 +919,7 @@ func restore(d: Dictionary) -> void:
 		e.s = a[1]
 		e.hp = a[2]
 		e.max_hp = a[3]
+		e.strength = e.max_hp / Elf.KINDS[e.kind]["hp"]
 		e.siege = a[4]
 		e.pit = a[5] if a.size() > 5 else 0.0
 		elves.append(e)

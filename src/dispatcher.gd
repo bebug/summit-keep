@@ -21,9 +21,12 @@ static func run(world: World, game: Node, dwarves: Array, res: Dictionary) -> vo
 		if not b.built and b.builder == null:
 			tasks.get_or_add(b.work_spot(), []).append(b)
 			sites += 1
+		elif b.built and b.works and b.works.builder == null and not game.flooded(b):
+			tasks.get_or_add(b.work_spot(), []).append(b.works)
+			sites += 1
 	for b in world.buildings:
 		# only full baskets, a trip for a single stone wastes the way
-		if b.refill and Building.AMMO.has(b.type) and b.ammo_room() >= b.basket() and b.supplier == null and res[Building.AMMO[b.type]["res"]] >= b.basket():
+		if b.refill and Building.AMMO.has(b.type) and b.supplier == null and b.ammo_room() >= game.load_for(b) and res[Building.AMMO[b.type]["res"]] >= game.load_for(b):
 			tasks.get_or_add(b.work_spot(), []).append(b)
 			sites += 1
 		elif b.refill and b.slack() and b.builder == null:
@@ -37,8 +40,8 @@ static func run(world: World, game: Node, dwarves: Array, res: Dictionary) -> vo
 			tasks.get_or_add(b.work_spot(), []).append(["in", b, ERRAND_BONUS if b.stock == 0 else 0.0])
 			errands += 1
 		var pile := Building.weight(b.out)
-		if pile > 0 and b.porter == null and (pile >= ERRAND_LOAD or b.worker == null or not game.site_ready(b)):
-			tasks.get_or_add(b.work_spot(), []).append(["out", b, ERRAND_BONUS if pile >= Building.OUT_CAP * 0.6 else 0.0])
+		if pile > 0 and b.porter == null and (pile >= ERRAND_LOAD * mini(game.carry(), b.times()) or b.worker == null or not game.site_ready(b)):
+			tasks.get_or_add(b.work_spot(), []).append(["out", b, ERRAND_BONUS if pile >= b.out_cap() * 0.6 else 0.0])
 			errands += 1
 	sites += errands
 	var keep: Building = world.keep_site

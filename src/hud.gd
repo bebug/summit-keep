@@ -45,6 +45,7 @@ var place_label: Label
 var work_panel: PanelContainer
 var work_label: Label
 var work_btn: Button
+var up_btn: Button
 
 
 static func icon(name: String) -> Texture2D:
@@ -220,7 +221,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 		row.add_child(b)
 	row.add_child(VSeparator.new())
 	keep_btn = _build_button(row, "")
-	keep_btn.pressed.connect(main.order_keep)
+	keep_btn.pressed.connect(func(): if main.keep_level < Building.KEEP.size(): main.order_keep() else: main.reinforce())
 	rows.add_child(HSeparator.new())
 	tree = BuildTree.new()
 	rows.add_child(tree)
@@ -344,13 +345,13 @@ func _refresh_goal() -> void:
 	for k: String in goal_labels:
 		var need: int = next["wave"] if k == "wave" else next["cost"][k]
 		var have: int = main.raid.beaten() if k == "wave" else main.res[k]
-		goal_labels[k].text = ("Beat wave %d" % need) if k == "wave" else "%d/%d" % [mini(have, need), need]
+		goal_labels[k].text = ("Beat wave %d" % need) if k == "wave" else "%s/%s" % [Num.short(mini(have, need)), Num.short(need)]
 		goal_labels[k].add_theme_color_override("font_color", BuildTree.GOOD if have >= need else INK)
 
 
 func _refresh_defence() -> void:
 	var raid: Raid = main.raid
-	hp_label.text = "Keep %d/%d" % [ceili(raid.keep_hp), raid.max_hp()]
+	hp_label.text = "Keep %s/%s" % [Num.short(ceilf(raid.keep_hp)), Num.short(raid.max_hp())]
 	hp_label.tooltip_text = "Humans live in the keep: %d archers and %d guards.\nThey fight elves who come close. Each expansion brings more." % [raid.archer_count(), raid.guard_count()]
 	repair_btn.visible = raid.keep_hp < raid.max_hp()
 	repair_btn.disabled = not main.can_repair()
@@ -409,6 +410,8 @@ func _add_work_panel(col: VBoxContainer) -> void:
 	box.add_child(work_label)
 	work_btn = _build_button(box, "")
 	work_btn.pressed.connect(_on_work_btn)
+	up_btn = _build_button(box, "")
+	up_btn.pressed.connect(func(): main.order_levels(main.selected, 10 if Input.is_key_pressed(KEY_SHIFT) else 1))
 	refill_btn = _build_button(box, "")
 	refill_btn.tooltip_text = "Whether dwarves bring ammunition here or wind up the trapdoor.\nSwitch it off to save goods or work for something else."
 	refill_btn.pressed.connect(func(): main.selected.refill = not main.selected.refill)
@@ -441,6 +444,9 @@ func _refresh_work_panel() -> void:
 	if b == null:
 		return
 	work_btn.visible = b.needs_worker()
+	up_btn.visible = b.can_upgrade()
+	if up_btn.visible:
+		_refresh_up_btn(b)
 	refill_btn.visible = b.built and Building.DEFENCE.has(b.type)
 	var what := "Wind up" if b.type == "trapdoor" else "Refill"
 	refill_btn.text = what + (": on" if b.refill else ": off")
@@ -454,12 +460,32 @@ func _refresh_work_panel() -> void:
 	var who := "No workers needed"
 	if not b.built:
 		who = "Under construction"
-	elif b.spent:
-		who = "The vein is empty"
 	elif b.needs_worker():
 		who = "Worker: " + (b.worker.dname if b.worker else "none")
 	work_label.text = b.title() + "\n" + who
 	work_btn.text = "Send away" if b.worker else "Assign\nnearest dwarf"
+
+
+func _refresh_up_btn(b: Building) -> void:
+	var next := b.level + b.ordered + 1
+	var cost := Building.upgrade_cost(b.type, next - 1)
+	up_btn.text = "Level %d  [U]\n%s" % [next, main.cost_text(cost)]
+	up_btn.disabled = not main.can_upgrade(b)
+	var tip := ""
+	if Building.DEFENCE.has(b.type):
+		tip = "Damage x%s instead of x%s" % [Num.short(Num.grow(Building.POWER, next)) if next > 8 else "%.1f" % Num.grow(Building.POWER, next), Num.short(b.power()) if b.level > 8 else "%.1f" % b.power()]
+	elif b.type == "storage":
+		tip = "Holds %s of each good instead of %s" % [Num.short(main.STORAGE_CAP * Num.grow(Building.ROOMIER, next)), Num.short(main.STORAGE_CAP * Num.grow(Building.ROOMIER, b.level))]
+	else:
+		tip = "Turns over %s times the goods of level 1, now %s" % [Num.short(Num.times(next)), Num.short(b.times())]
+	if b.type == "brewery":
+		tip += "\nIf it is the best brewery, every dwarf carries up to %s, now %s" % [Num.short(Dwarf.CARRY * Num.times(next)), Num.short(Dwarf.CARRY * main.carry())]
+	for k: String in cost:
+		if cost[k] > main.stock_limit(k):
+			tip += "\nThe storages are too small for %s %s. Upgrade one." % [Num.short(cost[k]), RES_LABEL[k].to_lower()]
+	if b.ordered > 0:
+		tip += "\n%d ordered, a dwarf does the work." % b.ordered
+	up_btn.tooltip_text = tip + "\nHold Shift to order up to 10 levels."
 
 
 func _build_button(row: Container, text: String) -> Button:
@@ -498,7 +524,9 @@ func _refresh_build_row() -> void:
 	keep_btn.icon = Art.tex("keep" if level == 1 else "keep_%d" % level)
 	keep_btn.disabled = not main.can_order_keep()
 	if level >= Building.KEEP.size():
-		keep_btn.text = "Keep\ncompleted"
+		keep_btn.disabled = not main.can_reinforce()
+		keep_btn.text = "Reinforce keep\n" + (main.cost_text(main.reinforce_cost()) if main.world.keep_site == null else "dwarves are at work")
+		keep_btn.tooltip_text = "%s more health for the keep and more damage for its archers and guards.\nCan be done again and again. Now: level %d" % ["40 %", main.raid.rank + 1]
 	elif main.world.keep_site and main.world.keep_site.type == "keep":
 		keep_btn.text = "%s\nunder construction" % Building.KEEP[level]["name"]
 	else:
@@ -524,9 +552,9 @@ func show_speed(s: float) -> void:
 
 func refresh(res: Dictionary, st: String, inf: String) -> void:
 	for k in res_labels:
-		res_labels[k].text = "%s %d" % [RES_LABEL[k], res[k]]
+		res_labels[k].text = "%s %s" % [RES_LABEL[k], Num.short(res[k])]
 		res_labels[k].add_theme_color_override("font_color", FULL if res[k] >= main.cap() else INK)
-		res_labels[k].get_parent().tooltip_text = "%d of %d. Storages raise the limit.%s" % [res[k], main.cap(), RES_TIP.get(k, "")]
+		res_labels[k].get_parent().tooltip_text = "%s of %s. Storages raise the limit.%s" % [Num.short(res[k]), Num.short(main.cap()), RES_TIP.get(k, "")]
 	status.text = st
 	info.text = flash_text if Time.get_ticks_msec() < flash_t else inf
 	_refresh_work_panel()

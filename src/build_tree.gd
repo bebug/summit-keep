@@ -116,7 +116,7 @@ func _supply(good: String) -> float:
 	var n := 0.0
 	for b: Building in main.world.buildings:
 		if b.built and b.worker and (b.type != "mine" or World.ORE_KEY[b.kind] == good):
-			n += rate_out(b.type, good)
+			n += rate_out(b.type, good) * b.times()
 	return n
 
 
@@ -124,7 +124,7 @@ func _use(good: String) -> float:
 	var n := 0.0
 	for b: Building in main.world.buildings:
 		if b.built and b.worker:
-			n += rate_in(b.type, good)
+			n += rate_in(b.type, good) * b.times()
 	return n
 
 

@@ -122,3 +122,12 @@ static func terrain_array() -> Texture2DArray:
 	var arr := Texture2DArray.new()
 	arr.create_from_images(images)
 	return arr
+
+
+## Text in the world. Written large and drawn small, so that it stays sharp when the view is close.
+static func put_text(on: CanvasItem, at: Vector2, text: String, col: Color, size: int) -> void:
+	var font := ThemeDB.fallback_font
+	on.draw_set_transform(at, 0.0, Vector2(0.25, 0.25))
+	on.draw_string_outline(font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size * 4, 14, Color(0.10, 0.06, 0.05, col.a))
+	on.draw_string(font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size * 4, col)
+	on.draw_set_transform(Vector2.ZERO)

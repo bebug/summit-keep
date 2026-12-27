@@ -29,18 +29,9 @@ const PICK_NAME := ["Stone pick", "Iron pick", "Steel pick", "Crystal pick"]
 const ORE_NAME := ["", "Coal", "Iron ore", "Gold", "Crystal", "Sulphur"]
 const ORE_KEY := ["", "coal", "iron_ore", "gold", "crystal", "sulphur"]
 
-## Walking surface of the elves, x = column, value = first solid row under the path.
-const PROFILE := [
-	Vector2i(0, 128), Vector2i(22, 122), Vector2i(40, 110), Vector2i(54, 107),
-	Vector2i(54, 95), Vector2i(72, 91), Vector2i(90, 80), Vector2i(102, 78),
-	Vector2i(102, 64), Vector2i(116, 60), Vector2i(136, 50), Vector2i(146, 48),
-	Vector2i(146, 37), Vector2i(164, 27), Vector2i(176, 15), Vector2i(182, 12),
-	Vector2i(188, 13), Vector2i(194, 26), Vector2i(204, 46), Vector2i(220, 60),
-	Vector2i(240, 66)]
-const CAVE_X0 := 114
-const CAVE_X1 := 138
 const CAVE_H := 4
 const CAVE_WALL := 8  ## only in the data texture: rock wall behind the open cave
+const SEAL := 3  ## thickness of the crust below and beside everything
 const KEEP_HALF := 3  ## level ground on each side of the keep, in cells
 
 ## Tunnel fittings (bit flags). A ladder lets dwarves move between its cell and the one above.
@@ -65,8 +56,6 @@ const BEAM_TIME := 1.2
 ## Veins: large deposits that show only on the back wall of a dug tunnel. Index = ore kind.
 const VEIN_ROCK := [[], [LIME, GRANITE], [LIME, GRANITE], [GRANITE, BASALT, DEEP], [BASALT, DEEP], [GRANITE, BASALT]]
 const VEIN_COUNT := [0, 12, 12, 12, 8, 9]
-const RICH_FACTOR := 4  ## saved games without it are from the time of small veins
-const VEIN_RICH := [0, 56, 48, 32, 16, 48]  ## units per cell
 const VEIN_TIER := [0, 0, 0, 1, 2, 1]  ## the first vein of a kind can be reached with this pick
 const VEIN_GAP := 9
 const MINE_CELLS := 2  ## a mine must cover at least this many vein cells
@@ -110,7 +99,6 @@ var falls := {}  ## cell index -> strength of the water falling through, for the
 var cores := []  ## while generating: middle and kinds of the blocks that may hold a vein
 var ore := PackedByteArray()
 var vein := PackedByteArray()  ## ore kind of the deposit in this cell
-var rich := PackedByteArray()  ## units left in it
 var mark := PackedByteArray()  ## dig order; on a tunnel cell: order for a wooden floor
 var seen := PackedByteArray()
 var fit := PackedByteArray()
@@ -128,7 +116,10 @@ var keep_site: Building  ## expansion of the keep in progress, worked on from th
 var occupied := {}  ## cell -> Building
 var floor_row := PackedInt32Array()
 var top_row := PackedInt32Array()
+var outline: Array[Vector2i] = []  ## only while generating, see _shape
 var peak_x := 182
+var cave_x0 := 114
+var cave_x1 := 138
 var keep_cell := Vector2i.ZERO
 var hall := Rect2i(176, 17, 12, 3)  ## under the summit, see peak_x
 var img: Image
@@ -163,27 +154,133 @@ func is_solid(t: int) -> bool:
 	return t >= MANTLE and t <= DEEP
 
 
+## Draws the outline of a new mountain: `outline` is the walking surface of the elves, x = column,
+## y = first solid row under the path. Two points in one column make a wall to climb.
+## Up to two lower peaks stand in the way of the elves, and up to two behind the keep.
+func _shape(seed_: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 17 + 3
+	peak_x = rng.randi_range(152, 204)
+	var peak_y := rng.randi_range(12, 16)
+	var foot := Vector2i(0, rng.randi_range(122, 128))
+	var shoulder := Vector2i(peak_x - 18, peak_y + 15)
+	outline = [foot]
+	var legs := 5
+	var fronts := rng.randi_range(0, 2)
+	var peak_legs := [1, 2, 3]
+	peak_legs.remove_at(rng.randi_range(0, 2))
+	if fronts == 1:
+		peak_legs = [peak_legs[rng.randi_range(0, 1)]]
+	elif fronts == 0:
+		peak_legs = []
+	# a leg with a peak is long, but gains little height in the end
+	var wide_of := range(legs).map(func(k: int): return 1.45 if peak_legs.has(k + 1) else 1.0)
+	var high_of := range(legs).map(func(k: int): return rng.randf_range(0.3, 0.6) if peak_legs.has(k + 1) else rng.randf_range(0.8, 1.2))
+	var add := func(a: float, b: float) -> float: return a + b
+	var u := Vector2.ZERO
+	for k in range(1, legs + 1):
+		u += Vector2(wide_of[k - 1] / wide_of.reduce(add), high_of[k - 1] / high_of.reduce(add))
+		var to := Vector2i(roundi(lerpf(foot.x, shoulder.x, u.x)), roundi(lerpf(foot.y, shoulder.y, u.y)))
+		if peak_legs.has(k):
+			var top := Vector2i(to.x - rng.randi_range(14, 19), maxi(to.y - rng.randi_range(13, 24), peak_y + 14))
+			_climb(top, rng)
+			outline.append(top + Vector2i(3, 0))
+			_drop_to(to, rng)
+		else:
+			_climb(to, rng)
+	outline.append_array([Vector2i(peak_x - 6, peak_y + 3), Vector2i(peak_x, peak_y), Vector2i(peak_x + 6, peak_y + 1), Vector2i(peak_x + 12, peak_y + 14)])
+	_place_cave(rng)
+	# nobody walks behind the keep, so the peaks there may be steep
+	var x := peak_x + 12
+	var backs := 0 if W - x < 34 else (rng.randi_range(0, 1) if W - x < 58 else rng.randi_range(1, 2))
+	for k in backs:
+		var wide := (W - x) / (backs - k)
+		var dip := Vector2i(x + wide * rng.randi_range(28, 36) / 100, peak_y + rng.randi_range(30, 48) + k * 8)
+		var top := Vector2i(x + wide * rng.randi_range(62, 72) / 100, maxi(dip.y - rng.randi_range(16, 28), peak_y + 9 + k * 6))
+		outline.append(dip)
+		outline.append(Vector2i((dip.x * 2 + top.x) / 3, dip.y - (dip.y - top.y) / 5))
+		outline.append(top)
+		outline.append(top + Vector2i(3, 0))
+		x += wide
+	outline.append(Vector2i(W, mini(outline[-1].y + (W - outline[-1].x) * rng.randi_range(8, 16) / 10 + 3, 100)))
+
+
+## The cave needs a stretch of the way that climbs gently and has no wall close by.
+func _place_cave(rng: RandomNumberGenerator) -> void:
+	for wide in range(rng.randi_range(17, 24), 9, -1):
+		var spots := []
+		for x0 in range(30, peak_x - 34 - wide):
+			var fine := true
+			for x in range(x0 - 4, x0 + wide + 7):
+				var step := _profile(x) - _profile(x + 1)
+				if step < 0 or step > 1 or _near_wall(x):
+					fine = false
+					break
+			if fine and _profile(x0) - _profile(x0 + wide) >= wide / 5:
+				spots.append(x0)
+		if not spots.is_empty():
+			cave_x0 = spots[rng.randi_range(0, spots.size() - 1)]
+			cave_x1 = cave_x0 + wide
+			return
+	cave_x0 = -9
+	cave_x1 = -10  # no room for one
+
+
+## A slope, a ledge, a wall if there is much to climb, and the rest of the slope.
+func _climb(to: Vector2i, rng: RandomNumberGenerator) -> void:
+	var from: Vector2i = outline[-1]
+	var way := Vector2(to - from)
+	if -way.y > maxf(way.x, 26.0):  # too much for one wall
+		_climb(from + Vector2i((way * Vector2(0.5, rng.randf_range(0.4, 0.6))).round()), rng)
+		_climb(to, rng)
+		return
+	var wall := clampf(-way.y - way.x * rng.randf_range(0.30, 0.5), 0.0, 15.0)
+	if wall < 7.0:
+		wall = 0.0
+	var rest := -way.y - wall
+	var a := Vector2i(from.x + roundi(way.x * rng.randf_range(0.34, 0.46)), from.y - roundi(rest * 0.6))
+	var b := Vector2i(from.x + roundi(way.x * rng.randf_range(0.70, 0.80)), a.y - roundi(rest * 0.08))
+	outline.append(a)
+	outline.append(b)
+	if wall > 0.0:
+		outline.append(b - Vector2i(0, roundi(wall)))
+	outline.append(to)
+
+
+## Down the back of a peak, with a wall where it is steep.
+func _drop_to(to: Vector2i, rng: RandomNumberGenerator) -> void:
+	var from: Vector2i = outline[-1]
+	var fall := to.y - from.y
+	if fall > 9 and rng.randf() < 0.6:
+		var x := from.x + maxi((to.x - from.x) / 2, 2)
+		var part := mini(fall / 2, 7)
+		outline.append(Vector2i(x, from.y + (fall - part) / 2))
+		outline.append(Vector2i(x, from.y + (fall - part) / 2 + part))
+	outline.append(to)
+
+
 func _profile(x: int) -> int:
-	for k in range(PROFILE.size() - 1):
-		var a: Vector2i = PROFILE[k]
-		var b: Vector2i = PROFILE[k + 1]
+	for k in range(outline.size() - 1):
+		var a := outline[k]
+		var b := outline[k + 1]
 		if b.x > a.x and x >= a.x and x < b.x:
 			return int(round(lerpf(a.y, b.y, float(x - a.x) / float(b.x - a.x))))
-	return PROFILE[PROFILE.size() - 1].y
+	return outline[-1].y
 
 
 func _near_wall(x: int) -> bool:
-	for k in range(PROFILE.size() - 1):
-		if PROFILE[k].x == PROFILE[k + 1].x and absi(PROFILE[k].x - x) < 3:
+	for k in range(outline.size() - 1):
+		if outline[k].x == outline[k + 1].x and absi(outline[k].x - x) < 3:
 			return true
 	return false
 
 
 func in_cave(x: int, y: int) -> bool:
-	return x >= CAVE_X0 and x <= CAVE_X1 and y >= floor_row[x] - CAVE_H and y < floor_row[x]
+	return x >= cave_x0 and x <= cave_x1 and y >= floor_row[x] - CAVE_H and y < floor_row[x]
 
 
 func generate(seed_: int) -> void:
+	_shape(seed_)
 	var n_bump := FastNoiseLite.new()
 	n_bump.seed = seed_
 	n_bump.frequency = 0.08
@@ -207,14 +304,12 @@ func generate(seed_: int) -> void:
 	cell.resize(W * H)
 	ore.resize(W * H)
 	vein.resize(W * H)
-	rich.resize(W * H)
 	mark.resize(W * H)
 	seen.resize(W * H)
 	fit.resize(W * H)
 	cell.fill(AIR)
 	ore.fill(0)
 	vein.fill(0)
-	rich.fill(0)
 	mark.fill(0)
 	seen.fill(0)
 	fit.fill(0)
@@ -222,17 +317,18 @@ func generate(seed_: int) -> void:
 	top_row.resize(W)
 	for x in W:
 		var f := _profile(x)
-		if x > 3 and x < peak_x - 4 and not _near_wall(x) and (x < CAVE_X0 - 2 or x > CAVE_X1 + 2):
+		if x > 3 and x < peak_x - 4 and not _near_wall(x) and (x < cave_x0 - 2 or x > cave_x1 + 2):
 			f += int(round(n_bump.get_noise_1d(x * 2.0) * 1.3))
 		floor_row[x] = f
 		top_row[x] = f
-		if x >= CAVE_X0 and x <= CAVE_X1:
+		if x >= cave_x0 and x <= cave_x1:
 			# thin lip at the entrance, thickest past the middle
-			var u := float(x - CAVE_X0) / (CAVE_X1 - CAVE_X0)
+			var u := float(x - cave_x0) / (cave_x1 - cave_x0)
 			var roof := 3.0 + 5.0 * sin(PI * 0.75 * u)
 			top_row[x] = f - CAVE_H - int(round(roof + n_bump.get_noise_1d(x * 3.0 + 50.0)))
 
 	_level_summit()
+	hall.position = Vector2i(peak_x - hall.size.x / 2, floor_row[peak_x] + 5)
 
 	for y in H:
 		for x in W:
@@ -286,7 +382,7 @@ func generate(seed_: int) -> void:
 	for i in W * H:
 		if not is_solid(cell[i]):
 			continue
-		var over_cave: bool = i % W >= CAVE_X0 and i % W <= CAVE_X1 and i / W < floor_row[i % W]
+		var over_cave: bool = i % W >= cave_x0 and i % W <= cave_x1 and i / W < floor_row[i % W]
 		if dist[i] <= 2 or over_cave:
 			cell[i] = MANTLE
 			ore[i] = 0
@@ -294,6 +390,7 @@ func generate(seed_: int) -> void:
 		elif dist[i] <= 5 + int(n_strata.get_noise_1d((i % W) * 4.0) * 1.5) and i / W < 90:
 			cell[i] = SOIL
 			ore[i] = 0
+	_seal()
 
 	_place_blocks(seed_)
 	_build_backdrop()
@@ -424,7 +521,6 @@ func _add_vein(c: Vector2i, kind: int, rng: RandomNumberGenerator, centres: Arra
 				if rng.randf() > 0.38 or not VEIN_ROCK[kind].has(cell[i]) or vein[i] > 0:
 					continue
 			vein[i] = kind
-			rich[i] = VEIN_RICH[kind] + rng.randi_range(-1, 2) * RICH_FACTOR
 	for k in 5:
 		var a := rng.randf() * TAU
 		var p := c + Vector2i((Vector2.from_angle(a) * rng.randf_range(3.5, 5.0)).round())
@@ -639,33 +735,15 @@ func _drop(from: int, amount: float) -> float:
 	return amount
 
 
-## Uncovered deposit inside the rectangle: ore kind, cells and units left.
+## Uncovered deposit inside the rectangle: ore kind and cells.
 func vein_in(r: Rect2i) -> Dictionary:
-	var out := {"kind": 0, "cells": 0, "left": 0}
+	var out := {"kind": 0, "cells": 0}
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			if get_c(x, y) == TUNNEL and vein[idx(x, y)] > 0:
 				out["kind"] = vein[idx(x, y)]
 				out["cells"] += 1
-				out["left"] += rich[idx(x, y)]
 	return out
-
-
-## Takes up to `n` units out of the vein. Empty cells turn into plain wall.
-func mine_vein(r: Rect2i, n: int) -> int:
-	var got := 0
-	for y in range(r.position.y, r.end.y):
-		for x in range(r.position.x, r.end.x):
-			var i := idx(x, y)
-			if got >= n or vein[i] == 0 or cell[i] != TUNNEL:
-				continue
-			var part := mini(n - got, rich[i])
-			got += part
-			rich[i] -= part
-			if rich[i] == 0:
-				vein[i] = 0
-				_px(x, y)
-	return got
 
 
 ## True if this freshly dug cell is the first visible one of its vein.
@@ -698,19 +776,36 @@ func _ensure_ore(tier: int, rock: int, kind: int, want: int, seed_: int) -> void
 ## Rock wall behind the cave and behind the gap up to the next climbing wall.
 ## It ties the cave roof to the mountain; the path in front stays open.
 func _build_backdrop() -> void:
-	var end := CAVE_X1 + 1
-	while end < W - 1 and floor_row[end] > floor_row[CAVE_X1] - CAVE_H:
+	if cave_x1 < 0:
+		return
+	var end := cave_x1 + 1
+	while end < W - 1 and floor_row[end] > floor_row[cave_x1] - CAVE_H:
 		end += 1
-	for x in range(CAVE_X0, end):
+	for x in range(cave_x0, end):
 		var top := floor_row[x] - CAVE_H
-		var dark := clampf(minf(x - CAVE_X0, CAVE_X1 - x) / 6.0, 0.0, 1.0)
-		if x > CAVE_X1:
-			var u := float(x - CAVE_X1) / (end - CAVE_X1)
-			top = int(round(lerpf(top_row[CAVE_X1], floor_row[end], u)))
+		var dark := clampf(minf(x - cave_x0, cave_x1 - x) / 6.0, 0.0, 1.0)
+		if x > cave_x1:
+			var u := float(x - cave_x1) / (end - cave_x1)
+			top = int(round(lerpf(top_row[cave_x1], maxi(floor_row[end], top_row[cave_x1] - 2), u)))
 			dark = 0.0
 		for y in range(top, floor_row[x]):
 			if cell[idx(x, y)] == AIR:
 				backdrop[Vector2i(x, y)] = dark
+
+
+## Crust below the mountain and at the sides of the map, as hard as the one outside.
+func _seal() -> void:
+	for x in W:
+		# the wobble keeps it from looking like a ruler
+		var low := H - SEAL - (1 if hash([x / 3, peak_x]) % 2 == 0 else 0) - (1 if hash([x / 7, peak_x]) % 3 == 0 else 0)
+		for y in H:
+			var i := idx(x, y)
+			var side := mini(x, W - 1 - x) + (1 if hash([y / 4, peak_x]) % 2 == 0 else 0)
+			if (y >= low or side < SEAL) and cell[i] >= MANTLE and cell[i] <= DEEP:
+				cell[i] = MANTLE
+				ore[i] = 0
+				mark[i] = 0
+				seen[i] = 1
 
 
 ## Flat ground under the keep; the shoulders drop at most one cell per column.
@@ -949,6 +1044,11 @@ func place(type: String, r: Rect2i) -> Building:
 	return b
 
 
+## True if a dwarf may still work on this: a building, the keep, or an upgrade.
+func has_site(b: Building) -> bool:
+	return buildings.has(b) or b == keep_site or (b.target != null and b.target.works == b and buildings.has(b.target))
+
+
 func remove_building(b: Building) -> void:
 	buildings.erase(b)
 	for c in occupied.keys():
@@ -1088,11 +1188,11 @@ func flush() -> void:
 		light_dirty = false
 
 
-const SAVED := ["cell", "ore", "vein", "rich", "mark", "seen", "fit", "floor_row", "top_row"]
+const SAVED := ["cell", "ore", "vein", "mark", "seen", "fit", "floor_row", "top_row", "peak_x", "cave_x0", "cave_x1", "hall"]
 
 
 func to_save() -> Dictionary:
-	var d := {"rich_factor": RICH_FACTOR, "lamps": lamps.duplicate(), "buildings": buildings.map(func(b: Building): return b.to_save()),
+	var d := {"lamps": lamps.duplicate(), "buildings": buildings.map(func(b: Building): return b.to_save()),
 		"pockets": pockets.duplicate(true), "water": water.duplicate()}
 	for k: String in SAVED:
 		d[k] = get(k)
@@ -1102,10 +1202,8 @@ func to_save() -> Dictionary:
 ## Counterpart to generate(): builds the world from a saved game.
 func restore(d: Dictionary) -> void:
 	for k: String in SAVED:
-		set(k, d[k])
-	if not d.has("rich_factor"):
-		for i in W * H:
-			rich[i] = mini(rich[i] * RICH_FACTOR, 255)
+		set(k, d.get(k, get(k)))
+	_seal()
 	if not vein.has(ORE_SULPHUR):  # saved before there was any
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(floor_row)

@@ -9,7 +9,7 @@ const CLIMB_FACTOR := 0.6
 const WADE := 0.5  ## in deep water
 const STEP_TIME := 1.0 / SPEED
 const CLIMB_TIME := STEP_TIME / CLIMB_FACTOR
-const CARRY := 8  ## units that fit into the basket
+const CARRY := 8  ## units that fit into the basket, more with a better brewery, see carry() in main.gd
 const BUILD_TIME := 0.35  ## seconds to put up one ladder or plank
 
 const PATIENCE := 2.5  ## seconds a worker waits for a carrier before going themselves
@@ -200,7 +200,7 @@ func _job_valid() -> bool:
 	if delivering:
 		return world.buildings.has(supply)
 	if site:
-		return world.buildings.has(site) or site == world.keep_site
+		return world.has_site(site)
 	return job >= 0 and world.marked.has(job)
 
 
@@ -278,6 +278,10 @@ func _tend_home() -> void:
 	elif cellp != home.work_spot():
 		if _go(home.work_spot()):
 			site = home
+	elif home.works and home.works.builder == null and not game.flooded(home):
+		site = home.works
+		site.builder = self
+		_start_work()
 	elif game.site_ready(home):
 		patience = 0.0
 		site = home
@@ -287,7 +291,7 @@ func _tend_home() -> void:
 		if patience < PATIENCE:
 			return
 		patience = 0.0
-		if Building.weight(home.out) >= Building.OUT_CAP:
+		if Building.weight(home.out) >= home.out_cap():
 			if home.porter == null:
 				_take_goods(home)
 		elif game.wants_goods(home):
@@ -392,7 +396,7 @@ func _bring_to(b: Building) -> void:
 ## Fills the basket at a workplace and carries it to a storage.
 func _take_goods(b: Building) -> void:
 	for k: String in b.out.keys():
-		var n := mini(b.out[k], (CARRY - load_size()) / Building.WEIGHT.get(k, 1))
+		var n := mini(b.out[k], maxi(CARRY * game.carry() - load_size(), 0) / Building.WEIGHT.get(k, 1))
 		if n > 0:
 			put_in_pack({k: n})
 			b.out[k] -= n

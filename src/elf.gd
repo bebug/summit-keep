@@ -29,11 +29,15 @@ var hurt := 0.0  ## flashes after a hit
 var anim := 0.0
 var pit := 0.0  ## seconds until they climb out of a trapdoor
 var leap := 0.0  ## seconds left in the air
+var strength := 1.0  ## factor on health and loot
+var untold := 0.0  ## damage not shown yet
+var tell_t := 0.0
 var held := false  ## a guard of the keep stands in the way
 
 
-func _init(k: String, strength := 1.0) -> void:
+func _init(k: String, strong := 1.0) -> void:
 	kind = k
+	strength = strong
 	max_hp = KINDS[k]["hp"] * strength
 	hp = max_hp
 	pace = randf_range(0.92, 1.08)

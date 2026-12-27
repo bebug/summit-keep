@@ -4,7 +4,7 @@ extends RefCounted
 
 const TYPES := {
 	"storage": {"name": "Storage", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 5.0,
-		"tip": "Raises the limit of every resource by 60."},
+		"tip": "Raises the limit of every resource by 60, and by more with each level."},
 	"house": {"name": "House", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 8.0,
 		"tip": "Three beds. A new dwarf moves in for 8 food."},
 	"quarry": {"name": "Quarry", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 6.0,
@@ -14,9 +14,9 @@ const TYPES := {
 	"kitchen": {"name": "Kitchen", "size": Vector2i(3, 2), "cost": {"stone": 20, "iron": 1}, "time": 8.0,
 		"tip": "An assigned dwarf cooks 2 food over 1 coal into 3 warm meals.\nSmiths, mechanics, powder makers and diggers in basalt need them to work at full speed."},
 	"brewery": {"name": "Brewery", "size": Vector2i(3, 2), "cost": {"beams": 6, "blocks": 4, "iron": 2}, "time": 10.0,
-		"tip": "An assigned dwarf brews 2 food and 1 wood into 2 beer.\nA dwarf who has beer with a warm meal is quicker, and only then digs deep stone at full speed."},
+		"tip": "An assigned dwarf brews 2 food and 1 wood into 2 beer.\nA dwarf who has beer with a warm meal is quicker, and only then digs deep stone at full speed.\nEach level of the best brewery lets every dwarf carry more."},
 	"mine": {"name": "Mine", "size": Vector2i(3, 2), "cost": {"stone": 15}, "time": 8.0,
-		"tip": "Stands on an uncovered vein. An assigned dwarf mines it until it is empty."},
+		"tip": "Stands on an uncovered vein. An assigned dwarf mines it, and it never runs out."},
 	"grove": {"name": "Giant mushrooms", "size": Vector2i(3, 3), "cost": {"stone": 15}, "time": 8.0,
 		"tip": "An assigned dwarf grows giant mushrooms and fells 4 wood per harvest."},
 	"sawmill": {"name": "Sawmill", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 8.0,
@@ -48,8 +48,16 @@ const TYPES := {
 	"prism": {"name": "Crystal beam", "size": Vector2i(2, 2), "cost": {"blocks": 4, "gears": 2, "crystal": 3}, "time": 12.0,
 		"tip": "Burns the first elf in sight, up to 12 cells away, armour or not. Lights pitch. Works on its own.\nMust touch the outer crust beside the path. One crystal lasts 6 seconds."},
 	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
+	"upgrade": {"name": "Upgrade", "size": Vector2i(1, 1), "cost": {}, "time": 6.0, "tip": ""},
+	"reinforce": {"name": "Stronger walls", "size": Vector2i(1, 1), "cost": {"blocks": 40, "iron": 20, "gold": 60}, "time": 20.0, "tip": ""},
 	"keep": {"name": "Keep", "size": Vector2i(1, 1), "cost": {}, "time": 30.0, "tip": ""},
 }
+## Upgrades have no end. Every level costs this much more than the one before.
+const DEARER := 1.5
+const NO_UPGRADE := ["house", "repair", "keep", "upgrade", "reinforce"]
+const POWER := 1.4  ## damage of a trap per level
+const HUNGRIER := 1.2  ## ammunition per shot and level
+const ROOMIER := 1.6  ## storage per level; more than DEARER, so that the next level always fits in
 const ORDER := ["storage", "house", "farm", "quarry", "mine", "smelter", "forge"]
 const CRAFT := ["grove", "sawmill", "stonecutter", "workshop", "pitch", "powder"]
 const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor", "spout", "blast", "prism"]
@@ -119,8 +127,13 @@ var exit_s := -1.0  ## where on the elf path it is
 var supplier: Dwarf  ## who is fetching ammunition or input
 var refill := true  ## trap: dwarves bring ammunition
 var bolts_on := false  ## forge: make bolts while no pick is ordered
+var level := 1
+var ordered := 0  ## levels that are paid for
+var works: Building  ## the upgrade in progress
+var target: Building  ## upgrade: what gets better
+var dealt := 0.0  ## trap: damage done in all
+var dealt_wave := 0.0  ## and in this wave
 var beam_at: Elf  ## crystal beam: who it burns right now
-var spent := false  ## mine: the vein is empty
 var builder: Dwarf  ## who is putting it up right now
 var worker: Dwarf  ## who is assigned to run it
 
@@ -131,11 +144,11 @@ func _init(t: String, r: Rect2i) -> void:
 
 
 func title() -> String:
-	return TYPES[type]["name"]
+	return TYPES[type]["name"] + (", level %d" % level if level > 1 else "")
 
 
 func needs_worker() -> bool:
-	return built and WORK_TIME.has(type) and not spent
+	return built and WORK_TIME.has(type)
 
 
 func work_need() -> float:
@@ -144,13 +157,59 @@ func work_need() -> float:
 	return WORK_TIME.get(type, 1.0) if built else TYPES[type]["time"]
 
 
+func can_upgrade() -> bool:
+	return built and not NO_UPGRADE.has(type)
+
+
+## Price of the step from this level to the next.
+static func upgrade_cost(kind_: String, from: int) -> Dictionary:
+	var trap := DEFENCE.has(kind_)
+	var f := Num.grow(DEARER, from)
+	var out := {}
+	for k: String in TYPES[kind_]["cost"]:
+		out[k] = ceili(TYPES[kind_]["cost"][k] * (2.0 if trap else 3.0) * f)
+	if from >= 3 and not out.has("beams"):
+		out["beams"] = ceili(2.0 * f)
+	if from >= 3 and not kind_ in ["storage", "sawmill", "grove"]:
+		out["iron"] = out.get("iron", 0) + ceili(f)
+	if trap and from >= 4:
+		out["gold"] = ceili(2.0 * Num.grow(DEARER, from - 2))
+	return out
+
+
+## Batches a workplace makes at once.
+func times() -> int:
+	return Num.times(level)
+
+
+## Factor on the damage of a trap.
+func power() -> float:
+	return Num.grow(POWER, level)
+
+
+func _use() -> int:
+	return maxi(1, roundi(Num.grow(HUNGRIER, level)))
+
+
+func shot() -> int:
+	return AMMO[type]["shot"] * _use()
+
+
+func ammo_cap() -> int:
+	return AMMO[type]["cap"] * _use()
+
+
+func out_cap() -> int:
+	return OUT_CAP * times()
+
+
 func ammo_room() -> int:
-	return AMMO[type]["cap"] - ammo if built and AMMO.has(type) else 0
+	return ammo_cap() - ammo if built and AMMO.has(type) else 0
 
 
 ## Units of ammunition a dwarf brings at once.
-func basket() -> int:
-	return mini(Dwarf.CARRY / WEIGHT.get(AMMO[type]["res"], 1), AMMO[type]["cap"] / 2)
+func basket(carry := 1) -> int:
+	return mini(Dwarf.CARRY * carry / WEIGHT.get(AMMO[type]["res"], 1), ammo_cap() / 2)
 
 
 ## True if a dwarf has to wind up the trapdoor.
@@ -166,9 +225,9 @@ static func weight(goods: Dictionary) -> int:
 	return n
 
 
-func put_out(goods: Dictionary) -> void:
+func put_out(goods: Dictionary, n := 1) -> void:
 	for k in goods:
-		out[k] = out.get(k, 0) + goods[k]
+		out[k] = out.get(k, 0) + goods[k] * n
 
 
 ## Goods the worker carries away from here.
@@ -188,12 +247,21 @@ func work_spot() -> Vector2i:
 	return Vector2i(rect.position.x + rect.size.x / 2, rect.end.y - 1)
 
 
+## The next level that is paid for becomes a building site at the workplace.
+func start_works() -> void:
+	works = Building.new("upgrade", Rect2i(work_spot(), Vector2i.ONE))
+	works.target = self
+
+
 func to_save() -> Dictionary:
-	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "spent": spent, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
+	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "level": level, "ordered": ordered, "dealt": dealt, "dealt_wave": dealt_wave, "works": works.progress if works else -1.0, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
 
 
 static func from_save(d: Dictionary) -> Building:
 	var b := Building.new(d["type"], d["rect"])
-	for k in ["built", "progress", "stock", "batch", "out", "pick", "picks", "make", "reload", "kind", "spent", "ammo", "refill", "bolts_on"]:
+	for k in ["built", "progress", "stock", "batch", "out", "pick", "picks", "make", "reload", "kind", "level", "ordered", "dealt", "dealt_wave", "ammo", "refill", "bolts_on"]:
 		b.set(k, d.get(k, b.get(k)))
+	if b.ordered > 0:
+		b.start_works()
+		b.works.progress = maxf(d["works"], 0.0)
 	return b

@@ -7,6 +7,7 @@ var main: Node
 var world: World
 var chips: Array = []
 var pops: Array = []
+var hits: Array = []  ## damage numbers, small and short
 var t := 0.0
 
 
@@ -21,6 +22,10 @@ func _process(dt: float) -> void:
 		p["p"] = p["p"] + Vector2(0.0, -22.0 * dt * minf(1.4 / maxf(p["l"], 0.1), 1.0))
 		p["l"] = p["l"] - dt
 	pops = pops.filter(func(p): return p.l > 0.0)
+	for p in hits:
+		p["p"] = p["p"] + Vector2(0.0, -20.0 * dt)
+		p["l"] = p["l"] - dt
+	hits = hits.filter(func(p): return p.l > 0.0)
 	queue_redraw()
 
 
@@ -31,6 +36,11 @@ func add_chips(pos: Vector2, rock: int, n: int) -> void:
 
 func add_pop(pos: Vector2, text: String, col: Color, secs := 1.4) -> void:
 	pops.append({"p": pos, "t": text, "c": col, "l": secs})
+
+
+func add_damage(pos: Vector2, n: float) -> void:
+	if hits.size() < 40:
+		hits.append({"p": pos, "t": Num.short(n), "l": 0.8})
 
 
 func _draw_keep() -> void:
@@ -94,8 +104,9 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2(h) * cs, Vector2(cs, cs)), Color(1, 1, 1, 0.55), false, 1.5)
 	for c in chips:
 		draw_rect(Rect2(c.p, Vector2(c.s, c.s)), c.c)
-	var font := ThemeDB.fallback_font
+	for p in hits:
+		var a := clampf(p.l * 2.5, 0.0, 1.0)
+		Art.put_text(self, p.p, p.t, Color(1.0, 0.86, 0.45, a), 10)
 	for p in pops:
 		var a := clampf(p.l, 0.0, 1.0)
-		draw_string_outline(font, p.p, p.t, HORIZONTAL_ALIGNMENT_CENTER, -1, 12, 4, Color(0.1, 0.07, 0.05, a))
-		draw_string(font, p.p, p.t, HORIZONTAL_ALIGNMENT_CENTER, -1, 12, Color(p.c, a))
+		Art.put_text(self, p.p, p.t, Color(p.c, a), 12)
