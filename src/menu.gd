@@ -6,7 +6,6 @@ var main: Node
 var box: VBoxContainer
 var title: Label
 var note: Label
-var speed_before := 1.0
 
 
 func setup(m: Node, theme: Theme) -> void:
@@ -40,8 +39,6 @@ func setup(m: Node, theme: Theme) -> void:
 
 
 func _open(head: String, text: String) -> void:
-	if not visible:
-		speed_before = main.speed
 	main.set_speed(0.0)
 	visible = true
 	title.text = head
@@ -55,7 +52,7 @@ func _open(head: String, text: String) -> void:
 
 func close() -> void:
 	visible = false
-	main.set_speed(speed_before if speed_before > 0.0 else 1.0)
+	main.set_speed(main.last_speed)
 
 
 func _button(text: String, on_click: Callable) -> void:

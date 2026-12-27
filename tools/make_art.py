@@ -389,6 +389,31 @@ def b_farm(rng):
     return s.finish(rng, 0.85, rough=0.25)
 
 
+def b_copper_smelter(rng):
+    """Round copper furnace with green patina, copper ingots and green ore."""
+    s = building()
+    copper = rgb("c8743a")
+    niche(s, 27, 22, rgb("241f22"))
+    s.add(s.poly([(-2.6, -20), (2.6, -20), (1.9, -33), (-1.9, -33)]), copper * 0.85, bevel=1.1)
+    s.add(s.box(-3.2, -33.4, 6.4, 1.8, 0.5), copper, bevel=0.7)
+    s.add(s.ellipse(0, -13.5, 12.6, 9.0), copper, bevel=2.6, shadow=1.2)
+    s.tone(s.ellipse(-6, -18, 6, 3.2), rgb("3fae8a"), 0.55, 4)
+    s.tone(s.ellipse(8.5, -12, 3.5, 4.5), rgb("3fae8a"), 0.45, 4)
+    s.add(s.box(-12.4, -13.6, 24.8, 1.5, 0.5), rgb("8a4a26"), bevel=0.6)
+    for x in (-10, -5, 5, 10):
+        s.add(s.circle(x, -12.9, 0.6), GOLD, bevel=0.4)
+    s.add(s.ellipse(0, -5.6, 8.0, 5.6), rgb("341a1c"), bevel=0.8, amount=0.3)
+    s.tone(s.ellipse(0, -5, 7, 4), rgb("c8481e"), 0.45, 6)
+    s.add(s.poly([(-12, 0), (12, 0), (9.6, -4.2), (-9.6, -4.2)]), STONE_D, bevel=1.4)
+    for k in range(5):
+        s.add(s.circle(-5.6 + k * 2.8, -4.8 - (k % 2) * 0.8, 1.6), rgb("3a2c34"), bevel=1.2)
+    for x, y, w in [(18.6, -2.8, 7.4), (19.8, -5.6, 5.4)]:
+        s.add(s.poly([(x, y + 2.8), (x + w, y + 2.8), (x + w - 1, y), (x + 1, y)]), rgb("e08a4a"), bevel=1.1, shadow=0.7)
+    for x, y, r in [(-23.4, -1.8, 2.2), (-19.8, -1.5, 1.8), (-21.6, -4.4, 1.8)]:
+        s.add(s.circle(x, y, r), rgb("2fa07c"), bevel=1.1, shadow=0.6)
+    return s.finish(rng, 0.8, rough=0.25)
+
+
 def b_smelter(rng):
     s = building()
     s.add(s.poly([(-3.6, -19), (4.2, -19), (2.9, -32), (-1.8, -32)]), DARK, bevel=1, amount=0)
@@ -1527,6 +1552,18 @@ def d_hat_stonecutter(rng):
     s = dwarf()
     s.add(s.poly([(-4.0, -12.6), (4.8, -12.6), (4.2, -17.6), (-3.4, -17.6)]) - 0.2, rgb("ece8e0"), bevel=1.2, shadow=0.5)
     s.add(s.box(-4.3, -14.0, 9.4, 1.6, 0.4), rgb("c8d4e0"), bevel=0.5)
+    return s.finish(rng, 0.3, rough=0.1)
+
+
+def d_hat_copper_smelter(rng):
+    """Green hood with copper goggles."""
+    s = dwarf()
+    s.add(s.poly([(-4.6, -8.4), (-4.8, -13.2), (-1.0, -11.8), (-1.4, -8.6)]) - 0.2, rgb("276b56"), bevel=1.2)
+    dome(s, rgb("33856a"), 3.6)
+    s.add(s.box(-4.2, -14.4, 9.0, 1.0, 0.3), rgb("3a2a2a"), bevel=0.4)
+    for x in (1.0, 4.0):
+        s.add(s.circle(x, -14.0, 1.5), rgb("e08a4a"), bevel=0.7, shadow=0.3)
+        s.add(s.circle(x, -14.0, 0.95), rgb("bfe8d8"), bevel=0.6)
     return s.finish(rng, 0.3, rough=0.1)
 
 

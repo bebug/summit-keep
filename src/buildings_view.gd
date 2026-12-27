@@ -4,10 +4,10 @@ extends Node2D
 const INK := Color(0.16, 0.10, 0.12)
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
-const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "steam": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "kitchen": "frame_room", "brewery": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "steelworks": "frame_room", "coppersmith": "frame_room", "forge": "frame_room"}
+const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "steam": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "kitchen": "frame_room", "brewery": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "copper_smelter": "frame_smelter", "steelworks": "frame_room", "coppersmith": "frame_room", "forge": "frame_room"}
 
 ## Workplaces with an open fire, and the cell it burns in.
-const FIRE := {"forge": Vector2i(0, 1), "smelter": Vector2i(1, 1), "kitchen": Vector2i(1, 1), "steelworks": Vector2i(0, 1), "pitch": Vector2i(1, 1)}
+const FIRE := {"forge": Vector2i(0, 1), "smelter": Vector2i(1, 1), "copper_smelter": Vector2i(1, 1), "kitchen": Vector2i(1, 1), "steelworks": Vector2i(0, 1), "pitch": Vector2i(1, 1)}
 
 var main: Node
 var world: World
@@ -231,7 +231,7 @@ func _life(type: String, b: Building) -> void:
 				for k in 2:
 					var u := fmod(t * 0.35 + k * 0.5, 1.0)
 					Art.put(self, "smoke", Vector2(-8.5 + sin(t + k * 2.0) * 1.5, -20.0 - u * 8.0), Color(1, 1, 1, 0.4 * (1.0 - u)), 0.3 + u * 0.4)
-		"smelter":
+		"smelter", "copper_smelter":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(0, -8), 30.0, Color(1.0, 0.5, 0.18, 0.55))
 				for x in [-5.0, 5.0, 0.0]:

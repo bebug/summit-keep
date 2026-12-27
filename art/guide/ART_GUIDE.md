@@ -45,7 +45,7 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 
 | File | Size | What |
 |---|---|---|
-| storage, house, smelter, forge, sawmill, stonecutter, workshop, quarry, pitch, powder, kitchen, brewery, steelworks, coppersmith | 448 x 320 | Finished rooms, fires out. Flames, smoke and glow come from the game |
+| storage, house, smelter, copper_smelter, forge, sawmill, stonecutter, workshop, quarry, pitch, powder, kitchen, brewery, steelworks, coppersmith | 448 x 320 | Finished rooms, fires out. Flames, smoke and glow come from the game |
 | farm | 576 x 320 | Empty beds, mushrooms are placed by the game |
 | grove | 448 x 448 | Cave for giant mushrooms with chopping block, mushrooms are placed by the game |
 | giant | 288 x 480 | Fully grown giant mushroom, the game scales it from the foot of the stem |
@@ -87,7 +87,7 @@ Stacking order, back to front: leg_back, leg_front, load, basket, tunic, apron, 
 | tunic, sleeve, beard | **Paint in light grey**, every dwarf gets their own colours |
 | head | Bare head, a hat always covers its top |
 | hat_digger | **Paint the metal in light grey**, tinted by the pick: leather, iron, steel, crystal |
-| hat_mine, hat_quarry, hat_farm, hat_grove, hat_sawmill, hat_stonecutter, hat_smelter, hat_forge, hat_workshop, hat_thrower, hat_pitch, hat_powder, hat_kitchen, hat_brewery, hat_steelworks, hat_coppersmith | One per profession, named after the workplace. Must be recognisable at 32 px |
+| hat_mine, hat_quarry, hat_farm, hat_grove, hat_sawmill, hat_stonecutter, hat_smelter, hat_copper_smelter, hat_forge, hat_workshop, hat_thrower, hat_pitch, hat_powder, hat_kitchen, hat_brewery, hat_steelworks, hat_coppersmith | One per profession, named after the workplace. Must be recognisable at 32 px |
 | apron | Over the tunic. **Paint in light grey**, tinted by the profession |
 | pickaxe_0, pickaxe, pickaxe_2, pickaxe_3 | Stone, iron, steel and crystal pick |
 | axe, hoe, saw, tongs, wrench, ladle, mug | Other tools, held at x 309, y 246 |

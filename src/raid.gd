@@ -326,7 +326,7 @@ func _process(dt: float) -> void:
 				_pour(b)
 		elif b.type == "blast" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return e.pit <= 0.0 and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT):
 				_blow_up(b)
 		elif b.type == "steam" and b.built:
 			_run_steam(b, dt)
@@ -573,6 +573,7 @@ func _elf_below(b: Building, way: float) -> bool:
 
 
 ## Opens under the first elf who steps on it. Others may follow while it is open.
+## Who sits in it is held fast, and everything else still hits them.
 func _run_trapdoor(b: Building) -> void:
 	if b.ammo == 0 and b.reload <= 0.0:
 		return
@@ -630,7 +631,7 @@ func _run_pitch(dt: float) -> void:
 		p["t"] -= dt
 		if p["fire"]:
 			for e in elves:
-				if e.s <= p["from"] and e.s >= p["to"] and e.pit <= 0.0:
+				if e.s <= p["from"] and e.s >= p["to"]:
 					_burn(e, FIRE_DAMAGE * p.get("power", 1.0) * dt, "fire", p.get("by"))
 	pools = pools.filter(func(p): return p["t"] > 0.0)
 
@@ -643,7 +644,7 @@ func _blow_up(b: Building) -> void:
 	main.spawn_chips(c * World.CELL + Vector2(0, -8), World.MANTLE, 14)
 	for e in elves:
 		var way := at(e.s).distance_to(c)
-		if way < BLAST_REACH and e.pit <= 0.0:
+		if way < BLAST_REACH:
 			_hit(e, BLAST_DAMAGE * b.power() * clampf(remap(way, 1.5, BLAST_REACH, 1.0, 0.4), 0.4, 1.0), "blast", b)
 	_light(c, BLAST_REACH)
 
@@ -654,13 +655,13 @@ func steaming(b: Building) -> bool:
 
 func _run_steam(b: Building, dt: float) -> void:
 	b.reload -= dt
-	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return e.pit <= 0.0 and at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT):
+	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT):
 		b.ammo -= b.shot()
 		b.reload = STEAM_RELOAD
 	if steaming(b):
 		var c := at(b.exit_s)
 		for e in elves:
-			if e.pit <= 0.0 and at(e.s).distance_to(c) < STEAM_REACH:
+			if at(e.s).distance_to(c) < STEAM_REACH:
 				_burn(e, STEAM_DAMAGE * b.power() * dt, "steam", b)
 
 
@@ -716,7 +717,7 @@ func _move_rocks(dt: float) -> void:
 		r["s"] -= r["v"] * dt
 		r["spin"] -= r["v"] * dt * (1.3 if big else 2.5)
 		for e in elves:
-			if e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and (big or r["hits"].size() < 2) and not r["hits"].has(e) and e.pit <= 0.0:
+			if e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and (big or r["hits"].size() < 2) and not r["hits"].has(e):
 				if Elf.KINDS[e.kind].has("leaps"):
 					_jump(e)
 					continue
@@ -758,7 +759,7 @@ func target(b: Building, reach := BOLT_RANGE) -> Elf:
 	var eye := at(b.exit_s) - Vector2(0, 1.6)  # in front of the opening, clear of the slope
 	var best: Elf = null
 	for e in elves:
-		if e.hp > 0.0 and e.pit <= 0.0 and (best == null or e.s > best.s) and _sees(eye, at(e.s) - Vector2(0, 1.1), reach):
+		if e.hp > 0.0 and (best == null or e.s > best.s) and _sees(eye, at(e.s) - Vector2(0, 1.1), reach):
 			best = e
 	return best
 

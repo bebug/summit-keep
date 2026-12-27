@@ -72,7 +72,8 @@ Each mission caps the tech level.
 | Mushroom farm | 4x2 | 15 | 4 food per harvest |
 | Quarry | 3x2 | 10 | 2 stone per batch, never runs out. Needs solid rock below |
 | Mine | 3x2 | 15 | Stands on an uncovered vein and never runs out |
-| Smelter | 3x2 | 25 | 2 iron ore or 2 copper ore + 1 coal = 1 iron or 1 copper |
+| Iron smelter | 3x2 | 25 | 2 iron ore + 1 coal = 1 iron |
+| Copper smelter | 3x2 | 25 | 2 copper ore + 1 coal = 1 copper |
 | Forge | 3x2 | 20 | Makes iron, steel and crystal picks, one per order and dwarf |
 
 - Every task goes to the dwarf who can be there first by walking distance; construction comes before digging.
@@ -126,7 +127,7 @@ Each mission caps the tech level.
 | Trap | Cost | Ammunition | Effect |
 |---|---|---|---|
 | Rolling boulder | 10 stone, 4 beams, 1 gear | 1 boulder per shot, holds 4 | Rolls up to 34 cells down the path and hits every elf on its way for 24. Only at the top of a long slope |
-| Trapdoor | 6 beams, 2 gears | none, a dwarf winds it up again | Stays open for 4 seconds; elves who step on it take 40 damage and lose 3 seconds. Only right below a level part of the path |
+| Trapdoor | 6 beams, 2 gears | none, a dwarf winds it up again | Stays open for 4 seconds; elves who step on it take 40 damage and are held for 3 seconds, while all other traps still hit them. Only right below a level part of the path |
 
 - The forge still makes bolts from iron and coal, for the time before the workshop. The workshop gets more out of the iron.
 - Saved games from before M3b load and get 10 beams.
@@ -202,7 +203,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Coppersmith | 20 stone, 4 beams | 2 copper = 2 pipes |
 | Steam vent (trap) | 4 blocks, 4 pipes | 2 coal per shot, holds 12. Scalds every elf within 3 cells for 3 seconds, 9 damage per second, armour or not |
 
-- **Uses.** Steel: steel and crystal picks, Golden keep, Summit Keep and its reinforcement, crystal beam, traps from level 6 on. Copper becomes pipes: steam vent and pitch spout. The smelter makes both metals, whichever is scarcer; copper stops at 16 to save coal.
+- **Uses.** Steel: steel and crystal picks, Golden keep, Summit Keep and its reinforcement, crystal beam, traps from level 6 on. Copper becomes pipes: steam vent and pitch spout. Each metal has its own smelter; copper stops at 16 to save coal. In older saved games a smelter becomes the iron smelter, or the copper smelter if it was set to copper only.
 - **Plans.** At the start the clan can only build rockfall and bolt thrower. The plans for the other six traps hang in old halls: rolling boulder and trapdoor in limestone, steam vent and pitch spout in granite, blast chamber and crystal beam in basalt (`Building.PLANS`). Every layer has more halls than it needs or just as many, about ten in all; deeper ones make up for plans that were missed above. After a wave the guards of the keep tell of one, in rock the picks can dig, unless another known one is still waiting. A scroll marks known halls with a plan on the map; an arrow at the edge of the screen points to those out of sight.
 - Older saved games load. They know every plan, and copper and wolfram ore are added to undug granite.
 
@@ -218,9 +219,9 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
-| Right or middle drag, WASD, arrows | Pan. Rock without a tunnel can be seen half a screen far to the left, right and below |
+| Right or middle drag, WASD, arrows | Pan. At every zoom, at most 20 cells beyond the tunnels can be seen to the left, right and below (`FAR_SIGHT`) |
 | Mouse wheel | Zoom; the more is dug, the further out |
-| Space, 1, 2, 3 | Pause, speed 1x / 2x / 4x |
+| Space, 1, 2, 3 | Pause and go on at the speed before, speed 1x / 2x / 4x |
 
 ## Project layout
 

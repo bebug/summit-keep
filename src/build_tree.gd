@@ -12,8 +12,8 @@ const TRAPS := 4  ## column
 ## Place of each building: column and row.
 const PLACE := {
 	"quarry": Vector2(0, 0), "grove": Vector2(0, 1.7), "mine": Vector2(0, 4.05),
-	"stonecutter": Vector2(1, 0), "sawmill": Vector2(1, 1.15), "pitch": Vector2(1, 2.3), "smelter": Vector2(1, 3.45), "powder": Vector2(1, 4.6),
-	"workshop": Vector2(2, 1.15), "steelworks": Vector2(2, 2.9), "coppersmith": Vector2(2, 4.3),
+	"stonecutter": Vector2(1, 0), "sawmill": Vector2(1, 1.1), "pitch": Vector2(1, 2.2), "smelter": Vector2(1, 3.3), "copper_smelter": Vector2(1, 4.4), "powder": Vector2(1, 5.5),
+	"workshop": Vector2(2, 1.15), "steelworks": Vector2(2, 2.9), "coppersmith": Vector2(2, 4.4),
 	"forge": Vector2(3, 2.4),
 	"rockfall": Vector2(4, 0), "roller": Vector2(4, 0.89), "trapdoor": Vector2(4, 1.78), "thrower": Vector2(4, 2.67),
 	"spout": Vector2(4, 3.56), "steam": Vector2(4, 4.45), "blast": Vector2(4, 5.34), "prism": Vector2(4, 6.23)}

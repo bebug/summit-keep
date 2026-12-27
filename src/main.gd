@@ -16,7 +16,7 @@ const DWARF_FOOD := 8
 const KEEP_CAP := 30
 const KEEP_BEDS := 2
 const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on screen never hide the keep
-const FAR_SIGHT := 60  ## cells beside the tunnels that fit on the screen at most, see _min_zoom
+const FAR_SIGHT := 20  ## cells beyond the tunnels that can be seen to the left, to the right and below
 const FUSE := 3.0
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
@@ -65,6 +65,7 @@ var hover := Vector2i(-1, -1)
 var panning := false
 var mouse_at := Vector2.ZERO
 var speed := 1.0
+var last_speed := 1.0  ## to go on with after a pause
 var args := {}
 var frame := 0
 var shot_done := false
@@ -308,6 +309,8 @@ func set_mode(m: String) -> void:
 
 func set_speed(s: float) -> void:
 	speed = s
+	if s > 0.0:
+		last_speed = s
 	Engine.time_scale = s
 	if hud:
 		hud.show_speed(s)
@@ -364,11 +367,7 @@ func _pay(cost: Dictionary) -> void:
 
 
 static func cost_text(cost: Dictionary) -> String:
-	var parts := []
-	for k in cost:
-		var word: String = Hud.RES_LABEL[k].to_lower()
-		parts.append("%s %s" % [Num.short(cost[k]), word.trim_suffix("s") if cost[k] == 1 else word])
-	return ", ".join(parts)
+	return Hud.cost_text(cost)
 
 
 ## The mouse points at the middle of the building's floor row.
@@ -1054,20 +1053,21 @@ func _lay_floor() -> void:
 		set_mode("dig")
 
 
-## The view never leaves the mountain. Above the keep there is some extra sky.
+## What can be seen at all: the tunnels with a strip around them, and the sky above.
+## It widens as the colony digs and never leaves the mountain.
 func _view_area() -> Rect2:
-	return Rect2(0, -SKY_ABOVE, World.W * World.CELL, World.H * World.CELL + SKY_ABOVE)
+	var all := Rect2(0, -SKY_ABOVE, World.W * World.CELL, World.H * World.CELL + SKY_ABOVE)
+	if args.has("cam"):
+		return all
+	var near := world.dug.grow(FAR_SIGHT)
+	var top := -SKY_ABOVE
+	return all.intersection(Rect2(near.position.x * World.CELL, top, near.size.x * World.CELL, near.end.y * World.CELL - top))
 
 
-## All tunnels and a strip around them fill the screen. So the view widens as the colony grows.
+## The screen never shows more than the view area, neither in width nor in height.
 func _min_zoom() -> float:
-	var vp := get_viewport_rect().size
-	var r := vp / _view_area().size
-	var least := maxf(r.x, r.y)
-	if not args.has("cam"):
-		var wide := maxf(world.dug.size.x, world.dug.size.y * vp.x / vp.y) + FAR_SIGHT
-		least = maxf(least, vp.x / (wide * World.CELL))
-	return least
+	var r := get_viewport_rect().size / _view_area().size
+	return maxf(r.x, r.y)
 
 
 ## What the screen shows of the world.
@@ -1076,13 +1076,8 @@ func view_rect() -> Rect2:
 	return Rect2(cam.position - size * 0.5, size)
 
 
-## The middle of the screen stays above the tunnels: rock without a tunnel is never seen
-## further than half a screen to the left, to the right and below.
 func _keep_view_inside() -> void:
 	cam.zoom = Vector2.ONE * maxf(cam.zoom.x, _min_zoom())
-	if not args.has("cam"):
-		var dug := Rect2(world.dug.position * World.CELL, world.dug.size * World.CELL)
-		cam.position = cam.position.clamp(Vector2(dug.position.x, -SKY_ABOVE), dug.end)
 	var area := _view_area()
 	var half := get_viewport_rect().size * 0.5 / cam.zoom.x
 	cam.position = cam.position.clamp(area.position + half, area.end - half)
@@ -1161,7 +1156,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F5:
 				hud.flash("Game saved" if save_game() else "Could not save the game")
 			KEY_SPACE:
-				set_speed(1.0 if speed == 0.0 else 0.0)
+				set_speed(last_speed if speed == 0.0 else 0.0)
 			KEY_1:
 				set_speed(1.0)
 			KEY_2:

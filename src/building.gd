@@ -29,8 +29,10 @@ const TYPES := {
 		"tip": "An assigned dwarf boils 2 wood over 1 coal into 2 pitch."},
 	"powder": {"name": "Powder mill", "size": Vector2i(3, 2), "cost": {"beams": 4, "blocks": 4}, "time": 10.0,
 		"tip": "An assigned dwarf grinds 2 sulphur and 1 coal into 2 powder."},
-	"smelter": {"name": "Smelter", "size": Vector2i(3, 2), "cost": {"stone": 25}, "time": 10.0,
-		"tip": "An assigned dwarf turns 2 iron ore or 2 copper ore and 1 coal into 1 iron or 1 copper."},
+	"smelter": {"name": "Iron smelter", "size": Vector2i(3, 2), "cost": {"stone": 25}, "time": 10.0,
+		"tip": "An assigned dwarf turns 2 iron ore and 1 coal into 1 iron."},
+	"copper_smelter": {"name": "Copper smelter", "size": Vector2i(3, 2), "cost": {"stone": 25}, "time": 10.0,
+		"tip": "An assigned dwarf turns 2 copper ore and 1 coal into 1 copper.\nCopper ore lies in the granite."},
 	"steelworks": {"name": "Steelworks", "size": Vector2i(3, 2), "cost": {"blocks": 6, "iron": 4}, "time": 12.0,
 		"tip": "An assigned dwarf melts 2 iron and 1 wolfram ore over 1 coal into 1 steel.\nWolfram ore lies in the granite. Always leaves 10 iron in the storage."},
 	"coppersmith": {"name": "Coppersmith", "size": Vector2i(3, 2), "cost": {"stone": 20, "beams": 4}, "time": 10.0,
@@ -78,7 +80,8 @@ const REPAIR_HP := 25.0
 
 ## Workplaces that turn goods into others. The worker fetches the input from a storage.
 const RECIPES := {
-	"smelter": [{"in": {"iron_ore": 2, "coal": 1}, "out": {"iron": 1}}, {"in": {"copper_ore": 2, "coal": 1}, "out": {"copper": 1}}],
+	"smelter": [{"in": {"iron_ore": 2, "coal": 1}, "out": {"iron": 1}}],
+	"copper_smelter": [{"in": {"copper_ore": 2, "coal": 1}, "out": {"copper": 1}}],
 	"steelworks": [{"in": {"iron": 2, "wolfram": 1, "coal": 1}, "out": {"steel": 1}}],
 	"coppersmith": [{"in": {"copper": 2}, "out": {"pipes": 2}}],
 	"sawmill": [{"in": {"wood": 2}, "out": {"beams": 2}}],
@@ -101,7 +104,7 @@ const FARE := {"forge": 2, "steelworks": 2, "workshop": 2, "powder": 2}
 const WEIGHT := {"boulders": 2}
 ## Seconds per batch. Buildings listed here need an assigned dwarf. Together with the recipes
 ## these give the balance of the build tree: about two suppliers for each consumer.
-const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "steelworks": 10.0, "coppersmith": 10.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
+const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "copper_smelter": 5.0, "steelworks": 10.0, "coppersmith": 10.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
 	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0, "pitch": 5.0, "powder": 5.0, "kitchen": 15.0, "brewery": 15.0}
 const TRIP := 3  ## batches a dwarf brings at once
 const OUT_CAP := 16  ## work stops when so many goods lie at the workplace
@@ -267,10 +270,23 @@ func to_save() -> Dictionary:
 	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "level": level, "ordered": ordered, "dealt": dealt, "dealt_wave": dealt_wave, "works": works.progress if works else -1.0, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
 
 
+## Older saved games had one smelter for both metals.
+func _split_smelter() -> void:
+	if make == 1:
+		type = "copper_smelter"
+	elif batch == 1 and stock > 0:
+		put_out({"copper_ore": 2, "coal": 1}, stock)
+		stock = 0
+	batch = 0
+	make = -1
+
+
 static func from_save(d: Dictionary) -> Building:
 	var b := Building.new(d["type"], d["rect"])
 	for k in ["built", "progress", "stock", "batch", "out", "pick", "picks", "make", "reload", "kind", "level", "ordered", "dealt", "dealt_wave", "ammo", "refill", "bolts_on"]:
 		b.set(k, d.get(k, b.get(k)))
+	if b.type == "smelter":
+		b._split_smelter()
 	if b.ordered > 0:
 		b.start_works()
 		b.works.progress = maxf(d["works"], 0.0)

@@ -9,7 +9,7 @@ const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "copper_ore", "wolfram"
 const RES_COLUMNS := 8
 const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts",
 	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder", "meals": "Meals", "beer": "Beer", "copper_ore": "Copper ore", "wolfram": "Wolfram", "copper": "Copper", "steel": "Steel", "pipes": "Pipes"}
-const RES_TIP := {"copper_ore": "\nOnly in the granite. The smelter makes copper of it, for pipes.", "wolfram": "\nOnly in the granite. The steelworks need it.", "steel": "\nFor steel and crystal picks, the keep and strong traps.",
+const RES_TIP := {"copper_ore": "\nOnly in the granite. The copper smelter makes copper of it, for pipes.", "wolfram": "\nOnly in the granite. The steelworks need it.", "steel": "\nFor steel and crystal picks, the keep and strong traps.",
 	"food": "\nHungry dwarves eat it raw. A new dwarf moves in when enough is left.", "meals": "\nWarm meals from the kitchen. Smiths, mechanics, powder makers and\ndiggers in basalt work at half speed without them.", "beer": "\nGoes with a warm meal. Makes dwarves 15 % quicker and is needed\nto dig deep stone at full speed."}
 const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35),
 	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25), "sulphur": Color(0.80, 0.82, 0.22), "pitch": Color(0.24, 0.18, 0.26), "powder": Color(0.77, 0.23, 0.19), "meals": Color(0.90, 0.60, 0.30), "beer": Color(0.95, 0.80, 0.42), "copper_ore": Color(0.20, 0.62, 0.48), "wolfram": Color(0.52, 0.44, 0.68), "copper": Color(0.86, 0.48, 0.26), "steel": Color(0.36, 0.52, 0.80), "pipes": Color(0.92, 0.58, 0.36)}
@@ -17,11 +17,11 @@ const FULL := Color(0.72, 0.26, 0.06)  ## no room for more
 
 var main: Node
 var theme: Theme
-var keep_btn: Button
+var keep_btn: PriceButton
 var wave_label: Label
 var hp_label: Label
 var horn_btn: Button
-var repair_btn: Button
+var repair_btn: PriceButton
 var goal_panel: PanelContainer
 var goal_title: Label
 var goal_row: HBoxContainer
@@ -47,7 +47,16 @@ var place_label: Label
 var work_panel: PanelContainer
 var work_label: Label
 var work_btn: Button
-var up_btn: Button
+var up_btn: PriceButton
+
+
+static func good_text(k: String, n: float) -> String:
+	var word: String = RES_LABEL[k].to_lower()
+	return "%s %s" % [Num.short(n), word.trim_suffix("s") if n == 1 else word]
+
+
+static func cost_text(cost: Dictionary) -> String:
+	return ", ".join(cost.keys().map(func(k: String): return good_text(k, cost[k])))
 
 
 static func icon(name: String) -> Texture2D:
@@ -230,7 +239,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 	tree.setup(main, self)
 	# picks hang below the forge
 	for k in [1, 2, 3]:
-		var b := Button.new()
+		var b := PriceButton.new()
 		b.focus_mode = Control.FOCUS_NONE
 		var head := AtlasTexture.new()  # the head of the pick only
 		head.atlas = Art.tex("dwarf/" + Dwarf.PICK_PIC[k])
@@ -357,6 +366,7 @@ func _refresh_defence() -> void:
 	hp_label.tooltip_text = "Humans live in the keep: %d archers and %d guards.\nThey fight elves who come close. Each expansion brings more." % [raid.archer_count(), raid.guard_count()]
 	repair_btn.visible = raid.keep_hp < raid.max_hp()
 	repair_btn.disabled = not main.can_repair()
+	repair_btn.price("Repair", Building.TYPES["repair"]["cost"], main.res)
 	if raid.calm():
 		var what: Dictionary = Raid.THEMES[raid.next_theme]
 		wave_label.text = "%s\nWave %d in %d:%02d" % [what["name"], raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]
@@ -374,8 +384,8 @@ func _refresh_defence() -> void:
 
 
 ## Button for a building: picture, name and price. Choosing it closes the tree.
-func type_button(type: String) -> Button:
-	var b := Button.new()
+func type_button(type: String) -> PriceButton:
+	var b := PriceButton.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 15)
 	b.icon = Art.tex(type)
@@ -475,7 +485,7 @@ func _refresh_work_panel() -> void:
 func _refresh_up_btn(b: Building) -> void:
 	var next := b.level + b.ordered + 1
 	var cost := Building.upgrade_cost(b.type, next - 1)
-	up_btn.text = "Level %d  [U]\n%s" % [next, main.cost_text(cost)]
+	up_btn.price("Level %d  [U]" % next, cost, main.res)
 	up_btn.disabled = not main.can_upgrade(b)
 	var tip := ""
 	if Building.DEFENCE.has(b.type):
@@ -494,8 +504,8 @@ func _refresh_up_btn(b: Building) -> void:
 	up_btn.tooltip_text = tip + "\nHold Shift to order up to 10 levels."
 
 
-func _build_button(row: Container, text: String) -> Button:
-	var b := Button.new()
+func _build_button(row: Container, text: String) -> PriceButton:
+	var b := PriceButton.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(120, 66)
 	b.add_theme_font_size_override("font_size", 16)
@@ -507,24 +517,25 @@ func _build_button(row: Container, text: String) -> Button:
 func _refresh_build_row() -> void:
 	for type: String in build_btns:
 		if type == "floor":
-			build_btns[type].modulate.a = 1.0 if main.can_afford({"beams": 1}) else 0.6
+			build_btns[type].price("Wood floor", {"beams": 1}, main.res, " per cell")
+			build_btns[type].modulate.a = 1.0 if main.can_afford({"beams": 1}) else 0.8
 			continue
 		var def: Dictionary = Building.TYPES[type]
 		var n: int = main.count_built(type)
 		build_btns[type].icon = Art.tex(type if main.knows(type) else "plan")
 		if not main.knows(type):
-			build_btns[type].text = "%s\nplan is missing" % def["name"]
+			build_btns[type].plain("%s\nplan is missing" % def["name"])
 			build_btns[type].tooltip_text = "The plan for this trap hangs in one of the old halls in the rock.\nLook for old masonry. The guards of the keep know some, too."
 			build_btns[type].disabled = true
 			build_btns[type].modulate.a = 0.75
 			continue
 		build_btns[type].disabled = false
 		build_btns[type].tooltip_text = _type_tip(type)
-		build_btns[type].text = "%s%s\n%s" % [def["name"], "  (%d)" % n if n > 0 else "", main.cost_text(def["cost"])]
-		build_btns[type].modulate.a = 1.0 if main.can_afford(def["cost"]) else 0.6
+		build_btns[type].price(def["name"] + ("  (%d)" % n if n > 0 else ""), def["cost"], main.res)
+		build_btns[type].modulate.a = 1.0 if main.can_afford(def["cost"]) else 0.8
 	for k in 3:
 		var have: int = main.dwarves.filter(func(d: Dwarf): return d.tier >= k + 1).size()
-		pick_btns[k].text = "%s  %d/%d\n%s" % [World.PICK_NAME[k + 1], have, main.dwarves.size(), main.cost_text(Building.PICK_COST[k + 1])]
+		pick_btns[k].price("%s  %d/%d" % [World.PICK_NAME[k + 1], have, main.dwarves.size()], Building.PICK_COST[k + 1], main.res)
 		var on_way: int = main.dwarves.size() - have - main.picks_missing(k + 1)
 		var tip := "Orders one for one dwarf, who digs and mines faster with it. Diggers get theirs first."
 		if on_way > 0:
@@ -540,12 +551,15 @@ func _refresh_build_row() -> void:
 	keep_btn.disabled = not main.can_order_keep()
 	if level >= Building.KEEP.size():
 		keep_btn.disabled = not main.can_reinforce()
-		keep_btn.text = "Reinforce keep\n" + (main.cost_text(main.reinforce_cost()) if main.world.keep_site == null else "dwarves are at work")
+		if main.world.keep_site == null:
+			keep_btn.price("Reinforce keep", main.reinforce_cost(), main.res)
+		else:
+			keep_btn.plain("Reinforce keep\ndwarves are at work")
 		keep_btn.tooltip_text = "%s more health for the keep and more damage for its archers and guards.\nCan be done again and again. Now: level %d" % ["40 %", main.raid.rank + 1]
 	elif main.world.keep_site and main.world.keep_site.type == "keep":
-		keep_btn.text = "%s\nunder construction" % Building.KEEP[level]["name"]
+		keep_btn.plain("%s\nunder construction" % Building.KEEP[level]["name"])
 	else:
-		keep_btn.text = "%s\n%s" % [Building.KEEP[level]["name"], main.cost_text(Building.KEEP[level]["cost"])]
+		keep_btn.price(Building.KEEP[level]["name"], Building.KEEP[level]["cost"], main.res)
 		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nWave %d has to be beaten first. %s" % [main.KEEP_CAP, main.KEEP_BEDS, Building.KEEP[level]["wave"], Building.KEEP[level]["draws"]]
 
 
