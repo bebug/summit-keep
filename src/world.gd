@@ -91,8 +91,9 @@ const SIGN_REACH := 2  ## cells
 const HALL_SIZE := Vector2i(7, 3)
 const GAS_REACH := 3.6
 const WATER_FILL := 2.4  ## per cell of the pocket; one unit fills a cell
-const WATER_STEP := 0.1
-const SEEP := 0.0008  ## lost per step and cell
+const WATER_STEP := 0.05
+const FALL_FADE := 0.08  ## per step
+const SEEP := 0.0004  ## lost per step and cell
 const DEEP_WATER := 0.4  ## slows dwarves and stops work
 const LOOT := [{"gold": 25, "gears": 2}, {"beams": 24, "blocks": 12}, {"bolts": 24, "powder": 8}, {"food": 40, "gold": 10}, {}, {"meals": 20, "beer": 20}]  ## {} is a hermit
 
@@ -102,6 +103,7 @@ var near_pocket := PackedByteArray()  ## number of the pocket + 1, for its cells
 var noticed: Array[int] = []  ## pockets seen for the first time, for the game to tell
 var water := {}  ## cell index -> filling, more than 1 is under pressure
 var water_t := 0.0
+var falls := {}  ## cell index -> strength of the water falling through, for the picture only
 var cores := []  ## while generating: middle and kinds of the blocks that may hold a vein
 var ore := PackedByteArray()
 var vein := PackedByteArray()  ## ore kind of the deposit in this cell
@@ -540,31 +542,34 @@ func depth(c: Vector2i) -> float:
 	return water.get(idx(c.x, c.y), 0.0)
 
 
-## Water falls, spreads to both sides, is pressed upwards, and slowly seeps away.
+## Water falls to the ground at once, spreads to both sides, is pressed upwards, and slowly seeps away.
 func flow(dt: float) -> void:
-	if water.is_empty():
+	if water.is_empty() and falls.is_empty():
 		return
 	water_t = minf(water_t + dt, WATER_STEP * 6.0)
 	while water_t >= WATER_STEP:
 		water_t -= WATER_STEP
+		for i: int in falls.keys():
+			falls[i] -= FALL_FADE
+			if falls[i] <= 0.0:
+				falls.erase(i)
 		var order := water.keys()
 		order.sort()
 		order.reverse()
 		for i: int in order:
 			var v: float = water[i] - SEEP
-			var low := i + W
-			if low < W * H and cell[low] == TUNNEL:
-				var n := minf(v, 1.0 - water.get(low, 0.0))
-				if n > 0.0:
-					water[low] = water.get(low, 0.0) + n
-					v -= n
+			if _room(i + W):
+				water.erase(i)
+				v = _drop(i, v)
 			for side in [-1, 1]:
 				var j: int = i + side
 				if v > 0.02 and cell[j] == TUNNEL:
 					var n: float = (v - water.get(j, 0.0)) * 0.3
 					if n > 0.0:
-						water[j] = water.get(j, 0.0) + n
 						v -= n
+						n = _drop(j, n)
+						if n > 0.0:
+							water[j] = water.get(j, 0.0) + n
 			if v > 1.0 and cell[i - W] == TUNNEL:
 				var n: float = (v - 1.0 - water.get(i - W, 0.0)) * 0.5
 				if n > 0.0:
@@ -574,6 +579,31 @@ func flow(dt: float) -> void:
 				water.erase(i)
 			else:
 				water[i] = v
+
+
+func _room(i: int) -> bool:
+	return i < W * H and cell[i] == TUNNEL and water.get(i, 0.0) < 1.0
+
+
+## Lets water fall from this cell and fills the shaft from the ground up.
+## Returns what finds no room below.
+func _drop(from: int, amount: float) -> float:
+	var low := from
+	while _room(low + W):
+		low += W
+	if low == from:
+		return amount
+	# a single step is no fall, the surface just bends down there
+	if low - from > W and amount > 0.004:
+		var strength := clampf(amount * 6.0, 0.35, 1.0)
+		for i in range(from + W, low + 1, W):
+			falls[i] = maxf(falls.get(i, 0.0), strength)
+	while low > from and amount > 0.0:
+		var n := minf(amount, 1.0 - water.get(low, 0.0))
+		water[low] = water.get(low, 0.0) + n
+		amount -= n
+		low -= W
+	return amount
 
 
 ## Uncovered deposit inside the rectangle: ore kind, cells and units left.

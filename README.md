@@ -156,7 +156,7 @@ Each mission caps the tech level.
 
 ### What M3d contains
 - **Pockets in the rock.** Water, gas and old halls lie hidden in every layer. The rock two cells around them shows it: drops, yellow-green haze or masonry. When the dwarves see such a sign for the first time, they call off the orders there. Dragging leaves the pocket out; a click on a single cell breaks through.
-  - Water floods the tunnels below. Deep water halves the speed of dwarves and stops workplaces. It flows down and seeps away within some minutes, so a drain helps.
+  - Water floods the tunnels below. Deep water halves the speed of dwarves and stops workplaces. It falls to the ground at once, spreads out and seeps away within some minutes, so a drain helps.
   - Gas blows up 3 seconds after the breakthrough. It breaks every rock within 3.6 cells, however hard, knocks dwarves out for 25 seconds and turns buildings back into sites. Rock that carries a building holds.
   - Old halls are ready rooms of 7 x 3 cells with goods left behind, or with a hermit who joins the clan and brings a good pick.
 
@@ -206,7 +206,7 @@ src/elf.gd             One elf, puppet built from painted parts
 src/guard.gd           Humans of the keep: guards and archers
 src/dispatcher.gd      Hands tasks to the nearest dwarf
 src/dwarf.gd           Worker AI, puppet built from painted parts
-src/water_view.gd      Water in the tunnels
+src/water_view.gd      Hands the water in the tunnels to its shader
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
@@ -215,6 +215,8 @@ src/menu.gd            Start, pause, victory and defeat menu
 src/save_game.gd       Reads and writes saved games
 shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark and pocket sign, a=seen)
 shaders/lit.gdshader   Light of lamps and fires on dwarves, buildings and fittings
+shaders/water.gdshader Painted water with the same outline as the rock
+shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)

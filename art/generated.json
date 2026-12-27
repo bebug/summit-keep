@@ -126,6 +126,7 @@
  "terrain/ore.png": "b5b5a68f2803c1e4c52c38fd03cde122af68680b1285835e8094f0e2b64c60ea",
  "terrain/soil.png": "341331a00597cc51c6da18c3e0492c05072948ee742ec777c9b2f2d616ea91de",
  "terrain/tunnel.png": "504008438cb7badb69ecbcf095372c2fd253d8f6fff196159387d13793e5a810",
+ "terrain/water.png": "fa41a23beb51ccdcf26e7b5b19a035eac77d9b305d4611ea11ae8d1e6137bbd4",
  "ui/beams.png": "f65c0c02d1f02bb72b8f3e055659f2e7852b8e64b63565b0df3eb0164284d0f3",
  "ui/beer.png": "4bd2fed5b3f6fc284885c0c7409c3f3d678b6edfe59620918ccef83d34e8bd18",
  "ui/blocks.png": "a1f6472aff34b84c43b76ffbd1280ce418335282f90bdf676ab88e5ccef8b043",

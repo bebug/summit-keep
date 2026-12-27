@@ -136,7 +136,7 @@ func _ready() -> void:
 	else:
 		_restore_colony(saved)
 	var flood := WaterS.new()
-	flood.world = world
+	flood.setup(world, tmat)
 	add_child(flood)
 	_add_buildings_view(true)
 

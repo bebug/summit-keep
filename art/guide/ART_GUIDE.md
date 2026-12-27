@@ -26,6 +26,7 @@ One tile covers 16 x 16 cells and **must repeat seamlessly on all four sides**.
 | tunnel | Back wall of dug tunnels. Keep contrast low, dwarves stand in front of it |
 | cave | Back wall of the open cave |
 | grass | Turf on the crust, only a thin strip is visible |
+| water | Long calm strokes, blue and teal. Drifts slowly in standing water, runs down in falls |
 | ore | Transparent, four quarters of 512 px: coal, iron / gold, crystal. Each covers one cell. The game mirrors them and tints the gold for sulphur |
 
 ## Sky: `art/sky/`

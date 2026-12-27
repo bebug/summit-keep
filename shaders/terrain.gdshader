@@ -3,7 +3,8 @@ render_mode unshaded;
 // Oil-painted terrain: painted tiles per rock type, soft light on the edges, lamp light.
 // Data texture: r = rock type, g = ore, b = dig mark + 2 * sign of a pocket, a = seen.
 
-uniform vec2 grid = vec2(240.0, 140.0);
+#include "res://shaders/rock.gdshaderinc"
+
 uniform float px_per_cell = 16.0;
 uniform sampler2DArray art : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D light_tex : filter_linear, repeat_disable;
@@ -12,43 +13,6 @@ uniform vec2 cam = vec2(120.0, 20.0);  // middle of the screen, in cells
 
 const float DEPTH = 0.045;  // how much slower the back wall of a tunnel moves
 const float DEPTH_MAX = 0.75;  // cells of floor or side wall that can be seen at most
-
-// Integer hash: float hashes tear at lattice borders on GPUs that reorder float math.
-float h21(vec2 p) {
-	uvec2 q = uvec2(ivec2(floor(p * 8.0 + 0.5))) * uvec2(1597334673u, 3812015801u);
-	uint n = (q.x ^ q.y) * 1597334673u;
-	n = (n ^ (n >> 15u)) * 2246822519u;
-	n ^= n >> 13u;
-	return float(n >> 8u) / 16777216.0;
-}
-
-float vn(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x),
-		mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-
-float fbm(vec2 p) {
-	float a = 0.5;
-	float s = 0.0;
-	for (int i = 0; i < 4; i++) {
-		s += a * vn(p);
-		p = p * 2.03 + 3.1;
-		a *= 0.5;
-	}
-	return s;
-}
-
-ivec4 C(sampler2D tx, vec2 c) {
-	ivec2 ic = clamp(ivec2(floor(c)), ivec2(0), ivec2(grid) - 1);
-	return ivec4(round(texelFetch(tx, ic, 0) * 255.0));
-}
-
-bool solid(int t) {
-	return t >= 1 && t <= 6;
-}
 
 // Where the line of sight through p meets the back wall. Seen a little from above.
 vec2 sunk(vec2 p) {
@@ -67,12 +31,6 @@ bool sky_at(sampler2D tx, vec2 c) {
 const int GRASS = 8;
 const int ORE = 9;
 const vec3 VEIN[6] = { vec3(0.0), vec3(0.10, 0.09, 0.13), vec3(0.62, 0.27, 0.13), vec3(0.95, 0.66, 0.16), vec3(0.22, 0.68, 0.80), vec3(0.56, 0.78, 0.12) };
-const float TILE = 16.0;  // cells per painted tile
-
-// Rock types 1..8 use the layers 0..7.
-vec3 painted(sampler2DArray tx, int layer, vec2 p, vec2 dx, vec2 dy) {
-	return textureGrad(tx, vec3(p / TILE, float(layer)), dx / TILE, dy / TILE).rgb;
-}
 
 // Lumps of one ore cell, mirrored at random.
 vec4 lumps(sampler2DArray tx, int kind, vec2 q, vec2 dx, vec2 dy) {
@@ -93,10 +51,9 @@ void fragment() {
 	vec2 p = UV * grid;
 	vec2 px = dFdx(p);
 	vec2 py = dFdy(p);
-	// brush marks fray every outline
-	float dab = dot(painted(art, 0, p * 2.3, px * 2.3, py * 2.3), vec3(0.33)) - 0.5;
-	vec2 w = vec2(fbm(p * 1.1), fbm(p * 1.1 + 17.3)) - 0.5;
-	vec2 q = p + w * 0.36 + dab * 0.16;
+	float dab;
+	vec2 w;
+	vec2 q = frayed(art, p, px, py, dab, w);
 	// bilinear solidity over the 4 nearest cell centres -> smooth outlines instead of stairs
 	vec2 g0 = floor(q - 0.5);
 	vec2 fq = q - 0.5 - g0;

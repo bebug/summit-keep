@@ -135,6 +135,16 @@ def t_grass(rng):
     return oil_tile(rng, ref, 0.6, angle, jitter=0.10)
 
 
+def t_water(rng):
+    """Long, calm strokes along the water. The game lets them drift."""
+    n = noise(rng, SIZE, SIZE, 14, 4, 4)
+    ref = mix(rgb("1d4a6e"), rgb("3f93a8"), smooth(0.28, 0.66, n)[..., None])
+    ref = mix(ref, rgb("a4dcd8"), (smooth(0.66, 0.82, noise(rng, SIZE, SIZE, 26, 7, 3)) * 0.75)[..., None])
+    ref = mix(ref, rgb("1c2c58"), (smooth(0.62, 0.8, noise(rng, SIZE, SIZE, 9, 3, 3)) * 0.6)[..., None]).astype(F)
+    angle = (noise(rng, SIZE, SIZE, 6, 4, 2) - 0.5) * 0.7
+    return oil_tile(rng, ref, 0.8, angle, jitter=0.08)
+
+
 def t_ore(rng):
     """Four ores in quarters: coal, iron / gold, crystal. Each quarter covers one cell."""
     full = np.zeros((SIZE, SIZE, 4), F)

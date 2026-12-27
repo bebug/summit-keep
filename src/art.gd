@@ -5,7 +5,7 @@ extends RefCounted
 
 const DIR := "res://art/sprites/"
 ## Order must match the layer numbers in terrain.gdshader.
-const TERRAIN := ["mantle", "soil", "limestone", "granite", "basalt", "deep", "tunnel", "cave", "grass", "ore"]
+const TERRAIN := ["mantle", "soil", "limestone", "granite", "basalt", "deep", "tunnel", "cave", "grass", "ore", "water"]
 const TERRAIN_SIZE := 1024
 
 const ROOM := Rect2(-28, -36, 56, 40)
