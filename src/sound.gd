@@ -17,9 +17,9 @@ const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "rocks"
 ## Longer or shorter breaks for effects that many cause at once. They keep a busy colony from rattling.
 const GAPS := {"pick_soil": 90, "pick_stone": 90, "pick_hard": 100, "crumble": 110, "hammer_wood": 100, "anvil": 260, "chisel": 200,
 	"saw": 330, "stir": 420, "grind": 430, "ratchet": 300, "drop": 160, "munch": 500, "cheers": 900, "hit": 60, "siege": 520,
-	"clash": 220, "arrow": 80, "puff": 90, "leap": 150, "boom": 200, "deny": 250, "mark": 60, "done": 300, "level": 300, "quench": 2400}
+	"clash": 220, "arrow": 80, "puff": 90, "leap": 150, "boom": 200, "deny": 250, "mark": 60, "done": 300, "level": 300, "quench": 6000}
 ## Louder or softer than the file, in dB.
-const TRIM := {"anvil": -4.0, "chisel": -4.0, "ratchet": -3.0, "drop": -3.0, "munch": -3.0, "pick_hard": -2.0, "arrow": -2.0}
+const TRIM := {"quench": -7.0, "anvil": -4.0, "chisel": -4.0, "ratchet": -3.0, "drop": -3.0, "munch": -3.0, "pick_hard": -2.0, "arrow": -2.0}
 ## What is heard at a workplace whenever the tool comes down.
 const WORK := {"forge": "anvil", "steelworks": "quench", "coppersmith": "anvil", "sawmill": "saw", "stonecutter": "chisel", "quarry": "pick_stone",
 	"mine": "pick_hard", "grove": "chop", "farm": "dig_bed", "kitchen": "stir", "brewery": "stir", "pitch": "stir", "powder": "grind",
@@ -309,11 +309,11 @@ func _look_round() -> void:
 	var still: float = 0.35 if main.speed == 0.0 else 1.0  # paused
 	var fire := 0.0
 	for c in world.fires:
-		fire += _heard(Vector2(c) * World.CELL) ** 2
+		fire = maxf(fire, _heard_labour(Vector2(c) * World.CELL) / LABOUR_LEVEL)
 	for p in raid.pools:
 		if p["fire"]:
-			fire += 2.0 * _heard(raid.at(p["from"]) * World.CELL) ** 2
-	goal["fire"] = minf(sqrt(fire) * 0.4, 0.6) * still
+			fire = maxf(fire, 1.5 * _heard(raid.at(p["from"]) * World.CELL))
+	goal["fire"] = fire * still
 	var wet := 0.0
 	for i: int in world.falls:
 		wet = maxf(wet, world.falls[i] * _heard(Vector2(i % World.W, i / World.W) * World.CELL))

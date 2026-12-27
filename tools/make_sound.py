@@ -677,11 +677,12 @@ def _(r):
     return out
 
 
-@recipe("loop_fire", loop=True, loud=-25)
+@recipe("loop_fire", loop=True, loud=-34)
 def _(r):
-    t = 9.0
-    out = hiss(r, t, 70, 360) * 0.7 + hiss(r, t, 700, 2600) * 0.12
-    for _ in range(150):
+    """Single crackles with silence between them. A bed of noise would hiss all day in the base."""
+    t = 14.0
+    out = empty(t)
+    for _ in range(75):
         f = np.exp(r.uniform(np.log(1200), np.log(6000)))
         put(out, r.uniform(0, t), click(r, 0.03, f * 0.6, f * 1.8, r.uniform(0.001, 0.005)), r.random() ** 3 * 2.4, True)
     return out
