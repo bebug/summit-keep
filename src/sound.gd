@@ -29,8 +29,11 @@ const LABOUR := ["pick_soil", "pick_stone", "pick_hard", "crumble", "hammer_wood
 const LABOUR_LEVEL := 0.35  ## the loudest blow
 const LABOUR_WAY := 20.0  ## cells from the middle of the screen until nothing is left
 const LABOUR_VARY := 0.13  ## pitch
-const DRIP := [5.0, 16.0]  ## seconds between two drops of water, where nothing goes on
-const LOOPS := ["wind", "cave", "fire", "water", "steam", "beam"]
+const DRIP := [4.0, 11.0]  ## seconds between two drops of water, where nothing goes on
+const DRIP_WAY := 11.0  ## cells around the middle of the screen without workplace or work
+const WIND := 0.3  ## at its loudest, right on a peak
+const WIND_WAY := 14.0  ## cells to the side of a peak until it is still
+const LOOPS := ["wind", "fire", "water", "steam", "beam"]
 
 static var takes := {}  ## name -> streams, kept when a new mountain starts
 static var levels := {}  ## bus -> 0 to 1, what the player has set
@@ -45,7 +48,9 @@ var next := {}  ## name -> time from which it may sound again, in ms
 var look_t := 0.0
 var drip: AudioStreamPlayer
 var drip_t := 6.0
-var noise_at := -99999  ## when any effect was last heard, in ms
+var noise_at := -99999  ## when any effect was last clearly heard, in ms
+var under := 0.0  ## part of the screen that lies under ground
+var peaks: Array[Vector2i] = []
 
 
 func setup(m: Node) -> void:
@@ -158,7 +163,6 @@ func _may(name: String) -> bool:
 	var now := Time.get_ticks_msec()
 	if not takes.has(name) or now < next.get(name, 0):
 		return false
-	noise_at = now
 	next[name] = now + int(GAPS.get(name, GAP) * randf_range(0.7, 1.8))  # an even gap would sound like a beat
 	return true
 
@@ -194,6 +198,8 @@ func at(name: String, pos: Vector2, gain := 1.0) -> void:
 			p.pitch_scale = 1.0 + randf_range(-1.0, 1.0) * (LABOUR_VARY if labour else VARY)
 			p.volume_db = linear_to_db(gain) + TRIM.get(name, 0.0)
 			p.play()
+			if gain > 0.03:
+				noise_at = Time.get_ticks_msec()
 			return
 
 
@@ -207,6 +213,7 @@ func ui(name: String, gain := 1.0) -> void:
 	if _may(name):
 		var play := flat.get_stream_playback() as AudioStreamPlaybackPolyphonic
 		if play:
+			noise_at = Time.get_ticks_msec()
 			play.play_stream(takes[name].pick_random(), 0.0, linear_to_db(gain))
 
 
@@ -239,7 +246,7 @@ func _run_drip(rdt: float) -> void:
 	drip_t -= rdt
 	if drip.playing or drip_t <= 0.0:
 		if not _lonely():
-			drip_t = randf_range(DRIP[0], DRIP[1])
+			drip_t = maxf(drip_t, randf_range(1.0, 3.0))
 			drip.volume_linear = move_toward(drip.volume_linear, 0.0, rdt * 12.0)
 			if drip.volume_linear <= 0.0:
 				drip.stop()
@@ -247,19 +254,44 @@ func _run_drip(rdt: float) -> void:
 			drip_t = randf_range(DRIP[0], DRIP[1])
 			drip.stream = takes["drip"].pick_random()
 			drip.pitch_scale = randf_range(0.85, 1.15)
-			drip.volume_linear = randf_range(0.5, 1.0)
+			drip.volume_linear = randf_range(0.6, 1.0)
 			drip.play()
 
 
-## Under ground, and neither dwarf, workplace nor elf on the screen or close to it.
+## Under ground, and nothing goes on around the middle of the screen. Who just walks by does not matter.
 func _lonely() -> bool:
-	if main.cam == null or main.speed == 0.0 or goal["cave"] < 0.6 or not main.raid.calm() or maxf(goal["fire"], goal["water"]) > 0.0:
+	if main.cam == null or main.speed == 0.0 or under < 0.5 or maxf(goal["fire"], goal["water"]) > 0.15:
 		return false
-	if Time.get_ticks_msec() - noise_at < 3000 or voices.any(func(p: AudioStreamPlayer2D): return p.playing):
+	if Time.get_ticks_msec() - noise_at < 2000:
 		return false
-	var near: Rect2 = main.view_rect().grow(4.0 * World.CELL)
-	return not main.dwarves.any(func(d: Dwarf): return near.has_point(d.position)) \
-			and not main.world.buildings.any(func(b: Building): return near.intersects(Rect2(b.rect.position * World.CELL, b.rect.size * World.CELL)))
+	var mid: Vector2 = main.cam.position
+	var way := DRIP_WAY * World.CELL
+	return not main.dwarves.any(func(d: Dwarf): return d.state == Dwarf.WORK and mid.distance_to(d.position) < way) \
+			and not main.world.buildings.any(func(b: Building): return mid.distance_to(Vector2(b.rect.get_center()) * World.CELL) < way)
+
+
+## Tops of the mountain: higher than all around them.
+func _find_peaks() -> void:
+	var row: PackedInt32Array = main.world.floor_row
+	for x in World.W:
+		var from := maxi(x - 10, 0)
+		var near := row.slice(from, x + 11)
+		var top := row[x]
+		for r in near:
+			top = mini(top, r)
+		if row[x] == top and near.find(top) + from == x and maxi(near[0], near[-1]) - top >= 6:
+			peaks.append(Vector2i(x, top))
+
+
+## Wind blows only while the camera looks at a peak or the sky above it.
+func _wind() -> float:
+	if peaks.is_empty():
+		_find_peaks()
+	var mid: Vector2 = main.cam.position / World.CELL
+	var out := 0.0
+	for p in peaks:
+		out = maxf(out, (1.0 - absf(mid.x - p.x) / WIND_WAY) * clampf((p.y + 2.0 - mid.y) / 4.0, 0.0, 1.0))
+	return out * WIND
 
 
 func _look_round() -> void:
@@ -272,9 +304,8 @@ func _look_round() -> void:
 			var c := Vector2i(((r.position + r.size * Vector2((x + 0.5) / 7.0, (y + 0.5) / 5.0)) / World.CELL).floor())
 			if c.y < 0 or (world.get_c(c.x, c.y) == World.AIR and not world.backdrop.has(c)):
 				open += 1
-	var out := open / 35.0
-	goal["wind"] = sqrt(out)
-	goal["cave"] = 1.0 - out
+	under = 1.0 - open / 35.0
+	goal["wind"] = _wind()
 	var still: float = 0.35 if main.speed == 0.0 else 1.0  # paused
 	var fire := 0.0
 	for c in world.fires:

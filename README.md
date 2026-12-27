@@ -216,7 +216,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 ### Sound
 - `python tools/make_sound.py [--force] [name ...]` makes every effect from sine waves and noise, into `sound/<name>_<take>.wav`. Files replaced by hand are kept. More takes (`_4`, `_5`) are found on their own.
 - `src/sound.gd` plays them: louder when closer, from the side where it happens, with the echo of the tunnels. A few (blast, blows on the gate, water, gas) are heard from everywhere. Gaps in real time (`GAPS`) keep a busy colony at speed 4x from rattling. Everyday work (`LABOUR`) is much softer and only heard near the middle of the screen; every blow of a dwarf has its own pace, so that no beat arises.
-- Wind, cave, fire, water, steam and crystal beam are loops that follow what the screen shows.
+- Fire, water, steam and crystal beam are loops that follow what the screen shows. Wind blows only while the camera is at a peak. Drops of water fall under ground where nobody works and nothing else is heard (`_lonely`).
 - Music goes into `music/`, see `music/README.md`. Volumes are in the menu under Sound and are kept in `user://settings.cfg`.
 
 ## Controls

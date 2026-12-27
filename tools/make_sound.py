@@ -665,15 +665,7 @@ def _(r):
     return out
 
 
-@recipe("loop_cave", loop=True, loud=-27.0)
-def _(r):
-    """Deep breath of the mountain."""
-    t = 20.0
-    x = secs(t)
-    return hiss(r, t, 45, 150) * (0.75 + 0.25 * np.sin(2 * np.pi * 2 * x / t)) + hiss(r, t, 180, 420) * 0.22
-
-
-@recipe("drip", 4, loud=-36)
+@recipe("drip", 4, loud=-31)
 def _(r):
     """A drop of water far away, with its echo. Only heard where nothing goes on."""
     f = r.uniform(900, 1900)
