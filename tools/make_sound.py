@@ -665,19 +665,23 @@ def _(r):
     return out
 
 
-@recipe("loop_cave", loop=True, loud=-27)
+@recipe("loop_cave", loop=True, loud=-27.0)
 def _(r):
-    """Deep breath of the mountain, with drops of water now and then."""
+    """Deep breath of the mountain."""
     t = 20.0
     x = secs(t)
-    out = hiss(r, t, 45, 150) * (0.75 + 0.25 * np.sin(2 * np.pi * 2 * x / t)) + hiss(r, t, 180, 420) * 0.22
-    for _ in range(9):
-        f = r.uniform(900, 2100)
-        y = secs(0.35)
-        drop = np.sin(2 * np.pi * np.cumsum(f * (1 + 1.6 * y)) / SR) * fall(0.35, 0.045, 0.002)
-        at, g = r.uniform(0, t), r.uniform(0.15, 0.45)
-        for k in range(4):  # echo
-            put(out, (at + 0.21 * k) % t, drop, g * 0.42 ** k, True)
+    return hiss(r, t, 45, 150) * (0.75 + 0.25 * np.sin(2 * np.pi * 2 * x / t)) + hiss(r, t, 180, 420) * 0.22
+
+
+@recipe("drip", 4, loud=-36)
+def _(r):
+    """A drop of water far away, with its echo. Only heard where nothing goes on."""
+    f = r.uniform(900, 1900)
+    y = secs(0.35)
+    drop = np.sin(2 * np.pi * np.cumsum(f * (1 + 1.6 * y)) / SR) * fall(0.35, 0.045, 0.002)
+    out = empty(1.4)
+    for k in range(4):
+        put(out, 0.21 * k, drop, 0.42 ** k)
     return out
 
 

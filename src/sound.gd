@@ -29,6 +29,7 @@ const LABOUR := ["pick_soil", "pick_stone", "pick_hard", "crumble", "hammer_wood
 const LABOUR_LEVEL := 0.35  ## the loudest blow
 const LABOUR_WAY := 20.0  ## cells from the middle of the screen until nothing is left
 const LABOUR_VARY := 0.13  ## pitch
+const DRIP := [5.0, 16.0]  ## seconds between two drops of water, where nothing goes on
 const LOOPS := ["wind", "cave", "fire", "water", "steam", "beam"]
 
 static var takes := {}  ## name -> streams, kept when a new mountain starts
@@ -42,6 +43,9 @@ var loops := {}  ## name -> player
 var goal := {}  ## name -> loudness it moves to
 var next := {}  ## name -> time from which it may sound again, in ms
 var look_t := 0.0
+var drip: AudioStreamPlayer
+var drip_t := 6.0
+var noise_at := -99999  ## when any effect was last heard, in ms
 
 
 func setup(m: Node) -> void:
@@ -63,6 +67,9 @@ func setup(m: Node) -> void:
 	flat.stream = many
 	add_child(flat)
 	flat.play()
+	drip = AudioStreamPlayer.new()
+	drip.bus = "Ambience"
+	add_child(drip)
 	for name: String in LOOPS:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Ambience"
@@ -151,6 +158,7 @@ func _may(name: String) -> bool:
 	var now := Time.get_ticks_msec()
 	if not takes.has(name) or now < next.get(name, 0):
 		return false
+	noise_at = now
 	next[name] = now + int(GAPS.get(name, GAP) * randf_range(0.7, 1.8))  # an even gap would sound like a beat
 	return true
 
@@ -215,6 +223,7 @@ func _process(dt: float) -> void:
 	if look_t <= 0.0 and main.cam:
 		look_t = 0.12
 		_look_round()
+	_run_drip(rdt)
 	for name: String in loops:
 		var p: AudioStreamPlayer = loops[name]
 		var now := move_toward(p.volume_linear, goal[name], rdt * 1.6)
@@ -223,6 +232,34 @@ func _process(dt: float) -> void:
 			p.play(randf() * p.stream.get_length())
 		elif now <= 0.001 and p.playing:
 			p.stop()
+
+
+## Drops fall in lonely places only. Any other sound silences them at once and for a while.
+func _run_drip(rdt: float) -> void:
+	drip_t -= rdt
+	if drip.playing or drip_t <= 0.0:
+		if not _lonely():
+			drip_t = randf_range(DRIP[0], DRIP[1])
+			drip.volume_linear = move_toward(drip.volume_linear, 0.0, rdt * 12.0)
+			if drip.volume_linear <= 0.0:
+				drip.stop()
+		elif drip_t <= 0.0:
+			drip_t = randf_range(DRIP[0], DRIP[1])
+			drip.stream = takes["drip"].pick_random()
+			drip.pitch_scale = randf_range(0.85, 1.15)
+			drip.volume_linear = randf_range(0.5, 1.0)
+			drip.play()
+
+
+## Under ground, and neither dwarf, workplace nor elf on the screen or close to it.
+func _lonely() -> bool:
+	if main.cam == null or main.speed == 0.0 or goal["cave"] < 0.6 or not main.raid.calm() or maxf(goal["fire"], goal["water"]) > 0.0:
+		return false
+	if Time.get_ticks_msec() - noise_at < 3000 or voices.any(func(p: AudioStreamPlayer2D): return p.playing):
+		return false
+	var near: Rect2 = main.view_rect().grow(4.0 * World.CELL)
+	return not main.dwarves.any(func(d: Dwarf): return near.has_point(d.position)) \
+			and not main.world.buildings.any(func(b: Building): return near.intersects(Rect2(b.rect.position * World.CELL, b.rect.size * World.CELL)))
 
 
 func _look_round() -> void:
