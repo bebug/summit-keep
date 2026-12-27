@@ -76,6 +76,11 @@ def bump(f, mid, width):
     return np.exp(-0.5 * (np.log2(f / mid) / width) ** 2)
 
 
+def lower(x, by):
+    """Deeper and longer, like a tape that runs slower. 0.5 is one octave."""
+    return np.interp(np.arange(int(len(x) / by)) * by, np.arange(len(x)), x)
+
+
 def fall(t, decay, attack=0.001):
     x = secs(t)
     return np.minimum(x / attack, 1.0) * np.exp(-x / decay)
@@ -501,7 +506,7 @@ def _(r):
         at = 0.1 * k + r.uniform(0, 0.07)
         put(out, at, thump(0.3, r.uniform(120, 200), r.uniform(60, 90), 0.05), 0.8)
         put(out, at, ring(r, 0.2, scaled(STONE, r.uniform(0.35, 0.6), 1.3)), 0.7)
-    return put(out, 0, crumbs(r, 1.4, 40, 300, 2000, 0.012, 0.3), 0.5)
+    return lower(put(out, 0, crumbs(r, 1.4, 40, 300, 2000, 0.012, 0.3), 0.35), 0.62)
 
 
 @recipe("roll", 1, loud=-15)
@@ -512,7 +517,7 @@ def _(r):
     low = hiss(r, t, 40, 220) * 1.4 + hiss(r, t, 250, 900) * 0.45
     out = low * turn * swell(t, 0.25, 1.4)
     put(out, 0, ring(r, 0.4, scaled(WOOD, 0.6, 1.5)), 0.6)
-    return put(out, 0.1, crumbs(r, 2.8, 36, 300, 1600, 0.012, 0.0), 0.35)
+    return lower(put(out, 0.1, crumbs(r, 2.8, 36, 300, 1600, 0.012, 0.0), 0.25), 0.7)
 
 
 @recipe("bolt", 3, loud=-16)
@@ -520,7 +525,7 @@ def _(r):
     out = empty(0.6)
     put(out, 0, pluck(r, 98 * r.uniform(0.95, 1.05), 0.4, 0.5), 1.0)
     put(out, 0, ring(r, 0.3, scaled(WOOD, 0.8)), 0.8)
-    return put(out, 0.02, moving(r, 0.3, lambda at, f: bump(f, 2600 - 4500 * at, 0.6)) * swell(0.3, 0.02, 0.25), 0.9)
+    return lower(put(out, 0.02, moving(r, 0.3, lambda at, f: bump(f, 2000 - 3600 * at, 0.6)) * swell(0.3, 0.02, 0.25), 0.6), 0.62)
 
 
 @recipe("arrow", 4, loud=-22)
