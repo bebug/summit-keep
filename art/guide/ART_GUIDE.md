@@ -50,7 +50,7 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 | grove | 448 x 448 | Cave for giant mushrooms with chopping block, mushrooms are placed by the game |
 | giant | 288 x 480 | Fully grown giant mushroom, the game scales it from the foot of the stem |
 | niche | 448 x 320 | Empty hollow, used while building |
-| frame_room, frame_house, frame_smelter, frame_farm, frame_grove | as the room | Stone frame around the opening, separate layer. **Paint in light grey**, the game tints it like the rock |
+| frame_room, frame_house, frame_smelter, frame_farm, frame_grove | as the room | Stone frame around the opening with its shadow on the room, separate layer. The room reaches 14 px behind the stones. **Paint in light grey**, the game tints it like the rock |
 | mine | 448 x 320 | Timber frame with cart. **Leave the back transparent**, the vein shows through |
 | crates | 360 x 240 | Drop-off point in the hall |
 | rubble | 384 x 64 | Heap at building sites. **Light grey**, tinted |
@@ -75,50 +75,29 @@ Hollows cut into the rock. The floor line is 32 px above the bottom edge; nothin
 | plan | 144 x 144 | Old building plan. Marks halls on the map and traps whose plan is missing |
 | hungry | 128 x 144 | Thought bubble over hungry dwarves, its tip at the bottom middle |
 
-## Dwarf: `art/sprites/dwarf/`, 448 x 448 each
+## Dwarf: `art/sprites/dwarf/`
 
-A puppet built from layers. All share the same canvas: stack them as layers and the parts fit together.
-The dwarf faces right; the game mirrors, tints and moves the parts.
+Whole bodies, facing right; the game mirrors and tints them.
 
-Stacking order, back to front: leg_back, leg_front, load, basket, tunic, apron, belt, head, hat, beard, tool, sleeve, hand.
+| File | Size | What |
+|---|---|---|
+| body | 1792 x 3360 | 8 columns, 16 rows of 224 x 210. Every 4 rows are the layers of the same pictures: whole body, coat, beard, hands. Rows of pictures: walk; swing; stand (4) and climb (4); stir (4) and drink (4) |
+| body_apron | 1792 x 4200 | The same with an apron, 5 layers: the apron comes last |
+| hat_... | 308 x 336 | One per profession, named after the workplace; hat_digger for the others. The middle of the head is at x 140, y 241. **Paint the metal of hat_digger in light grey**, it is tinted by the pick |
+| pickaxe_0, pickaxe, pickaxe_2, pickaxe_3, hammer, axe, hoe, saw, tongs, wrench, ladle, mug | 280 x 280 | Point up, held at x 140, y 224 |
+| basket, load | 392 x 392 | On the back. **Paint load in light grey**, it is tinted by the goods |
 
-| Part | Note |
-|---|---|
-| tunic, sleeve, beard | **Paint in light grey**, every dwarf gets their own colours |
-| head | Bare head, a hat always covers its top |
-| hat_digger | **Paint the metal in light grey**, tinted by the pick: leather, iron, steel, crystal |
-| hat_mine, hat_quarry, hat_farm, hat_grove, hat_sawmill, hat_stonecutter, hat_smelter, hat_copper_smelter, hat_forge, hat_workshop, hat_thrower, hat_pitch, hat_powder, hat_kitchen, hat_brewery, hat_steelworks, hat_coppersmith | One per profession, named after the workplace. Must be recognisable at 32 px |
-| apron | Over the tunic. **Paint in light grey**, tinted by the profession |
-| pickaxe_0, pickaxe, pickaxe_2, pickaxe_3 | Stone, iron, steel and crystal pick |
-| axe, hoe, saw, tongs, wrench, ladle, mug | Other tools, held at x 309, y 246 |
-| basket, load | On the back when the dwarf carries something. **Paint load in light grey**, it is tinted by the goods |
-| sleeve, hand, all tools | Turn around the shoulder at x 224, y 246 |
-| leg_back, leg_front | Turn around the hip at x 194 / 251, y 317. Paint a little beyond the joint so that no gap opens |
+Coat, beard and apron are **light grey** in all layers. The layers must fit exactly over the whole body, so change them together. `marks.json` holds the place of hat and tool in every picture.
 
-## Elf: `art/sprites/elf/`, 448 x 504 each
+## Elves and humans: `art/sprites/elf/`, `art/sprites/human/`
 
-Works like the dwarf, facing right.
+Finished pictures in full colour, 240 x 240 each, 8 in a row, facing right. The feet stand at x 96, y 216.
 
-Stacking order, back to front: leg (used twice), body, head, helmet, spear, arm, shield. Scouts wear no helmet and no shield.
-Druids: hood, staff. Blade dancers: band, two blades. Ironclads: visor, spear, tower.
-
-| Part | Note |
-|---|---|
-| body, arm | **Paint in light grey**, tinted by the kind of elf |
-| arm, spear, staff, blade | Turn around the shoulder at x 196, y 216. The hand holds the spear at x 283 |
-| leg | Turns around the hip at x 196, y 322 |
-
-## Human: `art/sprites/human/`, 448 x 504 each
-
-Guards and archers of the keep, same canvas and same rules as the elf.
-
-Stacking order, back to front: leg (used twice), body, head, sword, arm. Archers: body, head, arm, bow; their lower half is hidden behind the battlements.
-
-| Part | Note |
-|---|---|
-| body, arm | **Paint in light grey**, the game colours them red |
-| arm, sword, bow | Turn around the shoulder at x 196, y 218. The hand is at x 284 |
-| leg | Turns around the hip at x 196, y 329 |
+| File | Size | What |
+|---|---|---|
+| scout, warrior, druid, dancer, ironclad, captain | 1920 x 720 | 8 steps, 6 pictures of a blow, 4 of climbing |
+| guard | 1920 x 480 | 8 steps, 6 pictures of a blow |
+| archer | 1920 x 240 | 5 ways to aim, from upwards to downwards. The lower half is hidden behind the battlements |
 
 ## User interface: `art/ui/`
 

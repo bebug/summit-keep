@@ -207,12 +207,11 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - **Plans.** At the start the clan can only build rockfall and bolt thrower. The plans for the other six traps hang in old halls: rolling boulder and trapdoor in limestone, steam vent and pitch spout in granite, blast chamber and crystal beam in basalt (`Building.PLANS`). Every layer has more halls than it needs or just as many, about ten in all; deeper ones make up for plans that were missed above. After a wave the guards of the keep tell of one, in rock the picks can dig, unless another known one is still waiting. A scroll marks known halls with a plan on the map; an arrow at the edge of the screen points to those out of sight.
 - Older saved games load. They know every plan, and copper and wolfram ore are added to undug granite.
 
-### Style sample
-A test for the next look of dwarves and buildings, see F6. It changes pictures only, never the rules.
-- `python tools/trial.py` paints forge and dwarf (24 whole bodies: stand, walk, swing, climb) into `art/trial/cast/`. `tools/cast.py` melts all shapes into one relief that gets light and brush strokes as a whole.
-- `python tools/ai_sheet.py export` and `import` do the same with a picture AI, see `art/trial/for_ai/PROMPTS.md`.
-- Coat, beard, apron and hands are layers cut out of the same painting, so that the game can tint them. Helmet and tool are separate; `dwarf.json` says where they sit in every step.
-- `art/trial/` is read from disk directly and is not part of an exported game.
+### Pictures
+- `python tools/make_art.py [--force] [name ...]` paints everything. Buildings, traps, goods and figures are cast (`tools/cast.py`): all shapes melt into one relief, which gets its light and its brush strokes as a whole.
+- Rooms (`tools/rooms.py`) reach a little behind the stones of their arch, and the arch throws its shadow into them. That keeps hearths and shelves behind the frame.
+- Figures (`tools/figures.py`) are whole painted bodies, one picture per step. Dwarves have layers for coat, beard, apron and hands, cut out of the same painting and tinted by the game; hat and tool are separate, `art/sprites/dwarf/marks.json` says where they sit. Elves and humans are finished pictures with clothes and weapon.
+- `python tools/ai_sheet.py export` and `import` let a picture AI repaint dwarves and forge, see `art/ai/PROMPTS.md`.
 
 ## Controls
 
@@ -226,7 +225,6 @@ A test for the next look of dwarves and buildings, see F6. It changes pictures o
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
-| F6 | Style sample: switches diggers, smiths and forge between the usual pictures, `art/trial/cast` and `art/trial/ai` |
 | Right or middle drag, WASD, arrows | Pan. At every zoom, at most 20 cells beyond the tunnels can be seen to the left, right and below (`FAR_SIGHT`) |
 | Mouse wheel | Zoom; the more is dug, the further out |
 | Space, 1, 2, 3 | Pause and go on at the speed before, speed 1x / 2x / 4x |
@@ -244,10 +242,10 @@ src/num.gd             Growth of levels, short text for big numbers
 src/building.gd        Building types, costs and state
 src/buildings_view.gd  Draws buildings and the placement preview
 src/raid.gd            Elf path, waves, keep hit points, shots of the traps
-src/elf.gd             One elf, puppet built from painted parts
+src/elf.gd             One elf on the path
 src/guard.gd           Humans of the keep: guards and archers
 src/dispatcher.gd      Hands tasks to the nearest dwarf
-src/dwarf.gd           Worker AI, puppet built from painted parts
+src/dwarf.gd           Worker AI, and how dwarves are drawn
 src/water_view.gd      Hands the water in the tunnels to its shader
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
@@ -262,7 +260,8 @@ shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)
-tools/make_art.py         Paints the pictures; needs Python with numpy
+tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py
+tools/ai_sheet.py         Templates for a picture AI, and its results back into the game
 export_presets.cfg     Windows Desktop export (embedded pck)
 DESIGN.md              Design notes
 ```

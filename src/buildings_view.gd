@@ -112,8 +112,8 @@ func _pile(b: Building) -> void:
 			draw_texture_rect(tex, Rect2(o + Vector2(-5.0 - k % 3 * 5.0 - k / 3 * 2.5, -7.5 - k / 3 * 5.0), Vector2(8, 8)), false)
 			k += 1
 	for n in b.picks.size():
-		draw_set_transform(Vector2(b.rect.position.x + 0.7 + n * 0.45, b.rect.end.y) * World.CELL + Vector2(-5, 3), 0.0, Vector2(0.9, 0.9))
-		Art.put_dwarf_part(self, Dwarf.PICK_PIC[b.picks[n]])
+		draw_set_transform(Vector2(b.rect.position.x + 0.4 + n * 0.45, b.rect.end.y) * World.CELL + Vector2(0, -2.5), 0.15, Vector2(0.8, 0.8))
+		draw_texture_rect(Art.tex("dwarf/" + Dwarf.PICK_PIC[b.picks[n]]), Art.HELD, false)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -152,7 +152,7 @@ func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
 	if built:
 		Art.put(self, type)
 		if FRAME[type] != "":
-			Art.put(self, "frame_forge" if type == "forge" and Art.style != "" else FRAME[type], Vector2.ZERO, rock)
+			Art.put(self, FRAME[type], Vector2.ZERO, rock)
 		_life(type, b)
 	else:
 		_site(r, b.progress / b.work_need(), rock)

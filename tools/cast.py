@@ -1,5 +1,5 @@
 """Figures and rooms cast in one piece: all shapes melt into one relief, which gets its light and
-its brush strokes as a whole. Style sample, see trial.py."""
+its brush strokes as a whole."""
 import numpy as np
 
 from paint import F, Sheet, blur, flow_from, mix, noise, paint, smooth
@@ -20,9 +20,30 @@ def curve(pts, steps=7):
     return out
 
 
+def small(img, n):
+    """Averages n x n pixels, colours weighted with their opacity."""
+    if n == 1:
+        return img
+    h, w = img.shape[0] // n, img.shape[1] // n
+    a = img[:h * n, :w * n, 3:]
+    p = np.concatenate([img[:h * n, :w * n, :3] * a, a, img[:h * n, :w * n, :3]], 2).reshape(h, n, w, n, 7).mean((1, 3))
+    col = np.where(p[..., 3:4] > 0.004, p[..., :3] / np.maximum(p[..., 3:4], 0.004), p[..., 4:])
+    seen = blur(p[..., 3], 2) > 0.001
+    return np.concatenate([np.where(seen[..., None], col, 0), p[..., 3:4]], 2)
+
+
 class Cast(Sheet):
-    def __init__(self, w, h, ox, oy, scale):
-        super().__init__(w, h, ox, oy, scale)
+    """fine: painted this much larger and scaled down at the end. wobble: bends all straight lines, in units."""
+
+    def __init__(self, w, h, ox, oy, scale, fine=1, wobble=0.0):
+        super().__init__(w, h, ox, oy, scale * fine)
+        self.fine = fine
+        if wobble > 0:
+            rng = np.random.default_rng(int(w * 7 + h))
+            n = max(3, int(h / 5)), max(3, int(w / 5))
+            still = smooth(0.0, -3.0, self.y) if oy < h else 1.0  # the floor stays level
+            self.x = self.x + (noise(rng, self.h, self.w, *n, 2) - 0.5) * 3.2 * wobble
+            self.y = self.y + (noise(rng, self.h, self.w, *n, 2) - 0.5) * 3.2 * wobble * still
         self.z = np.zeros((self.h, self.w), F)
         self.shade = np.zeros((self.h, self.w), F)  # shadows of what lies on top
         self.glow = np.zeros((self.h, self.w), F)
@@ -32,29 +53,70 @@ class Cast(Sheet):
     def blob(self, pts):
         return self.poly(curve(pts))
 
-    def put(self, sd, col, r=2.0, lift=0.0, melt=0.25, shadow=0.0, dim=1.0, tag=None, glow=0.0, full=1.0):
+    def _view(self, sd, reach):
+        rows, cols = np.flatnonzero((sd < reach).any(1)), np.flatnonzero((sd < reach).any(0))
+        return (slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1)) if len(rows) > 1 and len(cols) > 1 else None
+
+    def put(self, sd, col, r=2.0, lift=0.0, melt=0.25, shadow=0.0, dim=1.0, tag=None, glow=0.0, full=1.0, alpha=1.0):
         """r: how far the form rounds off. melt: width of the transition to what is below."""
+        v = self._view(sd, max(melt, shadow * 1.6) + 3 / self.s)
+        if v is None:
+            return
+        sd = sd[v]
         col = np.asarray(col, F) * dim
+        shade, a = self.shade[v], self.a[v]
         if shadow > 0:
             off = int(shadow * 0.5 * self.s)
-            cast = np.pad(sd, ((off, 0), (off, 0)), mode="edge")[:self.h, :self.w]
-            self.shade = np.maximum(self.shade, smooth(shadow, -shadow * 0.4, cast))
+            cast = np.pad(sd, ((off, 0), (off, 0)), mode="edge")[:sd.shape[0], :sd.shape[1]]
+            shade = np.maximum(shade, smooth(shadow, -shadow * 0.4, cast))
         t = np.clip(-sd / r, 0, 1)
         form = lift + np.sin(t * np.pi / 2) * r * 0.8 * full
-        w = np.clip(0.5 - sd / max(melt, 1.0 / self.s), 0, 1).astype(F)
-        cover = np.clip(0.5 - sd * self.s, 0, 1).astype(F)
-        first = self.a < 0.01
-        wz = np.where(first, 1.0, w)
-        self.z = np.where(sd < melt + 1, mix(self.z, form, wz), self.z).astype(F)
-        k = np.maximum(np.where(first, (sd < 2 / self.s) * 1.0, 0), w)[..., None].astype(F)
-        self.rgb = mix(self.rgb, col, k)
-        self.shade *= 1 - k[..., 0]
-        self.glow = mix(self.glow, glow, k[..., 0])
+        w = np.clip(0.5 - sd / max(melt, 1.0 / self.s), 0, 1).astype(F) * alpha
+        first = a < 0.01
+        self.z[v] = np.where(sd < melt + 1, mix(self.z[v], form, np.where(first, 1.0, w)), self.z[v])
+        k = np.maximum(np.where(first, (sd < 2 / self.s) * 1.0, 0), w).astype(F)
+        self.rgb[v] = mix(self.rgb[v], col, k[..., None])
+        self.shade[v] = shade * (1 - k)
+        self.glow[v] = mix(self.glow[v], glow, k)
         for name in self.tags:
-            self.tags[name] = self.tags[name] * (1 - k[..., 0])
+            self.tags[name][v] *= 1 - k
         if tag:
-            self.tags[tag] = np.maximum(self.tags.get(tag, 0), k[..., 0])
-        self.a = np.maximum(self.a, cover)
+            if tag not in self.tags:
+                self.tags[tag] = np.zeros((self.h, self.w), F)
+            self.tags[tag][v] = np.maximum(self.tags[tag][v], k)
+        self.a[v] = np.maximum(a, np.clip(0.5 - sd * self.s, 0, 1))
+
+    # the three calls of Sheet, so that its recipes can be cast as well
+
+    def add(self, sd, col, bevel=2.0, amount=1.0, shadow=0.0, clip=None, alpha=1.0):
+        if alpha <= 0:
+            return
+        if clip is not None:
+            sd = np.maximum(sd, clip)
+        v = self._view(sd, 3.0)
+        if v is None:
+            return
+        part = blur(np.clip(sd[v], -9, 9), min(1.3, bevel * 0.3) * self.s * 0.55)  # no sharp corners
+        sd = np.full(sd.shape, 1e3, F)
+        sd[v] = part
+        on = (sd < 0) & (self.a > 0.5)
+        under = float(self.z[on].mean()) if on.any() else 0.0
+        col = np.asarray(col, F)
+        high = amount >= 0.5
+        hot = 0.5 if amount <= 0.5 and col[0] > 0.9 and col[0] - col[2] > 0.3 else 0.0
+        self.put(sd, col, r=max(bevel * 1.5, 0.3), lift=under + (0.35 * min(bevel, 2.5) if high else -0.15), full=min(max(amount, 0.1), 1.0),
+                 melt=min(max(bevel * 0.2, 0.12), 0.4), shadow=max(shadow * 1.25, 0.6 if high and bevel > 0.6 else 0), glow=hot, alpha=alpha)
+
+    def tone(self, sd, col, strength, soft):
+        """Glaze. A warm one is the light of a fire and shines on everything around it."""
+        super().tone(sd, col, strength * 0.6, soft)
+        col = np.asarray(col, F)
+        if col[0] > 0.8 and col[0] - col[2] > 0.25 and sd.min() < 0 and soft >= 6:
+            j, i = np.unravel_index(np.argmin(sd), sd.shape)
+            self.lamps.append((float(self.x[j, i]), float(self.y[j, i]), soft * 1.25, col * np.array([1.0, 0.72, 0.45], F), strength * 2.4))
+
+    def finish(self, rng, stroke=1.0, rough=0.5, keep=0.25, jitter=0.045, relief=0.4):
+        return small(self.oil(rng, stroke * 0.5 + 0.17, rough=rough * 0.6, keep=keep, jitter=jitter, relief=min(relief, 0.4)), self.fine)
 
     def lit(self, rng, vary=1.0):
         """One light for everything: warm from the upper left, cool in the shadows."""

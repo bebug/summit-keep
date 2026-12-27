@@ -1153,8 +1153,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_U:
 				if selected:
 					order_levels(selected, 10 if e.shift_pressed else 1)
-			KEY_F6:
-				hud.flash("Pictures: " + Art.next_style())
 			KEY_F5:
 				hud.flash("Game saved" if save_game() else "Could not save the game")
 			KEY_SPACE:

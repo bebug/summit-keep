@@ -1,34 +1,38 @@
-"""Style sample by a picture AI: templates out, results back in.
-Usage: python tools/ai_sheet.py export     paints the templates into art/trial/for_ai/
-       python tools/ai_sheet.py import     reads art/trial/from_ai/*.png, writes art/trial/ai/
+"""Lets a picture AI repaint the dwarves and the forge: templates out, results back in.
+Usage: python tools/ai_sheet.py export     paints the templates into art/ai/templates/
+       python tools/ai_sheet.py import     reads art/ai/results/*.png, writes the pictures of the game
 
 The import finds the background colour, cuts the figures out, moves and scales each one to the place
-it has in the template and splits it into the layers the game tints. See art/trial/for_ai/PROMPTS.md."""
+it has in the template and splits it into the layers the game tints. make_art.py leaves its results
+alone like everything painted by hand, --force brings the old pictures back. See art/ai/PROMPTS.md."""
 import os
 import sys
 from multiprocessing import Pool
 
 import numpy as np
 
-import trial
-from cast import rgb
+import figures
+import rooms
+from cast import rgb, small
 from paint import F, blur, mix, read_png, smooth, write_png
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art", "trial")
-OUT, IN, DONE = (os.path.join(ROOT, d) for d in ("for_ai", "from_ai", "ai"))
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art")
+OUT, IN = os.path.join(ROOT, "ai", "templates"), os.path.join(ROOT, "ai", "results")
+GAME = os.path.join(ROOT, "sprites")
 W, H = 1536, 1024
-CW, CH, U = 384, 512, 16  # one cell of a sheet, pixels per unit
-LEFT, TOP = 10, 28  # units from the corner of a cell to the feet
+CW, CH, U = 384, 512, 14  # one cell of a sheet, pixels per unit
+LEFT, TOP = 11, 31  # units from the corner of a cell to the feet
 KEY = rgb("ff00ff")
 BLUE = rgb("2f6fe0")
 SHEETS = {"dwarf_walk": [("walk", k) for k in range(8)], "dwarf_swing": [("swing", k) for k in range(8)],
-          "dwarf_other": [("stand", k) for k in range(4)] + [("climb", k) for k in range(4)]}
+          "dwarf_other": [("stand", k) for k in range(4)] + [("climb", k) for k in range(4)],
+          "dwarf_work": [("stir", k) for k in range(4)] + [("drink", k) for k in range(4)]}
 ROOM = 3  # the forge is shown this much larger, in the middle of its sheet
 
 
 def to_cell(img, fill=0.0):
     """From the canvas of a frame to a cell of the sheet."""
-    x, y = (trial.OX - LEFT) * U, (TOP - trial.OY) * U
+    x, y = (figures.OX - LEFT) * U, (TOP - figures.OY) * U
     out = np.full((CH, CW) + img.shape[2:], fill, F)
     part = img[:CH - y, x:x + CW]
     out[y:y + part.shape[0], :part.shape[1]] = part
@@ -37,9 +41,10 @@ def to_cell(img, fill=0.0):
 
 def cell(job):
     action, k, painted = job
-    s = trial.figure(trial.poses()[action][k], False, U)
-    tags = {n: to_cell(np.asarray(s.tags[n], F)) for n in ("cloth", "beard", "hand")}
+    s = figures.dwarf(figures.dwarf_poses()[action][k], False, U)
     if not painted:
+        tags = {n: to_cell(np.asarray(s.tags[n], F)) for n in ("cloth", "beard", "hand")}
+        tags["apron"] = to_cell(np.asarray(figures.dwarf(figures.dwarf_poses()[action][k], True, U).tags["apron"], F))
         return tags, to_cell(s.a)
     m = s.tags["cloth"][..., None]
     s.rgb = mix(s.rgb, s.rgb.mean(2, keepdims=True) / 0.79 * BLUE, m).astype(F)
@@ -48,8 +53,7 @@ def cell(job):
 
 
 def room_template():
-    s, rng = trial.forge_room(16)
-    return trial.small(s.oil(rng, 0.55, rough=0.15), 2)
+    return rooms.forge(np.random.default_rng(5))
 
 
 def export():
@@ -138,8 +142,12 @@ def split(pic, tags):
         level = np.percentile(grey[sure], 93) if sure.sum() > 50 else 0.8  # the light parts stay below white
         tone = np.clip(grey / max(level, 0.05) * light, 0, 1)[..., None] * np.ones(3, F)
         body[..., :3] = mix(body[..., :3], tone, m[..., None])
-    none = np.zeros_like(a)
-    return [np.dstack([body[..., :3], a * m]).astype(F) for m in (np.ones_like(a), cloth, beard, none, hand)]
+    out = [np.dstack([body[..., :3], a * m]).astype(F) for m in (np.ones_like(a), cloth, beard, hand)]
+    # the apron is cut out of the coat
+    apron = smooth(0.1, 0.8, tags["apron"]) * (1 - beard) * (1 - hand)
+    on = (apron > 0.6) & (a > 0.6)
+    tone = np.clip(grey / max(float(np.percentile(grey[on], 85)) if on.sum() > 50 else 0.5, 0.05) * 0.85, 0, 1)[..., None] * np.ones(3, F)
+    return out + [np.dstack([mix(body[..., :3], tone, cloth[..., None]), a * apron]).astype(F)]
 
 
 def fit(job):
@@ -157,13 +165,13 @@ def fit(job):
     p = sample(pre, ys, xs) * inside
     p = np.dstack([np.where(p[..., 3:] > 0.01, p[..., :3] / np.maximum(p[..., 3:], 0.01), 0), p[..., 3:]]).astype(F)
     over = np.minimum(p[..., 3], want).sum() / max(np.maximum(p[..., 3], want).sum(), 1)
-    x, y = (trial.OX - LEFT) * U, (TOP - trial.OY) * U
+    x, y = (figures.OX - LEFT) * U, (TOP - figures.OY) * U
     out = []
     for layer in split(p, tags):
-        full = np.zeros((trial.HIGH * U, trial.WIDE * U, 4), F)
+        full = np.zeros((figures.HIGH * U, figures.WIDE * U, 4), F)
         part = layer[y:]
         full[:part.shape[0], x:x + CW] = part[:full.shape[0]]
-        out.append(trial.small(full, U // trial.SCALE))
+        out.append(small(full, 2))
     return out, "size x%.2f, covers the template to %d %%%s" % (size, over * 100, "  <- look at this one" if over < 0.72 else "")
 
 
@@ -171,25 +179,33 @@ def import_dwarf(pool):
     names = [n for n in SHEETS if os.path.exists(os.path.join(IN, n + ".png"))]
     if not names:
         return
-    own = read_png(os.path.join(trial.OUT, "dwarf.png"))
-    h, w = trial.HIGH * trial.SCALE, trial.WIDE * trial.SCALE
-    row = {"walk": (0, 0), "swing": (5, 0), "stand": (10, 0), "climb": (10, 4)}
+    paths = [os.path.join(GAME, "dwarf", n) for n in ("body.png", "body_apron.png")]
+    own = [read_png(p) for p in paths]
+    h, w = figures.HIGH * U // 2, figures.WIDE * U // 2
+    place = {}
+    for n, row in enumerate(figures.ROWS):
+        c = 0
+        for action in row:
+            place[action] = n, c
+            c += len(figures.dwarf_poses()[action])
     for name in names:
         page = load(name)
         jobs = [(page[k // 4 * CH:(k // 4 + 1) * CH, k % 4 * CW:(k % 4 + 1) * CW], *f) for k, f in enumerate(SHEETS[name])]
         for (layers, note), (action, k) in zip(pool.map(fit, jobs), SHEETS[name]):
             print("  %s %d: %s" % (action, k + 1, note))
-            for n, p in enumerate(layers or []):
-                r, c = row[action][0] + n, row[action][1] + k
-                own[r * h:(r + 1) * h, c * w:(c + 1) * w] = p
-    write_png(os.path.join(DONE, "dwarf.png"), own)
+            r, c = place[action]
+            for img, count in zip(own, (4, 5)):
+                for n, p in enumerate((layers or [])[:count]):
+                    img[(r * count + n) * h:(r * count + n + 1) * h, (c + k) * w:(c + k + 1) * w] = p
+    for path, img in zip(paths, own):
+        write_png(path, img)
     print("dwarf done, taken from:", ", ".join(names))
 
 
 def import_forge():
     if not os.path.exists(os.path.join(IN, "forge.png")):
         return
-    own = read_png(os.path.join(trial.OUT, "forge.png"))
+    own = read_png(os.path.join(GAME, "forge.png"))
     p = load("forge")
     want, got = extent(resize(own, 320 * ROOM, 448 * ROOM)[..., 3]), extent(p[..., 3])
     if got is None:
@@ -204,7 +220,7 @@ def import_forge():
     a = q[..., 3:]
     col = np.where(a > 0.05, q[..., :3] / np.maximum(a, 0.05), own[..., :3])
     # the outline always comes from the template, it has to fit under the stones
-    write_png(os.path.join(DONE, "forge.png"), np.dstack([mix(own[..., :3], col, np.clip(a * 1.5, 0, 1)), own[..., 3:]]))
+    write_png(os.path.join(GAME, "forge.png"), np.dstack([mix(own[..., :3], col, np.clip(a * 1.5, 0, 1)), own[..., 3:]]))
     print("forge done: width x%.2f, height x%.2f%s" % (1 / sx, 1 / sy, "  <- look at it" if abs(sx / sy - 1) > 0.12 else ""))
 
 
@@ -213,14 +229,13 @@ def main():
     if what == "export":
         export()
     elif what == "import":
-        os.makedirs(DONE, exist_ok=True)
         if not any(os.path.exists(os.path.join(IN, n + ".png")) for n in [*SHEETS, "forge"]):
             print("No results yet. Save them as PNG under the names of the templates into", os.path.normpath(IN))
             return
         import_forge()
         with Pool(min(8, os.cpu_count() or 1)) as pool:
             import_dwarf(pool)
-        print("Start the game and press F6 until it says: sample from the picture AI")
+        print("Done. Open the project in Godot once, so that it reads the new pictures.")
     else:
         print(__doc__)
 

@@ -622,22 +622,16 @@ func _work(dt: float) -> void:
 		game.dispatch_now = true
 
 
-const SHOULDER := Vector2(0, -8.6)
-const HIP := -4.2
+const SIZE := 0.86  ## dwarves are drawn this much smaller than painted
+const SWING := 0.84  ## seconds for one blow
+const SWING_AT := [0.0, 0.14, 0.28, 0.40, 0.52, 0.58, 0.66, 0.80]  ## when each picture starts, the tool hits with the sixth
+## How tools that do not strike are held at work, 0 points up.
+const HOLD := {"saw": 1.57, "tongs": 1.45, "ladle": 2.5, "wrench": 0.8, "": 0.0}
 
 
-## Draws one painted part, turned by `ang` around `pivot`. Pictures face right.
-func _part(name: String, at: Vector2, pivot := Vector2.ZERO, ang := 0.0, tint := Color.WHITE) -> void:
-	var flip := Transform2D(0.0, Vector2(facing, 1), 0.0, at)
-	draw_set_transform_matrix(flip * Transform2D(ang, pivot) * Transform2D(0.0, -pivot))
-	Art.put_dwarf_part(self, name, tint)
-
-
-func _arm(at: Vector2, ang: float, tool: String) -> void:
-	if tool != "":
-		_part(tool, at, SHOULDER, ang)
-	_part("sleeve", at, SHOULDER, ang, JOBS[home.type]["tunic"] if home else tunic)
-	_part("hand", at, SHOULDER, ang)
+## True at the moment the tool hits.
+func _strikes(dt: float) -> bool:
+	return fposmod(anim - SWING * SWING_AT[5], SWING) < dt
 
 
 func tool_is_hammer() -> bool:
@@ -654,119 +648,61 @@ func _tool() -> String:
 	return PICK_PIC[tier] if name == "pick" else name
 
 
-# --- style sample: whole painted bodies, one picture per step
-
-const SWING := 0.84  ## seconds for one blow
-const SWING_AT := [0.0, 0.14, 0.28, 0.40, 0.52, 0.58, 0.66, 0.80]  ## when each picture starts, the fifth hits
-
-
-func _is_sample() -> bool:
-	return Art.style != "" and (home == null or home.type == "forge")
-
-
-## True at the moment the tool hits.
-func _strikes(dt: float) -> bool:
-	return fposmod(anim - SWING * SWING_AT[5], SWING) < dt if _is_sample() else fmod(anim, 0.42) < dt
-
-
-func _draw_sample() -> void:
-	var smith := home != null
+func _draw() -> void:
+	var look_of: Dictionary = JOBS[home.type] if home else {}
+	var apron := look_of.has("apron")
 	var action := "stand"
-	var k := int(anim * 3.0) % 4
+	var frame := int(anim * 3.0) % 4
 	var lean := 0.0
+	var tool := _tool()
+	var turn := 0.0
 	if climbing:
 		action = "climb"
-		k = int(anim * 7.0) % 4
+		frame = int(anim * 7.0) % 4
 	elif state == WALK:
 		action = "walk"
-		k = int(anim * 13.0) % 8
+		frame = int(anim * 13.0) % 8
+	elif state == WORK and site and site == home and site.built and look_of["move"] == "stir":
+		action = "stir"
+		frame = int(anim * 5.0) % 4
+		turn = HOLD.get(tool, 0.0)
 	elif state == WORK:
 		action = "swing"
 		var u := fposmod(anim, SWING) / SWING
-		k = SWING_AT.rfind_custom(func(v: float): return v <= u)
+		frame = SWING_AT.rfind_custom(func(v: float): return v <= u)
 		lean = clampf(dig_dir.y, -1, 1) * 0.3
-	var mark: Dictionary = Art.marks["actions"][action][k]
-	var size := Vector2(Art.marks["size"][0], Art.marks["size"][1])
-	var foot := Vector2(Art.marks["foot"][0], Art.marks["foot"][1])
-	var at := Transform2D(0.0, Vector2(facing, 1) * 0.86, 0.0, Vector2.ZERO) * Transform2D(lean, Vector2(0, -5)) * Transform2D(0.0, Vector2(0, 5))
-	var sheet := Art.trial_tex("dwarf_apron" if smith and Art.style == "cast" else "dwarf")
-	var row: Array = Art.TRIAL_ROW[action]
-	var cell := Vector2(sheet.get_width() / 8.0, sheet.get_height() / 15.0)
-	var layer := func(n: int, tint: Color) -> void:
-		draw_set_transform_matrix(at)
-		draw_texture_rect_region(sheet, Rect2(-foot, size), Rect2(Vector2(row[1] + k, row[0] + n) * cell, cell), tint)
+	elif mug and state == IDLE:
+		action = "drink"
+		frame = int(maxf(sin(anim * 1.4), 0.0) * 3.99)
+		tool = "mug"
+	var mark: Dictionary = Art.marks()["actions"][action]["frames"][frame]
+	var hat: Array = mark["hat"]
+	var at := Transform2D(0.0, Vector2(facing, 1) * SIZE, 0.0, Vector2.ZERO) * Transform2D(lean, Vector2(0, -5)) * Transform2D(0.0, Vector2(0, 5))
 	Art.put_glow(self, Vector2(0, 0), 8.0, Color(0.05, 0.02, 0.08, 0.45))
-	if not pack.is_empty():
-		var most: String = pack.keys()[0]
-		_part("load", Vector2(-1, 0), Vector2.ZERO, 0.0, Hud.RES_COL[most].lightened(0.25))
-		_part("basket", Vector2(-1, 0))
-	layer.call(0, Color.WHITE)
-	layer.call(1, JOBS["forge"]["tunic"] if smith else tunic)
-	layer.call(2, beard)
-	if smith and Art.style == "cast":
-		layer.call(3, JOBS["forge"]["apron"])
-	var h: Array = mark["hat"]
-	draw_set_transform_matrix(at * Transform2D(h[2], Vector2(h[0], h[1])))
-	draw_texture_rect(Art.trial_tex("hat_forge" if smith else "hat_digger"), Rect2(-7, -11.2, 16, 12), false, Color.WHITE if smith else HELMET[tier])
-	if mark["tool"] != null:
-		var name := _tool()
-		draw_set_transform_matrix(at * Transform2D(mark["tool"][2], Vector2(mark["tool"][0], mark["tool"][1])))
-		draw_texture_rect(Art.trial_tex(name), Rect2(-10, -16, 20, 20), false)
-		layer.call(4, Color.WHITE)
-	draw_set_transform(Vector2.ZERO)
-	if not smith:
-		Art.put_glow(self, Vector2((h[0] + 4.0) * facing, h[1] - 6.0) * 0.86, 9.0, Color(1.0, 0.86, 0.45, 0.35))
-	if fare == 0:
-		Art.put(self, "hungry", Vector2(2, -21))
-
-
-func _draw() -> void:
-	if _is_sample():
-		_draw_sample()
-		return
-	var look_of: Dictionary = JOBS[home.type] if home else {}
-	var cloth: Color = look_of.get("tunic", tunic)
-	var walking := state == WALK
-	var stride := sin(anim * 12.0) * 0.55 if walking else 0.0
-	var by := Vector2(0, -absf(sin(anim * 12.0)) * 1.1 if walking else sin(anim * 2.0) * 0.25)
-	Art.put_glow(self, Vector2(0, 0), 8.0, Color(0.05, 0.02, 0.08, 0.45))
-	_part("leg_back", Vector2.ZERO, Vector2(-1.9, HIP), stride)
-	_part("leg_front", Vector2.ZERO, Vector2(1.7, HIP), -stride)
-	if climbing:
-		_arm(by, -1.25 + sin(anim * 9.0) * 0.35, "")
 	if not pack.is_empty():
 		var most: String = pack.keys()[0]
 		for k: String in pack:
 			if pack[k] > pack[most]:
 				most = k
-		_part("load", by, Vector2.ZERO, 0.0, Hud.RES_COL[most].lightened(0.25))
-		_part("basket", by)
-	_part("tunic", by, Vector2.ZERO, 0.0, cloth)
-	if look_of.has("apron"):
-		_part("apron", by, Vector2.ZERO, 0.0, look_of["apron"])
-	_part("belt", by)
-	_part("head", by)
-	if home:
-		_part("hat_" + home.type, by)
-	else:
-		_part("hat_digger", by, Vector2.ZERO, 0.0, HELMET[tier])
-	_part("beard", by, Vector2(1.5, -10), sin(anim * 2.6) * 0.04, beard)
-	if climbing:
-		_arm(by, -1.25 - sin(anim * 9.0) * 0.35, "")
-	elif state == WORK and site and site == home and look_of["move"] == "stir":
-		_arm(by, 0.2 + sin(anim * 5.0) * 0.25, _tool())
-	elif state == WORK:
-		var aim := clampf(dig_dir.y, -1, 1) * 0.6
-		_arm(by, aim - 1.1 + 1.7 * absf(sin(anim * 6.5)), _tool())
-	elif mug and state == IDLE:
-		_arm(by, -0.15 - 0.75 * maxf(sin(anim * 1.4), 0.0), "mug")
-	else:
-		_arm(by, 0.75 - stride * 0.3, _tool())
+		draw_set_transform_matrix(at * Transform2D(0.0, Vector2(hat[0] - 1.4, hat[1] + 12.6)))
+		draw_texture_rect(Art.tex("dwarf/load"), Art.BASKET, false, Hud.RES_COL[most].lightened(0.25))
+		draw_texture_rect(Art.tex("dwarf/basket"), Art.BASKET, false)
+	draw_set_transform_matrix(at)
+	Art.put_dwarf(self, action, frame, 0, apron)
+	Art.put_dwarf(self, action, frame, 1, apron, look_of.get("tunic", tunic))
+	Art.put_dwarf(self, action, frame, 2, apron, beard)
+	if apron:
+		Art.put_dwarf(self, action, frame, 4, true, look_of["apron"])
+	draw_set_transform_matrix(at * Transform2D(hat[2], Vector2(hat[0], hat[1])))
+	draw_texture_rect(Art.tex("dwarf/hat_" + (home.type if home else "digger")), Art.HAT, false, Color.WHITE if home else HELMET[tier])
+	if mark["tool"] != null and tool != "":
+		draw_set_transform_matrix(at * Transform2D(mark["tool"][2] + turn, Vector2(mark["tool"][0], mark["tool"][1])))
+		draw_texture_rect(Art.tex("dwarf/" + tool), Art.HELD, false)
+		draw_set_transform_matrix(at)
+		Art.put_dwarf(self, action, frame, 3, apron)
 	draw_set_transform(Vector2.ZERO)
 	if home == null or home.type == "mine":
-		Art.put_glow(self, Vector2(3.6 * facing, -14.6) + by, 9.0, Color(1.0, 0.86, 0.45, 0.35))
-
-
+		Art.put_glow(self, at * Vector2(hat[0] + 4.0, hat[1] - 6.0), 9.0, Color(1.0, 0.86, 0.45, 0.35))
 	if fare == 0:
 		Art.put(self, "hungry", Vector2(2, -21))
 

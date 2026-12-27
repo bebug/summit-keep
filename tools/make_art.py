@@ -11,6 +11,9 @@ from multiprocessing import Pool
 
 import numpy as np
 
+import figures
+import rooms
+from cast import Cast, small
 from paint import F, Sheet, blur, flow_from, mix, noise, paint, smooth, write_png
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art")
@@ -254,40 +257,21 @@ def s_ridge_near(rng):
 
 # --- buildings: origin at the middle of the floor line, 8 px per unit
 
+def cast(w, h, ox, oy, scale, wobble=0.3):
+    return Cast(w, h, ox, oy, scale, 2, wobble)
+
+
 def building(w=56):
-    return Sheet(w, 40, w / 2, 36, 8)
+    return cast(w, 40, w / 2, 36, 8)
 
 
-def niche(s, w, h, col=DARK):
-    s.add(s.arch(0, w, h), col, bevel=1, amount=0)
-    s.add(s.arch(0.8, w * 0.86, h * 0.89), mix(col, rgb("6a4a50"), 0.32), bevel=5, amount=0.5)
-    s.tone(s.arch(0, w, h) * -1, rgb("120c18"), 0.75, 3.0)
+def niche(s, w, h, col=None):
+    rooms.back_wall(s, np.random.default_rng(int(w * h)), w, h, col)
 
 
-def frame(rng, w, h, rim=3.4, canvas=56, sheet=None):
-    """Dressed stones around an opening. Painted light grey, the game tints it like the rock."""
-    s = sheet or building(canvas)
-    hole = s.arch(0, w, h, 4)
-    r = min(w * 0.5, h * 0.55)
-    col = rgb("d8d4d0")
-    n = 11
-    for k in range(n):
-        a0, a1 = np.pi + np.pi * k / n, np.pi + np.pi * (k + 1) / n
-        out = rim * rng.uniform(0.85, 1.2) * (1.35 if k == n // 2 else 1)
-        pts = []
-        for a, ex in [(a0, 0), (a1, 0), (a1, out), (a0, out)]:
-            pts.append((np.cos(a) * (w / 2 + ex), -(h - r) + np.sin(a) * (r + ex)))
-        s.add(s.poly(pts) + 0.12, col * rng.uniform(0.85, 1.05), bevel=1.3)
-    y = -(h - r)
-    while y < -0.5:
-        step = min(rng.uniform(3.2, 5), -y)
-        for side in (-1, 1):
-            x = side * (w / 2) - (rim if side < 0 else 0)
-            s.add(s.box(x, y, rim, step, 0.5) + 0.12, col * rng.uniform(0.85, 1.05), bevel=1.3)
-        y += step
-    s.a *= np.clip(hole * s.s + 0.5, 0, 1)
-    s.a *= np.clip(-s.y * s.s + 0.5, 0, 1)
-    return s.finish(rng, 0.75, rough=0.35)
+def frame(rng, w, h, sheet=None):
+    s = sheet or Cast(56, 40, 28, 36, 8, 2)
+    return small(rooms.arch_stones(rng, s, w, h), 2)
 
 
 def b_frame_room(rng):
@@ -295,24 +279,24 @@ def b_frame_room(rng):
 
 
 def b_frame_smelter(rng):
-    return frame(rng, 27, 22, 5.0)
+    return frame(rng, 27, 22)
 
 
 def b_frame_house(rng):
-    return frame(rng, 13, 19, 3.6)
+    return frame(rng, 13, 19)
 
 
 def b_frame_farm(rng):
-    return frame(rng, 58, 28, canvas=72)
+    return frame(rng, 58, 28, Cast(72, 40, 36, 36, 8, 2))
 
 
 def tall():
     """Canvas for rooms of 3 x 3 cells."""
-    return Sheet(56, 56, 28, 52, 8)
+    return cast(56, 56, 28, 52, 8)
 
 
 def b_frame_grove(rng):
-    return frame(rng, 41, 44, sheet=tall())
+    return frame(rng, 41, 44, Cast(56, 56, 28, 52, 8, 2))
 
 
 def b_niche(rng):
@@ -416,8 +400,10 @@ def b_copper_smelter(rng):
 
 def b_smelter(rng):
     s = building()
-    s.add(s.poly([(-3.6, -19), (4.2, -19), (2.9, -32), (-1.8, -32)]), DARK, bevel=1, amount=0)
-    s.add(s.poly([(4.2, -19), (6.0, -19), (4.4, -32), (2.9, -32)]), STONE, bevel=1)
+    s.add(s.poly([(-4.2, -19), (5.2, -19), (3.4, -31), (-2.4, -31)]), STONE_D * 1.1, bevel=2.4)
+    for y, x in [(-29.4, -0.8), (-27.0, 1.8), (-24.8, -1.2)]:
+        s.add(s.box(x - 1.8, y - 1.0, 3.6, 2.0, 0.5), STONE * rng.uniform(0.85, 1.05), bevel=0.8)
+    s.add(s.box(-3.6, -33.4, 8.2, 2.6, 0.6), STONE, bevel=1.0, shadow=0.6)
     niche(s, 27, 22, rgb("341a1c"))
     s.tone(s.ellipse(0, -5, 9, 6), rgb("c8481e"), 0.45, 7)
     s.add(s.poly([(-12, 0), (12, 0), (9.6, -4.8), (-9.6, -4.8)]), STONE_D, bevel=1.4)
@@ -429,20 +415,7 @@ def b_smelter(rng):
 
 
 def b_forge(rng):
-    s = building()
-    niche(s, 41, 28)
-    s.tone(s.circle(-10, -11, 7), rgb("d8652a"), 0.35, 9)
-    s.add(s.poly([(-18.6, 0), (-2.4, 0), (-3.4, -9.6), (-17.6, -9.6)]), STONE_D * 1.15, bevel=1.8, shadow=1.4)
-    for y in (-3.4, -6.6):
-        s.add(s.box(-18, y, 15, 0.45), DARK, bevel=0.3, amount=0.2)
-    s.add(s.box(-18.4, -11.2, 16, 2.0, 0.6), STONE, bevel=0.9)
-    s.add(s.box(5.4, -6, 8.4, 6, 0.6), WOOD_D, bevel=1.4, shadow=1.2)
-    s.add(s.poly([(0.6, -11.6), (3.6, -12.8), (16.6, -12.8), (16.6, -10), (12.6, -8.2), (13.2, -6), (6.4, -6), (7, -8.4), (3.6, -9.6)]), rgb("66758c"), bevel=1.3, shadow=1)
-    s.add(s.box(3, -24.2, 15.5, 1.5, 0.6), WOOD_D, bevel=0.7, shadow=1)
-    for x in (5.6, 10.4, 15.2):
-        s.add(s.line(x, -23, x, -17, 0.55), WOOD, bevel=0.5, shadow=0.6)
-        s.add(s.box(x - 1.9, -18, 3.8, 2.0, 0.5), STEEL, bevel=0.8, shadow=0.5)
-    return s.finish(rng, 0.8, rough=0.25)
+    return rooms.forge(rng)
 
 
 def b_steelworks(rng):
@@ -511,7 +484,7 @@ def b_grove(rng):
 
 def b_giant(rng):
     """Giant mushroom, grown by the game. Its stem is the wood."""
-    s = Sheet(24, 40, 12, 38, 12)
+    s = Cast(24, 40, 12, 38, 12, 1, 0.25)
     s.add(s.poly([(-4.2, 0), (4.4, 0), (2.8, -8), (2.4, -24), (-2.2, -24), (-2.8, -8)]) - 0.4, rgb("d8b98a"), bevel=2.6)
     for x, y, h in [(-1.4, -4, 8), (0.8, -7, 10), (-0.4, -15, 7), (1.6, -19, 4)]:
         s.add(s.line(x, y, x * 0.8, y - h, 0.25), rgb("a07a4c"), bevel=0.3, amount=0.4)
@@ -526,7 +499,8 @@ def b_giant(rng):
 def gear(s, x, y, r, col, teeth=9):
     for k in range(teeth):
         a = k * 2 * np.pi / teeth
-        s.add(s.line(x + np.cos(a) * r * 0.7, y + np.sin(a) * r * 0.7, x + np.cos(a) * r * 1.12, y + np.sin(a) * r * 1.12, r * 0.17), col, bevel=r * 0.14)
+        c, d = np.cos(a), np.sin(a)
+        s.add(s.poly([(x + c * r * u - d * r * v, y + d * r * u + c * r * v) for u, v in [(0.7, -0.24), (1.2, -0.15), (1.2, 0.15), (0.7, 0.24)]]), col, bevel=r * 0.16)
     s.add(s.circle(x, y, r * 0.86), col, bevel=r * 0.24, shadow=0.5)
     s.add(s.circle(x, y, r * 0.3), DARK, bevel=0.4, amount=0.1)
 
@@ -598,7 +572,7 @@ def b_workshop(rng):
 
 def b_roller(rng):
     """Cradle with one big boulder, tips to the left. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     s.add(s.line(10, -1, 6, -12, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
     s.add(s.line(-9, -1, -9, -8, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
     s.add(s.poly([(np.cos(k * 0.7) * 9.6 * rng.uniform(0.93, 1.04) + 0.6, -21.4 + np.sin(k * 0.7) * 9.6 * rng.uniform(0.93, 1.04)) for k in range(9)]), STONE, bevel=5.5, shadow=1)
@@ -614,7 +588,7 @@ def b_roller(rng):
 
 def b_trapdoor(rng):
     """Winch and props below a hatch in the path. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     for x in (-13, 13):
         s.add(s.line(x, -0.6, x, -28, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
     s.add(s.box(-16, -31.4, 32, 3.6, 0.7), WOOD, bevel=1.4, shadow=1.3)
@@ -636,7 +610,7 @@ def b_trapdoor(rng):
 
 def b_hatch(rng):
     """Closed hatch, lies on the path. Origin at the middle of its upper edge."""
-    s = Sheet(28, 10, 14, 4, 16)
+    s = Cast(28, 10, 14, 4, 16, 1, 0.12)
     for k in range(5):
         s.add(s.box(-11 + k * 4.4, -0.9, 4.2, 2.6, 0.5), WOOD * rng.uniform(0.88, 1.05), bevel=0.8, shadow=0.4)
     for x in (-11.4, 11.4):
@@ -646,7 +620,7 @@ def b_hatch(rng):
 
 def b_hatch_open(rng):
     """The same hatch with both flaps down."""
-    s = Sheet(28, 20, 14, 4, 16)
+    s = Cast(28, 20, 14, 4, 16, 1, 0.25)
     s.add(s.box(-10.4, -0.8, 20.8, 14.4, 1.2), DARK, bevel=1, amount=0)
     for side in (-1, 1):
         s.add(s.poly([(10.8 * side, -0.6), (9.2 * side, -0.6), (7.2 * side, 10.6), (9.2 * side, 11)]), WOOD * 0.9, bevel=0.8, shadow=0.5)
@@ -748,7 +722,7 @@ def b_brewery(rng):
 
 def b_hungry(rng):
     """Thought bubble with an empty bowl, shown over hungry dwarves. Origin at its tip."""
-    s = Sheet(16, 18, 8, 17, 8)
+    s = cast(16, 18, 8, 17, 8)
     white = rgb("fff8ea")
     s.add(s.circle(0, -1.4, 0.9), white, bevel=0.5)
     s.add(s.circle(0.8, -3.6, 1.2), white, bevel=0.6)
@@ -760,7 +734,7 @@ def b_hungry(rng):
 
 def b_spout(rng):
     """Tilting kettle that pours pitch to the left. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     for x in (-8, 11):
         s.add(s.line(x, -0.8, 1.5 + (x - 1.5) * 0.35, -14, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
     s.add(s.box(-11, -2, 24, 2, 0.6), WOOD_D, bevel=1)
@@ -776,7 +750,7 @@ def b_spout(rng):
 
 def b_steam(rng):
     """Copper boiler with a gauge and a nozzle to the left. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     copper = rgb("d8803f")
     s.add(s.box(-9, -4.6, 22, 4.6, 0.6), STONE_D * 1.1, bevel=1.4, shadow=1)
     s.add(s.box(-1.6, -3.6, 7, 3.0, 0.6), rgb("ff8a34"), bevel=0.6, amount=0.4)
@@ -813,14 +787,14 @@ def scroll(s, k):
 
 def b_plan(rng):
     """Old building plan on a scroll. Marks halls on the map and traps whose plan is missing."""
-    s = Sheet(18, 18, 9, 9, 8)
+    s = cast(18, 18, 9, 9, 8)
     scroll(s, 1.0)
     return s.finish(rng, 0.45, rough=0.1)
 
 
 def b_blast(rng):
     """Powder kegs behind an iron funnel. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     s.add(s.box(-13, -2.2, 28, 2.2, 0.6), WOOD_D, bevel=1)
     s.add(s.poly([(-17.4, -22.8), (-17.4, -5), (-6, -9.6), (-6, -18.4)]) - 0.4, STEEL * 0.7, bevel=2.2, shadow=1.1)
     s.add(s.box(-18.6, -24, 2.8, 20, 0.8), STEEL * 0.95, bevel=1, shadow=0.7)
@@ -839,7 +813,7 @@ def b_blast(rng):
 
 def b_prism(rng):
     """Big crystal between brass rings, looks to the left. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     s.add(s.poly([(-9, 0), (10, 0), (6.4, -7), (-5.4, -7)]) - 0.3, STONE, bevel=2, shadow=1)
     s.add(s.box(-6.4, -8.6, 13.6, 2.4, 0.6), GOLD, bevel=1, shadow=0.7)
     s.add(np.abs(s.ellipse(0.4, -18.4, 11.4, 10.2)) - 0.9, GOLD, bevel=0.9, shadow=0.8)
@@ -896,7 +870,7 @@ def b_mine(rng):
 
 def b_rockfall(rng):
     """Bin full of stones with a chute to the left. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     for x in (-10, 12):
         s.add(s.line(x, -1, x, -21, 1.6), WOOD_D * 1.2, bevel=1.3, shadow=1)
     s.add(s.line(-10, -3, 12, -13, 0.9), WOOD_D, bevel=0.8)
@@ -914,7 +888,7 @@ def b_rockfall(rng):
 
 def b_thrower(rng):
     """Heavy crossbow on a stand, aims to the left. 2 x 2 cells."""
-    s = Sheet(40, 40, 20, 36, 8)
+    s = cast(40, 40, 20, 36, 8)
     for x in (-7, 9):
         s.add(s.line(1, -11, x, -0.8, 1.5), WOOD_D * 1.2, bevel=1.2, shadow=1)
     s.add(s.box(-9, -2, 20, 2, 0.6), WOOD_D, bevel=1)
@@ -933,7 +907,7 @@ def b_thrower(rng):
 
 def b_embrasure(rng):
     """Opening in the outer crust, 16 x 16 units around its middle."""
-    s = Sheet(20, 20, 10, 10, 16)
+    s = Cast(20, 20, 10, 10, 16, 1, 0.25)
     s.add(s.circle(0, 0, 6.2), DARK, bevel=1, amount=0)
     for k in range(9):
         a = k * 2 * np.pi / 9 + rng.uniform(-0.1, 0.1)
@@ -943,14 +917,14 @@ def b_embrasure(rng):
 
 
 def b_boulder(rng):
-    s = Sheet(12, 12, 6, 6, 16)
+    s = Cast(12, 12, 6, 6, 16, 1, 0.12)
     s.add(s.poly([(np.cos(k * 0.785) * 4.4 * rng.uniform(0.88, 1.08), np.sin(k * 0.785) * 4.4 * rng.uniform(0.88, 1.08)) for k in range(8)]), STONE, bevel=3)
     return s.finish(rng, 0.6, rough=0.15)
 
 
 def b_bolt(rng):
     """Points to the right."""
-    s = Sheet(20, 6, 10, 3, 16)
+    s = Cast(20, 6, 10, 3, 16, 1, 0.12)
     s.add(s.line(-8, 0, 6, 0, 0.6), WOOD, bevel=0.5)
     s.add(s.poly([(5, -1.7), (9.4, 0), (5, 1.7)]), STEEL * 1.1, bevel=0.8)
     for k in (-1, 1):
@@ -958,132 +932,9 @@ def b_bolt(rng):
     return s.finish(rng, 0.45, rough=0.1)
 
 
-# --- elf: like the dwarf, all parts on one canvas with the feet at the origin, facing right
-
-def elf():
-    return Sheet(32, 36, 14, 32, 14)
-
-
-def e_leg(rng):
-    """Used for both legs, hip at (0, -9)."""
-    s = elf()
-    s.add(s.line(0, -9, 0, -2.4, 1.25, 1.0), rgb("e4dcc4"), bevel=1)
-    s.add(s.poly([(-1.3, 0), (3.0, 0), (3.6, -0.9), (1.1, -4.2), (-1.3, -4.2)]) - 0.15, rgb("7a5a34"), bevel=1)
-    return s.finish(rng, 0.35, rough=0.1)
-
-
-def e_body(rng):
-    """Light grey, tinted by the kind of elf."""
-    s = elf()
-    s.add(s.poly([(-2.8, -17.6), (-6.6, -9), (-7.4, -4.6), (-3.4, -6.4), (-1, -9)]) - 0.2, rgb("a8a4a8"), bevel=1.8)
-    s.add(s.poly([(-2.6, -18.4), (2.6, -18.4), (3.0, -13), (3.9, -7.0), (-3.4, -7.0), (-2.6, -13)]) - 0.3, rgb("dcd8d4"), bevel=2.2, shadow=0.6)
-    s.add(s.box(-3.0, -12.7, 6.2, 1.3, 0.4), GOLD, bevel=0.7)
-    return s.finish(rng, 0.38, rough=0.12)
-
-
-def e_head(rng):
-    s = elf()
-    s.add(s.poly([(-3.4, -25.6), (0.2, -27.6), (1.6, -24), (-1.4, -18), (-4.8, -14.6), (-4.6, -20)]) - 0.3, rgb("f0d890"), bevel=1.8)
-    s.add(s.ellipse(0.7, -22.3, 2.6, 3.1), rgb("f4d0ac"), bevel=2.1, shadow=0.4)
-    s.add(s.poly([(-0.6, -21.6), (-5.0, -25.4), (-0.2, -23.6)]), rgb("f0c49c"), bevel=0.7, shadow=0.3)
-    s.add(s.poly([(-2.2, -24), (0.2, -26), (3.2, -24.6), (3.0, -23.7), (0, -24.6)]) - 0.3, rgb("f0d890"), bevel=0.9)
-    s.add(s.ellipse(2.0, -22.5, 0.5, 0.65), rgb("2f6a4a"), bevel=0.2, amount=0)
-    s.add(s.line(1.2, -23.8, 2.8, -23.5, 0.22), rgb("a8803c"), bevel=0.2)
-    s.add(s.poly([(3.0, -22.3), (4.2, -21.2), (3.0, -20.9)]) - 0.1, rgb("f0c49c"), bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def e_helmet(rng):
-    s = elf()
-    s.add(s.poly([(-2.8, -22.4), (-2.6, -25.4), (0.2, -27.6), (3.0, -26), (3.6, -23.4), (0.8, -24.0)]) - 0.3, STEEL, bevel=1.4)
-    s.add(s.poly([(-1.2, -26.4), (-5.6, -30.4), (-3.4, -25.2)]) - 0.2, GOLD, bevel=0.8)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def e_arm(rng):
-    """Stretched to the right from the shoulder at (0, -16.6). Light grey, tinted."""
-    s = elf()
-    s.add(s.line(0, -16.6, 5.0, -16.6, 1.25, 0.95), rgb("dcd8d4"), bevel=1)
-    s.add(s.circle(6.2, -16.6, 1.15), rgb("f4d0ac"), bevel=0.9)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def e_spear(rng):
-    """Held at (6.2, -16.6), pointing up."""
-    s = elf()
-    s.add(s.line(6.2, -5.5, 6.2, -27, 0.45), rgb("d8c08a"), bevel=0.4)
-    s.add(s.poly([(4.9, -26), (6.2, -31.2), (7.5, -26), (6.2, -25)]), STEEL * 1.1, bevel=0.8)
-    return s.finish(rng, 0.3, rough=0.08)
-
-
-def e_shield(rng):
-    s = elf()
-    s.add(s.poly([(2.2, -17.6), (6, -19), (9.8, -17.6), (9.4, -11), (6, -6.6), (2.6, -11)]) - 0.3, rgb("4f8a5a"), bevel=1.6, shadow=0.7)
-    s.add(np.abs(s.poly([(2.2, -17.6), (6, -19), (9.8, -17.6), (9.4, -11), (6, -6.6), (2.6, -11)]) + 0.5) - 0.35, GOLD, bevel=0.5)
-    s.add(s.poly([(6, -16.4), (7.7, -12.8), (6, -9.8), (4.3, -12.8)]), rgb("f0ead0"), bevel=0.8)
-    return s.finish(rng, 0.32, rough=0.1)
-
-
-def e_hood(rng):
-    """Druid: leafy hood with small antlers."""
-    s = elf()
-    for d in (0, 2.6):
-        s.add(s.line(-1.4 + d, -26, -3.2 + d * 2.2, -30.6, 0.4), rgb("c8a878"), bevel=0.35)
-        s.add(s.line(-2.4 + d * 1.6, -28.6, -4.4 + d * 2.8, -28.9, 0.3), rgb("c8a878"), bevel=0.3)
-    s.add(s.poly([(-5.4, -14.4), (-5.6, -21), (-3.6, -26), (0.4, -27.8), (3.6, -25.6), (3.4, -24), (0.4, -24.8), (-1.6, -22), (-2.0, -15.4)]) - 0.3, rgb("3f7a4a"), bevel=1.6, shadow=0.5)
-    s.add(s.poly([(-3, -24), (-0.8, -26.8), (-0.2, -23.8)]), rgb("7ab84e"), bevel=0.6)
-    return s.finish(rng, 0.3, rough=0.12)
-
-
-def e_staff(rng):
-    """Held at (6.2, -16.6). The game adds the glow."""
-    s = elf()
-    s.add(s.line(6.2, -5.0, 6.2, -26, 0.6), rgb("9a7040"), bevel=0.5)
-    s.add(np.abs(s.circle(6.2, -27.6, 2.4)) - 0.45, rgb("9a7040"), bevel=0.4)
-    s.add(s.circle(6.2, -27.6, 1.5), rgb("8cf08a"), bevel=1)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def e_band(rng):
-    """Blade dancer: red headband with flying ends."""
-    s = elf()
-    s.add(s.poly([(-2.6, -24.4), (-9.6, -26.4), (-8.6, -24.2), (-10.4, -22.6), (-2.6, -23)]) - 0.15, rgb("c8304a"), bevel=0.7)
-    s.add(s.poly([(-2.9, -24.8), (3.2, -25.2), (3.3, -23.8), (-2.8, -23.2)]) - 0.1, rgb("e0405a"), bevel=0.7, shadow=0.3)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def e_blade(rng):
-    """Curved sword, held at (6.2, -16.6)."""
-    s = elf()
-    s.add(s.poly([(5.6, -17.4), (6.0, -23), (8.8, -28.4), (8.2, -22.8), (7.0, -17.4)]) - 0.15, STEEL * 1.15, bevel=0.8)
-    s.add(s.box(4.6, -17.6, 3.6, 0.9, 0.3), GOLD, bevel=0.5)
-    s.add(s.line(6.2, -16.6, 6.2, -14.4, 0.6), rgb("7a2a3a"), bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.08)
-
-
-def e_visor(rng):
-    """Ironclad: closed helmet with a crest."""
-    s = elf()
-    s.add(s.poly([(-1.6, -27), (-5.6, -28.6), (-6.2, -23), (-3.2, -24.4)]) - 0.2, rgb("5a4a9a"), bevel=0.9)
-    s.add(s.poly([(-3.8, -18.4), (-3.8, -24.6), (-1.2, -28), (2.2, -28), (4.4, -24.8), (4.8, -20.6), (2.8, -18)]) - 0.3, STEEL * 0.95, bevel=2, shadow=0.6)
-    s.add(s.line(1.2, -22.8, 4.6, -22.6, 0.5), rgb("1c1420"), bevel=0.2, amount=0)
-    s.add(s.line(3.0, -21, 3.0, -18.8, 0.3), rgb("1c1420"), bevel=0.2, amount=0)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def e_tower(rng):
-    """Tower shield of the ironclads."""
-    s = elf()
-    pts = [(1.8, -20.6), (6.2, -21.8), (10.6, -20.6), (10.4, -5.4), (6.2, -3.8), (2.0, -5.4)]
-    s.add(s.poly(pts) - 0.3, STEEL * 0.85, bevel=1.8, shadow=0.8)
-    s.add(np.abs(s.poly(pts) + 0.6) - 0.4, GOLD, bevel=0.5)
-    s.add(s.poly([(6.2, -17.4), (8.4, -12.8), (6.2, -8.2), (4.0, -12.8)]), rgb("6a58b8"), bevel=1)
-    return s.finish(rng, 0.32, rough=0.1)
-
-
 def b_arrow(rng):
     """Points to the right."""
-    s = Sheet(14, 4, 7, 2, 16)
+    s = Cast(14, 4, 7, 2, 16, 1, 0.12)
     s.add(s.line(-5.6, 0, 4.4, 0, 0.35), rgb("d8c08a"), bevel=0.3)
     s.add(s.poly([(3.8, -1.1), (6.6, 0), (3.8, 1.1)]), STEEL * 1.1, bevel=0.5)
     for k in (-1, 1):
@@ -1091,69 +942,9 @@ def b_arrow(rng):
     return s.finish(rng, 0.35, rough=0.08)
 
 
-# --- human of the keep: same canvas as the elf, facing right
-
-def h_leg(rng):
-    """Used for both legs, hip at (0, -8.5)."""
-    s = elf()
-    s.add(s.line(0, -8.5, 0, -2.4, 1.7, 1.4), rgb("6a5a4c"), bevel=1.2)
-    s.add(s.poly([(-1.8, 0), (3.2, 0), (3.5, -1.3), (1.6, -4.4), (-1.8, -4.4)]) - 0.15, rgb("4a3226"), bevel=1.1)
-    return s.finish(rng, 0.35, rough=0.1)
-
-
-def h_body(rng):
-    """Light grey, tinted by the game."""
-    s = elf()
-    s.add(s.poly([(-3.4, -18.2), (3.2, -18.2), (3.8, -13), (4.6, -6.0), (-4.4, -6.0), (-3.8, -13)]) - 0.4, rgb("dcd8d4"), bevel=2.6)
-    s.add(s.box(-4.0, -11.4, 8.0, 1.6, 0.4), rgb("8a7a70"), bevel=0.8)
-    s.add(s.circle(0.4, -10.6, 1.0), rgb("fff0c0"), bevel=0.6)
-    return s.finish(rng, 0.38, rough=0.12)
-
-
-def h_head(rng):
-    """Round face, brown beard, iron hat with a brim."""
-    s = elf()
-    s.add(s.ellipse(-0.8, -21.4, 3.3, 3.5), rgb("6b4226"), bevel=1.8)
-    s.add(s.ellipse(0.7, -21.4, 2.9, 3.2), SKIN, bevel=2.3)
-    s.add(s.poly([(-1.8, -20.6), (0.6, -19.4), (3.6, -20.0), (3.0, -17.6), (1.0, -16.6), (-1.2, -17.8)]) - 0.2, rgb("7a4c2c"), bevel=1.2)
-    s.add(s.ellipse(2.1, -21.8, 0.5, 0.65), rgb("2a2436"), bevel=0.2, amount=0)
-    s.add(s.ellipse(3.6, -20.9, 0.8, 0.7), SKIN * 0.96, bevel=0.6)
-    s.add(s.poly([(-3.2, -23.4), (-2.6, -25.8), (0.2, -27.2), (3.2, -25.8), (3.8, -23.4)]) - 0.3, STEEL, bevel=1.8, shadow=0.5)
-    s.add(s.poly([(-5.4, -22.6), (-3.4, -24.0), (4.0, -24.0), (6.0, -22.6)]) - 0.15, STEEL * 0.85, bevel=0.8, shadow=0.5)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def h_arm(rng):
-    """Stretched to the right from the shoulder at (0, -16.4). Light grey, tinted."""
-    s = elf()
-    s.add(s.line(0, -16.4, 5.0, -16.4, 1.6, 1.25), rgb("dcd8d4"), bevel=1.2)
-    s.add(s.circle(6.3, -16.4, 1.3), rgb("fff0dc"), bevel=1)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def h_sword(rng):
-    """Held at (6.3, -16.4), pointing up and forward."""
-    s = elf()
-    s.add(s.poly([(6.6, -18.6), (8.4, -18.0), (13.0, -28.6), (12.6, -30.4), (11.4, -29.2)]) - 0.1, STEEL * 1.15, bevel=0.8)
-    s.add(s.line(5.0, -18.8, 9.4, -17.0, 0.6), GOLD, bevel=0.5)
-    s.add(s.line(7.0, -17.8, 5.8, -14.8, 0.6), WOOD_D, bevel=0.4)
-    return s.finish(rng, 0.3, rough=0.08)
-
-
-def h_bow(rng):
-    """Held at (6.3, -16.4), shoots to the right."""
-    s = elf()
-    pts = [(3.6, -25.4), (6.2, -22.4), (7.2, -18.4), (7.2, -14.4), (6.2, -10.4), (3.6, -7.4)]
-    for a, b in zip(pts, pts[1:]):
-        s.add(s.line(*a, *b, 0.65), WOOD, bevel=0.55)
-    s.add(s.line(3.6, -25.4, 3.6, -7.4, 0.2), rgb("f0e4c8"), bevel=0.2)
-    s.add(s.box(6.4, -17.8, 1.6, 2.8, 0.4), rgb("c43a30"), bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.08)
-
-
 def b_crates(rng):
     """Drop-off point in the hall."""
-    s = Sheet(30, 20, 15, 18, 12)
+    s = Cast(30, 20, 15, 18, 12, 1, 0.25)
     for x, y, w in [(-13, 0, 9.5), (-3.2, 0, 8), (-10, -9.5, 7)]:
         s.add(s.box(x, y - w, w, w, 0.6), WOOD, bevel=1.1, shadow=1)
         s.add(s.box(x + 1.4, y - w + 1.4, w - 2.8, w - 2.8, 0.3), WOOD_D, bevel=0.7)
@@ -1170,7 +961,7 @@ def footing_stone(s, rng, x, y, w, h):
 
 def b_footing(rng):
     """One cell of foundation, x -8..8, below the floor line y = 0. Light grey, tinted like the rock."""
-    s = Sheet(20, 10, 10, 2, 16)
+    s = Cast(20, 10, 10, 2, 16)
     for x, w, h in [(-8.4, 5.6, 3.6), (-2.6, 4.4, 4.4), (2.0, 6.4, 3.4)]:
         footing_stone(s, rng, x, 1.2, w, h)
     s.add(s.box(-8.6, -0.7, 17.2, 2.3, 0.4), rgb("e2ded8"), bevel=1.0, shadow=0.8)
@@ -1179,7 +970,7 @@ def b_footing(rng):
 
 def b_footing_end(rng):
     """Pier under the right end of a building where the rock stops at x = 8. Mirrored for the left end."""
-    s = Sheet(24, 20, 12, 2, 16)
+    s = Cast(24, 20, 12, 2, 16)
     for y, h, parts in [(1.4, 4.2, [(-2.6, 5.0), (2.4, 6.4)]), (5.4, 4.0, [(0.0, 8.4)]), (9.2, 3.8, [(2.2, 5.8)])]:
         for x, w in parts:
             footing_stone(s, rng, x, y, w, h)
@@ -1189,7 +980,7 @@ def b_footing_end(rng):
 
 
 def b_rubble(rng):
-    s = Sheet(48, 8, 24, 7, 8)
+    s = cast(48, 8, 24, 7, 8)
     for _ in range(22):
         x, r = rng.uniform(-21, 21), rng.uniform(0.9, 2.4)
         m = 7
@@ -1198,7 +989,7 @@ def b_rubble(rng):
 
 
 def mushroom(rng, cap):
-    s = Sheet(12, 12, 6, 11, 16)
+    s = Cast(12, 12, 6, 11, 16, 1, 0.12)
     s.add(s.poly([(-1.1, 0), (1.3, 0), (0.9, -6), (-0.8, -6)]) - 0.3, rgb("f2e4c8"), bevel=1.4)
     pts = [(np.cos(np.pi + np.pi * k / 14) * 4.7, -5.2 + np.sin(np.pi + np.pi * k / 14) * 4.6) for k in range(15)]
     s.add(s.poly(pts + [(3, -4.3), (-3, -4.3)]), rgb(cap), bevel=3, shadow=1)
@@ -1247,7 +1038,7 @@ def b_smoke(rng):
 
 def keep(rng, level):
     """The keep and its three expansions, all on the same ground."""
-    s = Sheet(108, 136, 54, 128, 8)
+    s = Cast(108, 136, 54, 128, 8, 1, 0.3)
 
     def wall(x0, x1, top, slope, seed_col):
         body = s.poly([(x0 - slope, 0), (x1 + slope, 0), (x1, top), (x0, top)])
@@ -1364,7 +1155,7 @@ def k_keep_4(rng):
 
 
 def k_flag(rng):
-    s = Sheet(40, 24, 1, 12, 16)
+    s = Cast(40, 24, 1, 12, 16, 1, 0.25)
     cloth = s.poly([(0, -10), (36, -9), (30, 0), (36, 9), (0, 10)])
     s.add(cloth, rgb("c43a30"), bevel=2.5)
     s.add(np.abs(cloth + 1.8) - 0.5, GOLD, bevel=0.6)
@@ -1375,7 +1166,7 @@ def k_flag(rng):
 
 def f_ladder(rng):
     """One cell, continues seamlessly above and below."""
-    s = Sheet(16, 16, 0, 0, 16)
+    s = Cast(16, 16, 0, 0, 16)
     for k in range(3):
         y = (k + 0.5) * 16 / 3
         s.add(s.line(3, y, 13, y, 0.95), WOOD, bevel=0.9)
@@ -1388,7 +1179,7 @@ def f_ladder(rng):
 
 
 def f_plank(rng):
-    s = Sheet(22, 6, 3, 2, 16)
+    s = Cast(22, 6, 3, 2, 16)
     s.add(s.box(-2, 0, 20, 2.6, 0.6), WOOD, bevel=1.1)
     for x in (1.5, 14.5):
         s.add(s.circle(x, 1.2, 0.5), STEEL, bevel=0.4)
@@ -1397,7 +1188,7 @@ def f_plank(rng):
 
 def f_beam(rng):
     """Wooden floor, one cell, continues seamlessly to both sides. Dwarves walk on the upper edge."""
-    s = Sheet(16, 8, 0, 1, 16)
+    s = Cast(16, 8, 0, 1, 16)
     s.add(s.box(-6, 2.0, 28, 2.6, 0.2), WOOD_D, bevel=1.0)
     for x in (2.6, 10.6):
         s.add(s.box(x, 1.8, 2.8, 4.4, 0.5), WOOD_D * 1.15, bevel=0.9, shadow=0.5)
@@ -1409,14 +1200,14 @@ def f_beam(rng):
 
 def f_brace(rng):
     """Slanted support under the end of a floor; the rock is on the left."""
-    s = Sheet(14, 14, 1, 1, 16)
+    s = Cast(14, 14, 1, 1, 16, 1, 0.12)
     s.add(s.line(0.6, 11, 9.6, 2.4, 1.15), WOOD_D * 1.15, bevel=1, shadow=0.5)
     s.add(s.circle(1.4, 10.4, 0.5), STEEL, bevel=0.4)
     return s.finish(rng, 0.5, rough=0.15)
 
 
 def f_lamp(rng):
-    s = Sheet(10, 14, 5, 6, 16)
+    s = Cast(10, 14, 5, 6, 16, 1, 0.12)
     s.add(s.line(0, -5.5, 0, -3.4, 0.45), rgb("4a4048"), bevel=0.4)
     s.add(np.abs(s.circle(0, -3.6, 1.1)) - 0.28, rgb("6a5c58"), bevel=0.3)
     s.add(s.poly([(-2.9, -1.8), (2.9, -1.8), (1.5, -3.4), (-1.5, -3.4)]), rgb("7a5a3a"), bevel=0.8)
@@ -1429,7 +1220,7 @@ def f_lamp(rng):
 
 
 def f_vacancy(rng):
-    s = Sheet(18, 22, 9, 9, 16)
+    s = Cast(18, 22, 9, 9, 16, 1, 0.25)
     s.add(s.poly([(-3, 5), (3, 5), (0, 11)]), rgb("f4e4bc"), bevel=1)
     s.add(s.circle(0, 0, 7.2), rgb("f4e4bc"), bevel=2.5)
     s.add(s.poly([(-1.4, -4.6), (1.4, -4.6), (0.8, 1.2), (-0.8, 1.2)]) - 0.2, rgb("c43a30"), bevel=0.8)
@@ -1437,69 +1228,18 @@ def f_vacancy(rng):
     return s.finish(rng, 0.5, rough=0.15)
 
 
-# --- dwarf: all parts share one canvas, feet at the origin, facing right. 16 px per unit
+# --- hats, basket and tools of the dwarves. Bodies: see figures.py
+
+HAT = 1.24  # hats are laid out for a head at (0.4, -12.9), this much smaller
+
 
 def dwarf():
-    return Sheet(28, 28, 14, 24, 16)
-
-
-def leg(rng, x, dim):
-    s = dwarf()
-    s.add(s.line(x, -4.2, x, -1.4, 1.5), rgb("5a4a5c") * dim, bevel=1.3)
-    s.add(s.poly([(x - 1.7, 0), (x + 2.7, 0), (x + 2.5, -1.5), (x + 1.1, -2.5), (x - 1.6, -2.5)]) - 0.15, rgb("6b4226") * dim, bevel=1.2)
-    return s.finish(rng, 0.35, rough=0.12)
-
-
-def d_leg_back(rng):
-    return leg(rng, -1.9, 0.75)
-
-
-def d_leg_front(rng):
-    return leg(rng, 1.7, 1.0)
-
-
-def d_tunic(rng):
-    """Light grey, tinted per dwarf."""
-    s = dwarf()
-    s.add(s.poly([(-4.7, -3.2), (4.9, -3.2), (4.5, -6.5), (3.2, -9.8), (-3.2, -9.8), (-4.6, -6.5)]) - 0.4, rgb("d4d0cc"), bevel=3)
-    return s.finish(rng, 0.4, rough=0.12)
-
-
-def d_belt(rng):
-    s = dwarf()
-    s.add(s.poly([(-5.0, -4.3), (5.2, -4.3), (5.1, -6.0), (-4.9, -6.0)]), rgb("6b4226"), bevel=0.9)
-    s.add(s.box(0.6, -6.3, 2.5, 2.3, 0.4), GOLD, bevel=0.8, shadow=0.3)
-    s.add(s.box(1.3, -5.6, 1.1, 0.9, 0.2), rgb("6b4226"), bevel=0.3)
-    return s.finish(rng, 0.35, rough=0.1)
-
-
-def d_head(rng):
-    """Bare head, the hats come on top."""
-    s = dwarf()
-    s.add(s.ellipse(-0.6, -12.6, 3.5, 3.0), rgb("8a5a38"), bevel=2)
-    s.add(s.ellipse(0.7, -11.3, 3.6, 3.2), SKIN, bevel=2.8)
-    s.add(s.circle(-1.9, -11, 0.95), SKIN * 0.92, bevel=0.8)
-    s.add(s.ellipse(2.35, -11.7, 0.62, 0.8), rgb("fff8ec"), bevel=0.4, amount=0.3)
-    s.add(s.circle(2.6, -11.6, 0.36), rgb("2a1d2a"), bevel=0.2, amount=0)
-    s.add(s.ellipse(4.2, -10.6, 1.35, 1.1), rgb("e08a70"), bevel=1)
-    s.add(s.line(1.5, -12.9, 3.3, -12.7, 0.38), rgb("5a3a28"), bevel=0.3)
-    return s.finish(rng, 0.3, rough=0.1)
+    """Canvas of a hat: 22 x 24 units, sits on the head at (10, 15)."""
+    return Cast(22.001 / HAT, 24.001 / HAT, 10.3 / HAT - 0.4, 14.0 / HAT + 12.9, 14 * HAT, 2, 0.06)
 
 
 def dome(s, col, h=3.7, w=4.2, y=-12.9):
     s.add(s.poly([(0.4 + np.cos(np.pi + np.pi * k / 14) * w, y + np.sin(np.pi + np.pi * k / 14) * h) for k in range(15)]), col, bevel=2.6, shadow=0.6)
-
-
-def d_hat_digger(rng):
-    """Helmet with lamp, tinted by the quality of the pick."""
-    s = dwarf()
-    pts = [(0.4 + np.cos(np.pi + np.pi * k / 14) * 4.2, -12.9 + np.sin(np.pi + np.pi * k / 14) * 3.7) for k in range(15)]
-    s.add(s.poly(pts), STEEL, bevel=2.8, shadow=0.6)
-    s.add(s.box(-4.5, -13.5, 9.8, 1.2, 0.5), STEEL * 0.8, bevel=0.6)
-    s.add(s.box(-0.2, -16.7, 1.2, 3.4, 0.4), GOLD, bevel=0.6)
-    s.add(s.circle(3.4, -14.6, 1.25), rgb("7a5a3a"), bevel=0.8)
-    s.add(s.circle(3.7, -14.6, 0.85), rgb("fff0a0"), bevel=0.5, amount=0.2)
-    return s.finish(rng, 0.3, rough=0.1)
 
 
 def d_hat_mine(rng):
@@ -1601,16 +1341,6 @@ def d_hat_coppersmith(rng):
     return s.finish(rng, 0.3, rough=0.1)
 
 
-def d_hat_forge(rng):
-    """Red headband, hair tied up."""
-    s = dwarf()
-    s.add(s.ellipse(-0.4, -14.0, 3.7, 2.4), rgb("5a3424"), bevel=1.6)
-    s.add(s.circle(-2.6, -17.0, 1.7), rgb("5a3424"), bevel=1.2)
-    s.add(s.box(-4.0, -14.0, 8.8, 1.5, 0.5), rgb("d03c2c"), bevel=0.7, shadow=0.4)
-    s.add(s.poly([(-3.8, -13.6), (-7.0, -12.0), (-6.0, -10.6), (-3.6, -12.4)]) - 0.1, rgb("d03c2c"), bevel=0.6)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
 def d_hat_workshop(rng):
     """Blue cap with a brass gear."""
     s = dwarf()
@@ -1668,147 +1398,9 @@ def d_hat_brewery(rng):
     return s.finish(rng, 0.3, rough=0.1)
 
 
-def d_apron(rng):
-    """Light grey, tinted by the profession."""
-    s = dwarf()
-    s.add(s.poly([(-1.4, -9.4), (3.6, -9.4), (4.4, -6.2), (4.7, -2.4), (-1.8, -2.4), (-1.8, -6.2)]) - 0.2, rgb("d8d4d0"), bevel=1.2, shadow=0.5)
-    s.add(s.box(0.4, -5.2, 2.8, 1.7, 0.3), rgb("b8b4b0"), bevel=0.5)
-    return s.finish(rng, 0.35, rough=0.12)
-
-
-def d_beard(rng):
-    """Light grey, tinted per dwarf."""
-    s = dwarf()
-    s.add(s.poly([(-2.0, -10.6), (4.6, -10.0), (4.9, -7.6), (3.4, -5.0), (1.8, -3.9), (0.1, -5.2), (-1.4, -7.6)]) - 0.3, rgb("d8d4ce"), bevel=2, shadow=0.5)
-    for x in (0.1, 1.7, 3.2):
-        s.add(s.line(x - 0.6, -9, 1.7 + (x - 1.7) * 0.4, -5, 0.22), rgb("948e90"), bevel=0.2, amount=0)
-    s.add(s.ellipse(3.0, -9.9, 2.0, 0.85), rgb("eae6e0"), bevel=0.8)
-    return s.finish(rng, 0.3, rough=0.12)
-
-
-def d_sleeve(rng):
-    """Arm stretched to the right from the shoulder at (0, -8.6). Light grey, tinted."""
-    s = dwarf()
-    s.add(s.line(0, -8.6, 3.7, -8.6, 1.6, 1.3), rgb("d4d0cc"), bevel=1.3)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hand(rng):
-    s = dwarf()
-    s.add(s.box(3.7, -9.8, 1.0, 2.5, 0.3), rgb("6b4226"), bevel=0.5)
-    s.add(s.circle(5.3, -8.6, 1.35), SKIN, bevel=1.1)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def tool(rng, head):
-    """Handle held at (5.3, -8.6), pointing straight up."""
-    s = dwarf()
-    s.add(s.line(5.3, -6.2, 5.3, -16.4, 0.62), WOOD, bevel=0.6)
-    head(s)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def pick_head(s, col, band):
-    s.add(s.poly([(0.3, -14.4), (2.6, -16.5), (5.3, -17.4), (8.0, -16.5), (10.3, -14.4), (7.7, -15.2), (5.3, -15.6), (2.9, -15.2)]) - 0.35, col, bevel=0.8)
-    s.add(s.box(4.1, -17.8, 2.4, 2.8, 0.3), band, bevel=0.6)
-
-
-def d_pickaxe_0(rng):
-    """Stone head, tied with cord."""
-    def head(s):
-        s.add(s.poly([(1.2, -14.6), (2.6, -17.0), (5.3, -17.8), (8.4, -17.0), (9.4, -14.8), (7.4, -14.6), (5.3, -15.2), (3.0, -14.6)]) - 0.2, STONE, bevel=1.2)
-        for y in (-17.4, -16.4, -15.4):
-            s.add(s.line(4.4, y, 6.4, y + 0.7, 0.3), rgb("e0c890"), bevel=0.3)
-    return tool(rng, head)
-
-
-def d_pickaxe_2(rng):
-    """Steel, blue and bright with a gold band."""
-    return tool(rng, lambda s: pick_head(s, rgb("5f8fd8"), GOLD))
-
-
-def d_pickaxe_3(rng):
-    """Crystal points on a gold socket."""
-    def head(s):
-        s.add(s.poly([(-0.6, -13.4), (2.4, -17.2), (5.3, -18.2), (8.2, -17.2), (11.2, -13.4), (7.7, -14.8), (5.3, -15.2), (2.9, -14.8)]) - 0.3, rgb("4fe0f0"), bevel=1.1)
-        s.add(s.box(3.7, -18.4, 3.2, 3.6, 0.4), GOLD, bevel=0.8)
-    return tool(rng, head)
-
-
-def d_axe(rng):
-    def head(s):
-        s.add(s.poly([(5.0, -17.0), (8.6, -18.8), (10.2, -15.8), (8.8, -12.6), (5.0, -14.0)]) - 0.2, STEEL, bevel=1.0)
-    return tool(rng, head)
-
-
-def d_hoe(rng):
-    def head(s):
-        s.add(s.poly([(5.0, -17.2), (9.4, -16.4), (9.8, -13.2), (8.4, -13.2), (7.8, -15.2), (5.0, -15.8)]) - 0.15, STEEL * 0.9, bevel=0.7)
-    return tool(rng, head)
-
-
-def d_saw(rng):
-    """Blade forward, grip in the hand at (5.3, -8.6)."""
-    s = dwarf()
-    s.add(s.poly([(5.6, -10.4), (13.4, -9.6), (13.4, -8.2), (5.6, -7.0)]) - 0.1, STEEL * 1.05, bevel=0.6)
-    for k in range(7):
-        s.add(s.poly([(6 + k * 1.05, -7.5), (6.5 + k * 1.05, -6.6 + k * 0.1), (7 + k * 1.05, -7.5)]), STEEL * 0.8, bevel=0.2)
-    s.add(np.abs(s.ellipse(4.8, -8.6, 1.5, 1.9)) - 0.5, WOOD, bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_tongs(rng):
-    """Glowing ingot in long tongs."""
-    s = dwarf()
-    for d in (-0.5, 0.5):
-        s.add(s.line(5.3, -8.6 + d, 10.6, -9.6 + d * 2.2, 0.4), STEEL * 0.6, bevel=0.35)
-    s.add(s.box(9.8, -11.0, 3.4, 2.6, 0.4), rgb("ff8a2c"), bevel=0.8, amount=0.4)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_wrench(rng):
-    def head(s):
-        s.add(np.abs(s.circle(5.3, -17.2, 1.9)) - 0.75, STEEL, bevel=0.6)
-        s.add(s.box(4.5, -20, 1.6, 2.0, 0.1), rgb("5a4a5c"), bevel=0.2, alpha=0.0)
-    return tool(rng, head)
-
-
-def d_ladle(rng):
-    def head(s):
-        s.add(s.ellipse(6.4, -16.8, 2.7, 1.9), STEEL * 0.6, bevel=1.2)
-        s.add(s.ellipse(6.4, -17.4, 2.0, 0.9), rgb("2a2028"), bevel=0.4)
-    return tool(rng, head)
-
-
-def d_mug(rng):
-    """Beer for the evening, held at (5.3, -8.6)."""
-    s = dwarf()
-    s.add(np.abs(s.ellipse(4.6, -9.4, 1.3, 1.5)) - 0.35, WOOD_D, bevel=0.4)
-    s.add(s.box(5.0, -11.4, 3.6, 4.0, 0.5), WOOD, bevel=1.0)
-    s.add(s.box(4.9, -8.6, 3.8, 0.6, 0.2), STEEL * 0.8, bevel=0.3)
-    for x, r in [(5.6, 1.0), (6.9, 1.2), (8.1, 0.9)]:
-        s.add(s.circle(x, -11.8, r), rgb("fff6e0"), bevel=0.7)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_pickaxe(rng):
-    """Iron pick."""
-    def head(s):
-        s.add(s.poly([(0.3, -14.4), (2.6, -16.5), (5.3, -17.4), (8.0, -16.5), (10.3, -14.4), (7.7, -15.2), (5.3, -15.6), (2.9, -15.2)]) - 0.15, STEEL, bevel=0.8)
-        s.add(s.box(4.2, -17.6, 2.2, 2.4, 0.3), STEEL * 0.7, bevel=0.6)
-    return tool(rng, head)
-
-
-def d_hammer(rng):
-    def head(s):
-        s.add(s.box(2.0, -18.0, 6.6, 3.6, 0.6), STEEL, bevel=1.2)
-        s.add(s.box(4.2, -18.2, 2.2, 4.0, 0.3), STEEL * 0.7, bevel=0.6)
-    return tool(rng, head)
-
-
 def d_basket(rng):
     """Carried on the back."""
-    s = dwarf()
+    s = Cast(28, 28, 14, 24, 14, 1, 0.1)
     s.add(s.poly([(-9.6, -10.2), (-3.9, -10.2), (-4.4, -3.6), (-8.6, -3.6)]) - 0.3, WOOD, bevel=1.6)
     for y in (-8.2, -6.4, -4.8):
         s.add(s.box(-9.5, y, 5.4, 0.45), WOOD_D, bevel=0.3, amount=0.4)
@@ -1818,7 +1410,7 @@ def d_basket(rng):
 
 def d_load(rng):
     """What lies in the basket. Light grey, tinted by the goods."""
-    s = dwarf()
+    s = Cast(28, 28, 14, 24, 14, 1, 0.1)
     for x, y, r in [(-8.4, -11.4, 1.4), (-5.0, -11.5, 1.3), (-6.7, -12.5, 1.6)]:
         s.add(s.poly([(x + np.cos(k * 1.05) * r * rng.uniform(0.85, 1.15), y + np.sin(k * 1.05) * r * rng.uniform(0.85, 1.1)) for k in range(6)]), rgb("e0dcd8"), bevel=1.0)
     return s.finish(rng, 0.3, rough=0.1)
@@ -1851,7 +1443,7 @@ def u_button_on(rng):
 
 
 def icon():
-    return Sheet(16, 16, 8, 8, 8)
+    return cast(16, 16, 8, 8, 8, 0.15)
 
 
 def lumps(rng, col, sides=7):
@@ -2081,10 +1673,14 @@ def u_menu(rng):
 
 
 JOBS = {}
-for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf", "u_": "ui", "e_": "sprites/elf", "h_": "sprites/human"}.items():
+for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "sprites", "f_": "sprites", "d_": "sprites/dwarf", "u_": "ui"}.items():
     for key, fn in list(globals().items()):
         if key.startswith(prefix) and callable(fn):
             JOBS["%s/%s.png" % (folder, key[2:])] = fn
+
+
+for key, fn in figures.PARTS.items():
+    JOBS["sprites/dwarf/%s.png" % key] = fn
 
 
 def digest(path):
@@ -2108,7 +1704,7 @@ def main():
         with open(RECORD, encoding="utf-8") as f:
             record = json.load(f)
     todo = []
-    for rel in JOBS:
+    for rel in [*JOBS, *figures.SHEETS]:
         if names and not any(n in rel for n in names):
             continue
         path = os.path.join(ART, rel)
@@ -2117,12 +1713,23 @@ def main():
             continue
         todo.append(rel)
     with Pool(min(8, os.cpu_count() or 1)) as pool:
-        for rel, mark in pool.imap_unordered(run, todo):
+        def keep_record(rel, mark):
             record[rel] = mark
             with open(RECORD, "w", encoding="utf-8", newline="\n") as f:
                 json.dump(record, f, indent=1, sort_keys=True)
                 f.write("\n")
             print("painted", rel, flush=True)
+
+        # sheets of figures are painted picture by picture
+        waits = [(rel, pool.map_async(figures.paint_frame, figures.jobs(rel), 1)) for rel in todo if rel in figures.SHEETS]
+        for rel, mark in pool.imap_unordered(run, [rel for rel in todo if rel in JOBS]):
+            keep_record(rel, mark)
+        for rel, frames in waits:
+            path = os.path.join(ART, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_png(path, figures.sheet(rel, frames.get()))
+            keep_record(rel, digest(path))
+    figures.write_marks(os.path.join(ART, "sprites", "dwarf", "marks.json"))
 
 
 if __name__ == "__main__":

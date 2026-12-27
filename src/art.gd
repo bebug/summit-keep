@@ -11,14 +11,17 @@ const TERRAIN_SIZE := 1024
 const ROOM := Rect2(-28, -36, 56, 40)
 const WIDE_ROOM := Rect2(-36, -36, 72, 40)
 const TALL_ROOM := Rect2(-28, -52, 56, 56)
-const DWARF := Rect2(-14, -24, 28, 28)
-const ELF := Rect2(-14, -32, 32, 36)
+const BASKET := Rect2(-14, -24, 28, 28)
+const HAT := Rect2(-10, -17.2, 22, 24)  ## around the middle of the head
+const HELD := Rect2(-10, -16, 20, 20)  ## tools, around the grip
+const FOLK := Rect2(-16, -36, 40, 40)  ## elves and humans
+const FOLK_CELL := 240.0  ## pixels of one picture in their sheets
 const TRAP := Rect2(-20, -36, 40, 40)
 const FLAME_FRAMES := 4
 ## Area of each picture around its anchor point.
 const AREA := {
 	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
-	"frame_room": ROOM, "frame_forge": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
+	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
 	"sawmill": ROOM, "quarry": ROOM, "stonecutter": ROOM, "pitch": ROOM, "powder": ROOM, "steelworks": ROOM, "coppersmith": ROOM, "copper_smelter": ROOM, "kitchen": ROOM, "brewery": ROOM, "hungry": Rect2(-8, -17, 16, 18), "workshop": ROOM,
 	"grove": TALL_ROOM, "frame_grove": TALL_ROOM, "giant": Rect2(-12, -38, 24, 40),
 	"rockfall": TRAP, "thrower": TRAP, "roller": TRAP, "trapdoor": TRAP, "spout": TRAP, "steam": TRAP, "blast": TRAP, "prism": TRAP,
@@ -39,48 +42,12 @@ const AREA := {
 }
 
 static var _cache := {}
-## Style sample: "" for the usual pictures, else a folder in art/trial. F6 switches.
-static var style := ""
-static var marks := {}  ## where hat and tool of the sample dwarf sit, see tools/trial.py
-static var _trial := {}
-const TRIAL := "res://art/trial/"
-const TRIAL_ROOMS := ["forge", "frame_forge"]
-const TRIAL_ROW := {"walk": [0, 0], "swing": [5, 0], "stand": [10, 0], "climb": [10, 4]}  ## first row and column of each action
-
-
-static func next_style() -> String:
-	var all := ["", "cast"]
-	if FileAccess.file_exists(TRIAL + "ai/dwarf.png") or FileAccess.file_exists(TRIAL + "ai/forge.png"):
-		all.append("ai")
-	if not FileAccess.file_exists(TRIAL + "cast/dwarf.json"):
-		all = [""]
-	style = all[(all.find(style) + 1) % all.size()]
-	_trial.clear()  # reads the files again, so that changes show at once
-	if style != "":
-		marks = JSON.parse_string(FileAccess.get_file_as_string(TRIAL + "cast/dwarf.json"))
-	return {"": "the usual pictures", "cast": "sample, cast in one piece", "ai": "sample from the picture AI"}[style]
-
-
-## Picture of the sample. What a style lacks comes from the first one.
-static func trial_tex(name: String) -> Texture2D:
-	if not _trial.has(name):
-		var path := TRIAL + style + "/" + name + ".png"
-		if not FileAccess.file_exists(path):
-			path = TRIAL + "cast/" + name + ".png"
-		var im := Image.load_from_file(ProjectSettings.globalize_path(path))
-		im.fix_alpha_edges()
-		im.generate_mipmaps()
-		_trial[name] = ImageTexture.create_from_image(im)
-	return _trial[name]
-
-
+static var _marks := {}
 static var _glow: GradientTexture2D
 static var _dot: GradientTexture2D
 
 
 static func tex(name: String) -> Texture2D:
-	if style != "" and TRIAL_ROOMS.has(name):
-		return trial_tex(name)
 	if not _cache.has(name):
 		_cache[name] = load(DIR + name + ".png")
 	return _cache[name]
@@ -92,16 +59,27 @@ static func put(on: CanvasItem, name: String, at := Vector2.ZERO, tint := Color.
 	on.draw_texture_rect(tex(name), Rect2(at + r.position * size, r.size * size), false, tint)
 
 
-static func put_dwarf_part(on: CanvasItem, name: String, tint := Color.WHITE) -> void:
-	on.draw_texture_rect(tex("dwarf/" + name), DWARF, false, tint)
+## Which picture of the dwarves shows what, and where hat and tool sit in it. Written by tools/make_art.py.
+static func marks() -> Dictionary:
+	if _marks.is_empty():
+		_marks = (load(DIR + "dwarf/marks.json") as JSON).data
+	return _marks
 
 
-static func put_elf_part(on: CanvasItem, name: String, tint := Color.WHITE) -> void:
-	on.draw_texture_rect(tex("elf/" + name), ELF, false, tint)
+## One layer of a dwarf: 0 whole body, 1 clothes, 2 beard, 3 hands, 4 apron (only with `apron`).
+static func put_dwarf(on: CanvasItem, action: String, frame: int, layer: int, apron: bool, tint := Color.WHITE) -> void:
+	var m := marks()
+	var a: Dictionary = m["actions"][action]
+	var t := tex("dwarf/body_apron" if apron else "dwarf/body")
+	var layers := 5 if apron else 4
+	var size := Vector2(m["size"][0], m["size"][1])
+	var cell := Vector2(t.get_width() / 8.0, t.get_height() / (4.0 * layers))
+	on.draw_texture_rect_region(t, Rect2(-Vector2(m["foot"][0], m["foot"][1]), size), Rect2(Vector2(a["col"] + frame, a["row"] * layers + layer) * cell, cell), tint)
 
 
-static func put_human_part(on: CanvasItem, name: String, tint := Color.WHITE) -> void:
-	on.draw_texture_rect(tex("human/" + name), ELF, false, tint)
+## An elf or a human. Pictures 0-7 walk, 8-13 strike, 14-17 climb.
+static func put_folk(on: CanvasItem, name: String, frame: int, tint := Color.WHITE) -> void:
+	on.draw_texture_rect_region(tex(name), FOLK, Rect2(frame % 8 * FOLK_CELL, frame / 8 * FOLK_CELL, FOLK_CELL, FOLK_CELL), tint)
 
 
 static func put_flame(on: CanvasItem, at: Vector2, size: float, time: float) -> void:

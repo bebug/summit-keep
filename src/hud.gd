@@ -243,7 +243,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		var head := AtlasTexture.new()  # the head of the pick only
 		head.atlas = Art.tex("dwarf/" + Dwarf.PICK_PIC[k])
-		head.region = Rect2(Vector2(head.atlas.get_size()) * Vector2(0.44, 0.15), Vector2(head.atlas.get_size()) * 0.5)
+		head.region = Rect2(Vector2(head.atlas.get_size()) * Vector2(0.04, 0.14), Vector2(head.atlas.get_size()) * Vector2(0.92, 0.5))
 		b.icon = head
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 14)
