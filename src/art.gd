@@ -18,7 +18,7 @@ const FLAME_FRAMES := 4
 ## Area of each picture around its anchor point.
 const AREA := {
 	"storage": ROOM, "house": ROOM, "smelter": ROOM, "forge": ROOM, "niche": ROOM,
-	"frame_room": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
+	"frame_room": ROOM, "frame_forge": ROOM, "frame_house": ROOM, "frame_smelter": ROOM,
 	"sawmill": ROOM, "quarry": ROOM, "stonecutter": ROOM, "pitch": ROOM, "powder": ROOM, "steelworks": ROOM, "coppersmith": ROOM, "copper_smelter": ROOM, "kitchen": ROOM, "brewery": ROOM, "hungry": Rect2(-8, -17, 16, 18), "workshop": ROOM,
 	"grove": TALL_ROOM, "frame_grove": TALL_ROOM, "giant": Rect2(-12, -38, 24, 40),
 	"rockfall": TRAP, "thrower": TRAP, "roller": TRAP, "trapdoor": TRAP, "spout": TRAP, "steam": TRAP, "blast": TRAP, "prism": TRAP,
@@ -39,11 +39,48 @@ const AREA := {
 }
 
 static var _cache := {}
+## Style sample: "" for the usual pictures, else a folder in art/trial. F6 switches.
+static var style := ""
+static var marks := {}  ## where hat and tool of the sample dwarf sit, see tools/trial.py
+static var _trial := {}
+const TRIAL := "res://art/trial/"
+const TRIAL_ROOMS := ["forge", "frame_forge"]
+const TRIAL_ROW := {"walk": [0, 0], "swing": [5, 0], "stand": [10, 0], "climb": [10, 4]}  ## first row and column of each action
+
+
+static func next_style() -> String:
+	var all := ["", "cast"]
+	if FileAccess.file_exists(TRIAL + "ai/dwarf.png") or FileAccess.file_exists(TRIAL + "ai/forge.png"):
+		all.append("ai")
+	if not FileAccess.file_exists(TRIAL + "cast/dwarf.json"):
+		all = [""]
+	style = all[(all.find(style) + 1) % all.size()]
+	_trial.clear()  # reads the files again, so that changes show at once
+	if style != "":
+		marks = JSON.parse_string(FileAccess.get_file_as_string(TRIAL + "cast/dwarf.json"))
+	return {"": "the usual pictures", "cast": "sample, cast in one piece", "ai": "sample from the picture AI"}[style]
+
+
+## Picture of the sample. What a style lacks comes from the first one.
+static func trial_tex(name: String) -> Texture2D:
+	if not _trial.has(name):
+		var path := TRIAL + style + "/" + name + ".png"
+		if not FileAccess.file_exists(path):
+			path = TRIAL + "cast/" + name + ".png"
+		var im := Image.load_from_file(ProjectSettings.globalize_path(path))
+		im.fix_alpha_edges()
+		im.generate_mipmaps()
+		_trial[name] = ImageTexture.create_from_image(im)
+	return _trial[name]
+
+
 static var _glow: GradientTexture2D
 static var _dot: GradientTexture2D
 
 
 static func tex(name: String) -> Texture2D:
+	if style != "" and TRIAL_ROOMS.has(name):
+		return trial_tex(name)
 	if not _cache.has(name):
 		_cache[name] = load(DIR + name + ".png")
 	return _cache[name]

@@ -207,6 +207,13 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - **Plans.** At the start the clan can only build rockfall and bolt thrower. The plans for the other six traps hang in old halls: rolling boulder and trapdoor in limestone, steam vent and pitch spout in granite, blast chamber and crystal beam in basalt (`Building.PLANS`). Every layer has more halls than it needs or just as many, about ten in all; deeper ones make up for plans that were missed above. After a wave the guards of the keep tell of one, in rock the picks can dig, unless another known one is still waiting. A scroll marks known halls with a plan on the map; an arrow at the edge of the screen points to those out of sight.
 - Older saved games load. They know every plan, and copper and wolfram ore are added to undug granite.
 
+### Style sample
+A test for the next look of dwarves and buildings, see F6. It changes pictures only, never the rules.
+- `python tools/trial.py` paints forge and dwarf (24 whole bodies: stand, walk, swing, climb) into `art/trial/cast/`. `tools/cast.py` melts all shapes into one relief that gets light and brush strokes as a whole.
+- `python tools/ai_sheet.py export` and `import` do the same with a picture AI, see `art/trial/for_ai/PROMPTS.md`.
+- Coat, beard, apron and hands are layers cut out of the same painting, so that the game can tint them. Helmet and tool are separate; `dwarf.json` says where they sit in every step.
+- `art/trial/` is read from disk directly and is not part of an exported game.
+
 ## Controls
 
 | Input | Action |
@@ -219,6 +226,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
+| F6 | Style sample: switches diggers, smiths and forge between the usual pictures, `art/trial/cast` and `art/trial/ai` |
 | Right or middle drag, WASD, arrows | Pan. At every zoom, at most 20 cells beyond the tunnels can be seen to the left, right and below (`FAR_SIGHT`) |
 | Mouse wheel | Zoom; the more is dug, the further out |
 | Space, 1, 2, 3 | Pause and go on at the speed before, speed 1x / 2x / 4x |

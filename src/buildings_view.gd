@@ -152,7 +152,7 @@ func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
 	if built:
 		Art.put(self, type)
 		if FRAME[type] != "":
-			Art.put(self, FRAME[type], Vector2.ZERO, rock)
+			Art.put(self, "frame_forge" if type == "forge" and Art.style != "" else FRAME[type], Vector2.ZERO, rock)
 		_life(type, b)
 	else:
 		_site(r, b.progress / b.work_need(), rock)
