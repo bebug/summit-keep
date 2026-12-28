@@ -65,7 +65,8 @@ func _draw_keep() -> void:
 	main.raid.draw_archers(self)
 	var ktex := Art.tex(pic)
 	var kr: Rect2 = Art.AREA[pic]
-	var strip := Rect2(kr.position.x, -99.5, kr.size.x, 15.0)
+	var top := -104.0 if level < 3 else -100.5
+	var strip := Rect2(kr.position.x, top, kr.size.x, -84.5 - top)
 	var px := ktex.get_size() / kr.size
 	draw_texture_rect_region(ktex, Rect2(at + strip.position, strip.size), Rect2((strip.position - kr.position) * px, strip.size * px))
 	main.raid.draw_guards(self)

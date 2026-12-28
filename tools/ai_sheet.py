@@ -451,6 +451,106 @@ def flat_rim(name):
     return float((np.abs(rim - np.median(rim, 0)).max(1) < 0.16).mean()) > 0.8
 
 
+def wine_red(c):
+    """The magenta as picture AIs like to paint it: deeper, with brush strokes and shadows. Strict and generous."""
+    top = c.max(2)
+    r, g, b = np.moveaxis(c / np.maximum(top, 0.02)[..., None], 2, 0)
+    strict = (r > 0.93) & (g < 0.36) & (b > 0.40) & (b < 0.92) & (b - g > 0.22) & (top > 0.13)
+    return strict, (g < 0.55) & (b > 0.28) & (b - g > 0.08) & (top > 0.05)
+
+
+def painted_rim(name):
+    img = blur(result(name)[..., :3], 1)
+    rim = np.concatenate([img[:6].reshape(-1, 3), img[:, :6].reshape(-1, 3), img[:, -6:].reshape(-1, 3)])
+    return float(wine_red(rim[None])[0].mean()) > 0.6
+
+
+def inside(shape, polygons):
+    """Which pixels lie in one of the polygons, given as lists of corners [x, y]."""
+    out = np.zeros(shape, bool)
+    y, x = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
+    for pts in polygons:
+        one = np.zeros(shape, bool)
+        for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+            if ay != by:
+                one ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay) + ax)
+        out |= one
+    return out
+
+
+def from_rim(like):
+    """The part of a mask that hangs together with the edge of the picture."""
+    on = np.zeros_like(like)
+    on[0], on[-1], on[:, 0], on[:, -1] = like[0], like[-1], like[:, 0], like[:, -1]
+    while True:
+        had = on.sum()
+        for axis in (0, 1):
+            for step in (1, -1):
+                o, l = np.moveaxis(on, axis, 0)[::step], np.moveaxis(like, axis, 0)[::step]
+                for k in range(1, len(o)):
+                    o[k] |= o[k - 1] & l[k]
+        if on.sum() - had < 20:
+            return on
+
+
+def cut_painted(img, hint, sure_in=None):
+    """Cuts a picture out of a painted background. `hint` may hold polygons in pixels of the result:
+    shape  only what lies in them stays
+    keep   belongs to the picture although it is as red as the background
+    loose  here everything reddish or violet is background
+    clear  goes away"""
+    size = img.shape[:2]
+    strict, loose = wine_red(blur(img, 1))
+    like = strict | (loose & inside(size, hint.get("loose", [])))
+    like &= ~inside(size, hint.get("keep", []))
+    if sure_in is not None:
+        like &= ~sure_in
+    on = ~from_rim(like)
+    if "shape" in hint:
+        on = inside(size, hint["shape"])
+    on &= ~inside(size, hint.get("clear", []))
+    on = blur(on.astype(F), 2) > 0.5  # loose specks and frayed edges
+    a = smooth(0.45, 0.95, blur(on.astype(F), 1))
+    # the outermost pixels still carry the background: take their colour from further in
+    sure = (blur(on.astype(F), 2) > 0.97).astype(F)
+    col, have = img * sure[..., None], sure
+    for r in (2, 6, 20, 60):
+        m = blur(sure, r)
+        new = np.clip(m * 40, 0, 1) * (1 - have)
+        col = col + blur(img * sure[..., None], r) / np.maximum(m, 1e-4)[..., None] * new[..., None]
+        have = have + new
+    return np.dstack([col, a]).astype(F)
+
+
+def import_painted(name, rel, mode, pic):
+    """A result with the framing of the picture in the game, on a painted background."""
+    path = os.path.join(IN, name + ".json")
+    hint = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            hint = json.load(f)
+    img = result(name)[..., :3]
+    h, w = img.shape[:2]
+    core = None
+    if mode == "outline" and hint.get("edge") != "new":  # well inside the old outline nothing is background
+        core = resize(np.dstack([blur(pic[..., 3], pic.shape[1] // 22)] * 4), h, w)[..., 0] > 0.97
+    img = cut_painted(img, hint, core)
+    sy, sx = h / pic.shape[0], w / pic.shape[1]
+    ys, xs = (np.arange(pic.shape[0]) + 0.5) * sy - 0.5, (np.arange(pic.shape[1]) + 0.5) * sx - 0.5
+    if mode == "outline":  # stand on the same floor
+        ys += float(np.clip(box_of(img[..., 3])[1] - box_of(pic[..., 3])[1] * sy, -0.04 * h, 0.04 * h))
+    pre = np.dstack([img[..., :3] * np.maximum(img[..., 3:], 0.02), np.maximum(img[..., 3:], 0.02)])
+    pre = np.pad(blur(pre.astype(F), int(sx / 2)), ((2, 2), (2, 2), (0, 0)), mode="edge")
+    q = sample(pre, ys + 2, xs + 2)
+    col = np.clip(q[..., :3] / q[..., 3:], 0, 1)
+    a = np.clip((q[..., 3] - 0.02) / 0.98, 0, 1)
+    if "fade" in hint:  # melts into the ground between these two rows
+        a = a * (1 - smooth(hint["fade"][0], hint["fade"][1], ys)[:, None])
+    if mode == "outline" and hint.get("edge") != "new":
+        a = pic[..., 3]
+    return np.dstack([tinted(rel, col, a, pic), a]).astype(F)
+
+
 def read_result(name):
     """The new pictures of one page: list of (picture of the game, frame or None, pixels), and remarks."""
     p = PAGES[name]
@@ -482,6 +582,11 @@ def read_result(name):
     places = layout(p)
     hint = os.path.join(IN, name + ".json")
     flat = flat_rim(name)
+    if len(places) == 1 and painted_rim(name):
+        img, pic = result(name), places[0][4]
+        near = [abs(np.log(img.shape[1] / img.shape[0] * b / a)) for a, b in (p["size"], pic.shape[1::-1])]
+        if near[1] < 0.03 and near[1] < near[0]:
+            return [(p["cells"][0][0], None, import_painted(name, p["cells"][0][0], p["mode"], pic))], ["cut out of its painted background"]
     if not flat and p["mode"] == "outline" and os.path.exists(hint):
         with open(hint) as f:
             return [(p["cells"][0][0], None, fit_opening(name, json.load(f), places[0][4]))], ["opening fitted by %s.json" % name]

@@ -22,6 +22,8 @@ The prompts below stand in the order in which it pays most: dwarves and rooms ar
 
 - **Pictures drift or change size:** no problem up to about half or double the size, the import corrects it. Each one has to stay inside its own cell.
 - **"the background is not one flat colour":** the AI painted scenery around it. Ask for plain magenta. For rooms the import helps itself and takes only what lies inside the old outline.
+- **The background became a painted wine red:** fine for rooms and keep, the import cuts it out. This also works if you gave the AI the picture of the game instead of the template, as long as the result has its proportions.
+- **It cuts away too much or too little there:** a file `<name>.json` beside the result helps, with polygons in pixels of the result: `{"clear": [[[x, y], [x, y], [x, y]]]}` takes away, `keep` protects, `loose` counts everything reddish or violet as background, `shape` keeps only what lies inside. `"fade": [1165, 1222]` lets the picture melt into the ground between two rows, `"edge": "new"` uses the outline of the AI instead of the old one.
 - **A room was painted with a stone arch around it:** put a file like `forge.json` beside the result, with the opening in pixels of the result: `{"left": 150, "right": 1390, "top": 120, "spring": 520}`. `spring` is the height at which the straight sides begin to bend.
 - **"other proportions" or "look at this one":** the shape differs a lot from the template, so hat, tool or spear may not fit there.
 - **Coat keeps its blue in the game:** the blue was too pale or too violet. Ask for "plain saturated blue".
