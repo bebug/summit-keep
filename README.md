@@ -26,7 +26,7 @@ Full game design: [DESIGN.md](DESIGN.md)
 - **Hard blocks.** Blocks of the next harder rock lie in every softer layer, often with a rich vein inside. There is always a way around, but not every room or trap site is free from the start.
 - **Resources by depth:** coal and iron ore on top, copper and wolfram ore only in the granite, gold, sulphur and crystal further down. Unexplored rock is fogged.
 - **Rooms:** buildings sit in dug chambers (house, mushroom farm, smelter, forge, storage).
-- **Waves** with calm phases. A horn calls the next wave early for a bonus.
+- **Waves** with calm phases. A horn calls the next wave early for a bonus. The elves appear just outside of what can be seen of the mountain so far.
 
 ## Mission ideas
 

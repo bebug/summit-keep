@@ -6,6 +6,8 @@ const FIRST_CALM := 480.0  ## seconds until the first wave
 const CALM := 240.0  ## between the end of a wave and the next one
 const MUSTER := 15.0  ## crews go to their bolt throwers this long before a wave
 const SPAWN_GAP := 2.2
+const HIDDEN := 2.0  ## cells beyond the edge of the view where the elves appear
+const TRAP_ROOM := 12.0  ## they start at least this far before the first trap
 const RUSH_GAP := 1.1
 const CLIMB := 0.55  ## speed factor on a wall
 const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards throw them out
@@ -345,11 +347,39 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
+## Where the elves appear: just outside of what can be seen of the mountain so far.
+## The more the colony digs, the further down they start.
+func start_s() -> float:
+	var sight: Rect2 = main.view_area()
+	var seen := Rect2(sight.position / World.CELL, sight.size / World.CELL)
+	var s := 0.0
+	while s < length and not seen.has_point(at(s) - Vector2(0, 0.5)):
+		s += 0.25
+	for b: Building in world.buildings:
+		if b.exit_s >= 0.0:
+			s = minf(s, b.exit_s - TRAP_ROOM + HIDDEN)
+	return clampf(s - HIDDEN, 0.0, length)
+
+
+## Seconds a scout would need up to where the elves appear. The calm gets them, so that waves
+## follow each other no faster while the colony is small.
+func _way_spared() -> float:
+	var sum := 0.0
+	var s := 0.0
+	var to := start_s()
+	while s < to:
+		sum += 0.25 / (Elf.KINDS["scout"]["speed"] * (CLIMB if on_wall(s) else 1.0))
+		s += 0.25
+	return sum
+
+
 func _run_wave(dt: float) -> void:
 	spawn_t -= dt
 	if spawn_t <= 0.0 and not queue.is_empty():
 		spawn_t = RUSH_GAP if theme == "rush" else SPAWN_GAP
-		elves.append(Elf.new(queue.pop_front(), toughness(wave)))
+		var elf := Elf.new(queue.pop_front(), toughness(wave))
+		elf.s = start_s()
+		elves.append(elf)
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
@@ -382,14 +412,14 @@ func _run_wave(dt: float) -> void:
 			left.append(e)
 	elves = left
 	if calm() and keep_hp > 0.0:
-		timer = CALM
+		timer = CALM + _way_spared()
 		var gold := loot / LOOT_GOLD
 		loot = 0
 		var won := theme == "last" and last_stand == 1
 		if won:
 			last_stand = 2
 		elif last_stand == 1:
-			timer = LAST_CALM
+			timer = LAST_CALM + _way_spared()
 		_plan_wave()
 		main.wave_over(gold)
 		if won:

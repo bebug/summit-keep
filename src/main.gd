@@ -1096,7 +1096,7 @@ func _lay_floor() -> void:
 
 ## What can be seen at all: the tunnels with a strip around them, and the sky above.
 ## It widens as the colony digs and never leaves the mountain.
-func _view_area() -> Rect2:
+func view_area() -> Rect2:
 	var all := Rect2(0, -SKY_ABOVE, World.W * World.CELL, World.H * World.CELL + SKY_ABOVE)
 	if args.has("cam"):
 		return all
@@ -1107,7 +1107,7 @@ func _view_area() -> Rect2:
 
 ## The screen never shows more than the view area, neither in width nor in height.
 func _min_zoom() -> float:
-	var r := get_viewport_rect().size / _view_area().size
+	var r := get_viewport_rect().size / view_area().size
 	return maxf(r.x, r.y)
 
 
@@ -1119,7 +1119,7 @@ func view_rect() -> Rect2:
 
 func _keep_view_inside() -> void:
 	cam.zoom = Vector2.ONE * maxf(cam.zoom.x, _min_zoom())
-	var area := _view_area()
+	var area := view_area()
 	var half := get_viewport_rect().size * 0.5 / cam.zoom.x
 	cam.position = cam.position.clamp(area.position + half, area.end - half)
 
