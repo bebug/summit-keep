@@ -120,12 +120,14 @@ var bolts := []
 var puffs := []
 var pools := []  ## pitch on the path, each: from (above), to (below), time left, burning
 var booms := []
+var blasts := BlastView.new(self)
 var guards: Array[Guard] = []
 var archers := []  ## each: reload time and aim
 var anim := 0.0
 
 
 func setup(m: Node, w: World) -> void:
+	add_child(blasts)
 	main = m
 	world = w
 	var gate := world.peak_x - World.KEEP_HALF
@@ -343,7 +345,8 @@ func _process(dt: float) -> void:
 	puffs = puffs.filter(func(p): return p["t"] < 0.8)
 	for p in booms:
 		p["t"] += dt
-	booms = booms.filter(func(p): return p["t"] < 0.9)
+	booms = booms.filter(func(p): return p["t"] < BlastView.LASTS)
+	blasts.queue_redraw()
 	queue_redraw()
 
 
@@ -868,8 +871,6 @@ func _draw() -> void:
 			_draw_beam(b)
 		if steaming(b):
 			_draw_steam(b)
-	for p in booms:
-		_draw_boom(p)
 	for r in rocks:
 		if r["wait"] <= 0.0:
 			var gone: float = r["from"] - r["s"]
@@ -948,17 +949,6 @@ func _draw_steam(b: Building) -> void:
 		var u := fmod(anim * 1.6 + k / 12.0, 1.0)
 		var side := Vector2.from_angle(k * 2.4) * STEAM_REACH * World.CELL * 0.9 * u
 		Art.put(self, "smoke", from.lerp(to, minf(u * 2.0, 1.0)) + side, Color(1.35, 1.4, 1.45, 0.9 * (1.0 - u) * ends), 0.7 + 3.0 * u)
-
-
-func _draw_boom(p: Dictionary) -> void:
-	var u: float = p["t"] / 0.9
-	var c: Vector2 = p["p"] * World.CELL + Vector2(0, -8)
-	Art.put_glow(self, c, BLAST_REACH * World.CELL * (0.7 + 0.8 * u), Color(1.0, 0.75, 0.3, 1.0 - u))
-	for k in 9:
-		var dir := Vector2.from_angle(k * TAU / 9.0 + 0.3) * BLAST_REACH * World.CELL * (0.15 + 0.7 * sqrt(u))
-		if u < 0.45:
-			Art.put_flame(self, c + dir * 0.8 + Vector2(0, 6), 1.5 * (1.0 - u), anim + k)
-		Art.put(self, "smoke", c + dir, Color(1, 1, 1, 0.85 * (1.0 - u)), 1.0 + 1.6 * u)
 
 
 ## The hatch lies along the path.

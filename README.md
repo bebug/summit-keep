@@ -256,6 +256,7 @@ src/guard.gd           Humans of the keep: guards and archers
 src/dispatcher.gd      Hands tasks to the nearest dwarf
 src/dwarf.gd           Worker AI, and how dwarves are drawn
 src/water_view.gd      Hands the water in the tunnels to its shader
+src/blast_view.gd      Hands the explosions to their shader
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
@@ -265,6 +266,7 @@ src/save_game.gd       Reads and writes saved games
 shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark and pocket sign, a=seen)
 shaders/lit.gdshader   Light of lamps and fires on dwarves, buildings and fittings
 shaders/water.gdshader Painted water with the same outline as the rock
+shaders/blast.gdshader Explosions: flash, fireball, smoke, shock wave and sparks
 shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
