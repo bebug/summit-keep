@@ -42,6 +42,9 @@ var build_row: PanelContainer
 var build_btns := {}
 var pick_btns := []  ## one per pick, iron to crystal
 var tree: BuildTree
+var build_scroll: ScrollContainer
+var glide: Tween
+var filler: Control  ## pushes the lower boxes down while the build menu is closed
 var place_bar: PanelContainer  ## shown instead of the tree while a building waits for its place
 var place_label: Label
 var work_panel: PanelContainer
@@ -105,6 +108,13 @@ func setup(m: Node) -> void:
 		th.set_stylebox(k, "HSlider", bar)
 	for k in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		th.set_icon(k, "HSlider", _knob())
+	for k in ["scroll", "scroll_focus", "grabber", "grabber_highlight", "grabber_pressed"]:
+		var bar := StyleBoxFlat.new()
+		bar.bg_color = Color(INK, 0.22) if k.begins_with("scroll") else Color("d9822b") if k == "grabber" else Color("f0a045")
+		bar.set_corner_radius_all(9)
+		bar.content_margin_left = 9
+		bar.content_margin_right = 9
+		th.set_stylebox(k, "VScrollBar", bar)
 	th.set_color("font_color", "TooltipLabel", INK)
 	th.set_constant("icon_max_width", "Button", 42)
 	th.set_color("font_disabled_color", "Button", Color(INK, 0.5))
@@ -170,6 +180,7 @@ func setup(m: Node) -> void:
 	var mid := Control.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	filler = mid
 	col.add_child(mid)
 
 	_add_build_row(col)
@@ -227,10 +238,11 @@ func setup(m: Node) -> void:
 	bot.add_child(sp3)
 
 
-## The build tree, with the buildings outside the chains above it. Shown in build mode until
-## a building is chosen.
+## The build tree in a scroll box, with buttons above it that jump to its parts. Shown in build
+## mode until a building is chosen.
 func _add_build_row(col: VBoxContainer) -> void:
 	build_row = PanelContainer.new()
+	build_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	build_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	build_row.visible = false
 	col.add_child(build_row)
@@ -238,38 +250,67 @@ func _add_build_row(col: VBoxContainer) -> void:
 	rows.add_theme_constant_override("separation", 10)
 	build_row.add_child(rows)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 10)
 	rows.add_child(row)
-	var fl := _build_button(row, "Wood floor\n1 beam per cell")
+	build_scroll = ScrollContainer.new()
+	for part: String in BuildTree.PARTS:
+		var b := _build_button(row, part)
+		b.custom_minimum_size = Vector2(170, 46)
+		b.add_theme_font_size_override("font_size", 19)
+		b.pressed.connect(_jump.bind(BuildTree.PARTS[part]))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(gap)
+	var shut := _build_button(row, "Close  [B]")
+	shut.custom_minimum_size = Vector2(130, 46)
+	shut.add_theme_font_size_override("font_size", 19)
+	shut.pressed.connect(func(): main.set_mode("dig"))
+	rows.add_child(HSeparator.new())
+	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	build_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	build_scroll.scroll_vertical_custom_step = 90.0
+	rows.add_child(build_scroll)
+	tree = BuildTree.new()
+	var pad := MarginContainer.new()  # keeps the boxes clear of the scroll bar
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	tree.mouse_filter = Control.MOUSE_FILTER_PASS
+	pad.add_child(tree)
+	build_scroll.add_child(pad)
+	tree.setup(main, self)
+	var fl := PriceButton.new()
+	fl.focus_mode = Control.FOCUS_NONE
 	fl.icon = Art.tex("beam")
 	fl.tooltip_text = "Drag it across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side."
 	_add_type_button(fl, "floor")
+	tree.add_living("floor", fl, 0, 0)
+	var k := 1
 	for type in ["storage", "house", "farm", "kitchen", "brewery"]:
-		var b := type_button(type)
-		b.custom_minimum_size = Vector2(150, 62)
-		row.add_child(b)
-	row.add_child(VSeparator.new())
-	keep_btn = _build_button(row, "")
+		tree.add_living(type, type_button(type), k % 4, k / 4)
+		k += 1
+	keep_btn = PriceButton.new()
+	keep_btn.focus_mode = Control.FOCUS_NONE
 	keep_btn.pressed.connect(func(): if main.keep_level < Building.KEEP.size(): main.order_keep() else: main.reinforce())
-	rows.add_child(HSeparator.new())
-	tree = BuildTree.new()
-	rows.add_child(tree)
-	tree.setup(main, self)
+	tree.add_living("keep", keep_btn, 2, 1, BuildTree.COL_W + BuildTree.BOX.x)
 	# picks hang below the forge
-	for k in [1, 2, 3]:
+	for n in [1, 2, 3]:
 		var b := PriceButton.new()
+		b.card = true
+		b.expand_icon = true
 		b.focus_mode = Control.FOCUS_NONE
 		var head := AtlasTexture.new()  # the head of the pick only
-		head.atlas = Art.tex("dwarf/" + Dwarf.PICK_PIC[k])
+		head.atlas = Art.tex("dwarf/" + Dwarf.PICK_PIC[n])
 		head.region = Rect2(Vector2(head.atlas.get_size()) * Vector2(0.04, 0.14), Vector2(head.atlas.get_size()) * Vector2(0.92, 0.5))
 		b.icon = head
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 14)
-		b.add_theme_constant_override("icon_max_width", 38)
-		b.position = tree.boxes["forge"].position + Vector2(0, BuildTree.BOX.y + 5 + (k - 1) * 46)
-		b.pressed.connect(main.order_pick.bind(k))
+		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_constant_override("icon_max_width", 56)
+		b.position = tree.boxes["forge"].position + Vector2(0, BuildTree.BOX.y + 4 + (n - 1) * BuildTree.PICK_STEP)
+		b.pressed.connect(main.order_pick.bind(n))
 		tree.add_child(b)
-		b.set_deferred("size", Vector2(BuildTree.BOX.x + 40, 44))
+		b.set_deferred("size", BuildTree.PICK)
 		pick_btns.append(b)
 	place_bar = PanelContainer.new()
 	place_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -342,7 +383,7 @@ func _add_goal_panel(col: VBoxContainer) -> void:
 func _refresh_goal() -> void:
 	var level: int = main.keep_level
 	var site: Building = main.world.keep_site
-	goal_panel.visible = level < Building.KEEP.size() or main.raid.last_stand == 1
+	goal_panel.visible = (level < Building.KEEP.size() or main.raid.last_stand == 1) and not build_row.visible
 	goal_row.visible = level < Building.KEEP.size() and not (site and site.type == "keep")
 	goal_btn.visible = goal_row.visible and main.can_order_keep()
 	if level >= Building.KEEP.size():
@@ -414,7 +455,20 @@ func type_button(type: String) -> PriceButton:
 
 func _type_tip(type: String) -> String:
 	var def: Dictionary = Building.TYPES[type]
-	return "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
+	var tip := "%s\nChamber: %d x %d cells" % [def["tip"], def["size"].x, def["size"].y]
+	if Building.AMMO.has(type):
+		var good: String = Building.AMMO[type]["res"]
+		var from := BuildTree.PLACE.keys().filter(func(k: String): return BuildTree.rate_out(k, good) > 0.0).map(func(k: String): return Building.TYPES[k]["name"])
+		tip += "\nAmmunition: %s, from: %s" % [RES_LABEL[good].to_lower(), ", ".join(from)]
+	return tip
+
+
+## Lets the build menu glide to one of its parts.
+func _jump(y: float) -> void:
+	if glide:
+		glide.kill()
+	glide = create_tween()
+	glide.tween_property(build_scroll, "scroll_vertical", int(y), 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 func _add_type_button(b: Button, type: String) -> void:
@@ -583,6 +637,8 @@ func _refresh_build_row() -> void:
 
 func show_mode(m: String) -> void:
 	build_row.visible = m == "build" and main.build_type == ""
+	filler.visible = not build_row.visible
+	_refresh_goal()  # makes room for the menu
 	place_bar.visible = m == "build" and main.build_type != ""
 	if place_bar.visible:
 		var type: String = main.build_type

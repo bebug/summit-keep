@@ -9,10 +9,21 @@ var head := ""
 var cost := {}
 var tail := ""
 var lacks := []  ## goods that are missing
+var card := false  ## large, with pictures of the goods instead of their names
+var badge: Texture2D  ## small picture at the lower right of a card
 
 
 ## Shows a text without a price.
 func plain(words: String) -> void:
+	if card:
+		for k in COLORS:
+			add_theme_color_override(k, Color.TRANSPARENT)
+		cost = {}
+		lacks = []
+		head = words
+		text = words.get_slice("\n", 0)
+		queue_redraw()
+		return
 	if not cost.is_empty():
 		cost = {}
 		lacks = []
@@ -32,10 +43,38 @@ func price(title: String, goods: Dictionary, store: Dictionary, after := "") -> 
 		lacks = short
 		tail = after
 		queue_redraw()
-	text = "%s\n%s%s" % [title, Hud.cost_text(goods), after]
+	text = title if card else "%s\n%s%s" % [title, Hud.cost_text(goods), after]
+
+
+func _draw_card() -> void:
+	var ink := Color(Hud.INK, 0.6) if disabled else Hud.INK
+	var font := get_theme_font("font")
+	var fs := get_theme_font_size("font_size")
+	var x := get_theme_stylebox("normal").get_margin(SIDE_LEFT) + get_theme_constant("icon_max_width") + get_theme_constant("h_separation")
+	var low := size.y * 0.5 + 25.0  # line of the price
+	if size.y < 70.0:  # low cards have title and price side by side
+		low = size.y * 0.5 + 7.0
+		draw_string(font, Vector2(x, low), head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+		x = size.x - 118.0
+	else:
+		draw_string(font, Vector2(x, size.y * 0.5 - 8.0), head.get_slice("\n", 0), HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 8.0, fs, ink)
+	if cost.is_empty():
+		draw_string(font, Vector2(x, low), head.get_slice("\n", 1) if "\n" in head else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, ink)
+		return
+	for k: String in cost:
+		draw_texture_rect(Hud.icon(k), Rect2(x, low - 20.0, 26, 26), false, Color(1, 1, 1, ink.a))
+		var n := str(cost[k])
+		draw_string(font, Vector2(x + 29.0, low), n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, LACKS if lacks.has(k) else ink)
+		x += 29.0 + font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1).x + 11.0
+	draw_string(font, Vector2(x - 5.0, low), tail, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 3, ink)
 
 
 func _draw() -> void:
+	if badge:
+		draw_texture_rect(badge, Rect2(size - Vector2(42, 42), Vector2(32, 32)), false, Color(1, 1, 1, 0.6 if disabled else 1.0))
+	if card:
+		_draw_card()
+		return
 	if cost.is_empty():
 		return
 	var ink := Color(Hud.INK, 0.6) if disabled else Hud.INK
