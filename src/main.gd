@@ -1137,9 +1137,16 @@ func _input(e: InputEvent) -> void:
 		mouse_at = e.position
 
 
+## The wheel belongs to a menu while one is open, and to any board under the mouse.
+func _wheel_taken() -> bool:
+	return menu.visible or hud.build_row.visible or get_viewport().gui_get_hovered_control() != null
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
+		if mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and _wheel_taken():
+			return  # scroll boxes let the wheel through once they are at their end
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			_zoom_at(1.12, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:

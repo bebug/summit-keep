@@ -433,8 +433,8 @@ func _refresh_defence() -> void:
 		var ahead := Raid.ASSAULT_EVERY - raid.wave % Raid.ASSAULT_EVERY
 		if ahead > 1:
 			wave_label.tooltip_text += "\nThe next great assault is wave %d." % (raid.wave + ahead)
-		horn_btn.text = "Call them\n+%d gold" % int(raid.timer / Raid.HORN_GOLD)
-		horn_btn.tooltip_text = "Sounds the horn: the next wave comes now. The sooner, the more gold."
+		horn_btn.text = "Call them\n+%s gold" % Num.short(raid.horn_gold())
+		horn_btn.tooltip_text = "Sounds the horn: the next wave comes now. The sooner, the more gold.\nEvery wave the horn pays better."
 	else:
 		wave_label.text = "%s\nWave %d, %d elves left" % [Raid.THEMES[raid.theme]["name"], raid.wave, raid.elves.size() + raid.queue.size()]
 		wave_label.tooltip_text = Raid.THEMES[raid.theme]["hint"]

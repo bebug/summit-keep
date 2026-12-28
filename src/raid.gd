@@ -14,7 +14,8 @@ const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards
 const KEEP_HP := 100.0
 const KEEP_HP_STAGE := 50.0
 const LOOT_GOLD := 2  ## loot points for one gold
-const HORN_GOLD := 20.0  ## one gold for this many seconds of calm given up
+const HORN_GOLD := 20.0  ## before the first wave, one gold for this many seconds of calm given up
+const HORN_MORE := 0.15  ## every wave adds this share, on top of the growing toughness of the elves
 
 ## Kinds of waves: from which wave on, the share of each kind of elf, and what helps against it.
 const THEMES := {
@@ -281,11 +282,16 @@ func start_wave() -> void:
 	main.wave_started()
 
 
+## What the horn pays now. The harder the wave it calls, the more.
+func horn_gold() -> int:
+	return int(maxf(timer, 0.0) / HORN_GOLD * toughness(wave + 1) * (1.0 + HORN_MORE * wave))
+
+
 ## Calls the next wave early. The time given up is paid in gold.
 func sound_horn() -> void:
 	if not calm():
 		return
-	var gold := int(timer / HORN_GOLD)
+	var gold := horn_gold()
 	if gold > 0:
 		main.add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
 	main.sound.ui("horn")
