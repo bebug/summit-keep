@@ -95,7 +95,7 @@ def water(p, n, seed):
 
 # --- pieces
 
-def shell(t):
+def shell(t, cliff=cliff):
     """Boulders of the mountain at the back, worn flags on the floor."""
     t.block((0, 15, BACK - 4), (56, 44, 4), cliff, tone=0.35)
     rows = 5
@@ -170,10 +170,11 @@ def mushroom(t, at, r, cap):
         t.ball(at + [np.sin(a) * r * 0.62, r * 0.32, np.cos(a) * r * 0.62], r * 0.17, cream, 1.15)
 
 
-def show(t, rng):
+def show(t, rng, w=41, h=28):
+    """w, h: clear opening of the arch. 0: nothing is cut off but what lies under the floor."""
     pic = t.picture(rng, ROOM, 8, 2, YAW, PITCH, 0.72, bright=BRIGHT)
     s = Cast(56, 40, 28, 36, 8, 1)
-    pic[..., 3] *= np.clip(0.5 - np.maximum(opening(s, 41, 28, BEHIND), s.y) * s.s, 0, 1)
+    pic[..., 3] *= np.clip(0.5 - (np.maximum(opening(s, w, h, BEHIND), s.y) if w else s.y) * s.s, 0, 1)
     return pic
 
 

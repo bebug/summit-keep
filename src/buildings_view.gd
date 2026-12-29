@@ -2,6 +2,7 @@ extends Node2D
 ## Draws the buildings, or the placement preview when `ghost` is set.
 
 const INK := Color(0.16, 0.10, 0.12)
+const TRAP_SIZE := 0.8  ## of the traps, leaves some air around them
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
 const FRAME := {"storage": "frame_room", "house": "frame_house", "farm": "frame_farm", "mine": "", "rockfall": "", "thrower": "", "roller": "", "trapdoor": "", "spout": "", "steam": "", "blast": "", "prism": "", "pitch": "frame_room", "powder": "frame_room", "kitchen": "frame_room", "brewery": "frame_room", "grove": "frame_grove", "sawmill": "frame_room", "quarry": "frame_room", "stonecutter": "frame_room", "workshop": "frame_room", "smelter": "frame_smelter", "copper_smelter": "frame_smelter", "steelworks": "frame_room", "coppersmith": "frame_room", "forge": "frame_room"}
@@ -22,6 +23,8 @@ var signs: Node2D  ## marks for the player, in front of everything and not dimme
 
 func _ready() -> void:
 	if not ghost and of == null:
+		material = material.duplicate()
+		material.set_shader_parameter("own", 1.0)
 		others = get_script().new()
 		others.main = main
 		others.world = world
@@ -56,6 +59,9 @@ func _fade(dt: float) -> void:
 	if grey == 0.0:
 		focus = ""
 	others.material.set_shader_parameter("grey", grey)
+	var far := 1.0 - smoothstep(1.8, 4.5, main.cam.zoom.x)
+	material.set_shader_parameter("far", far)
+	others.material.set_shader_parameter("far", far)
 
 
 func _draw() -> void:
@@ -205,7 +211,7 @@ func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
 	var under := world.get_c(r.position.x + r.size.x / 2, r.end.y)
 	var rock: Color = ROCK[under] if world.is_solid(under) else ROCK[World.LIME]
 	if built:
-		Art.put(self, type)
+		Art.put(self, type, Vector2.ZERO, Color.WHITE, TRAP_SIZE if Building.DEFENCE.has(type) else 1.0)
 		if FRAME[type] != "":
 			Art.put(self, FRAME[type], Vector2.ZERO, rock)
 		_life(type, b)
@@ -253,7 +259,7 @@ func _life(type: String, b: Building) -> void:
 				Art.put(self, "giant", Vector2(g[0], -3.0), Color.WHITE, size)
 		"prism":
 			if (b == null or b.ammo > 0 or b.reload > 0.0):
-				Art.put_glow(self, Vector2(0.4, -18.4), 20.0 + 3.0 * sin(t * 2.0), Color(0.4, 0.95, 1.0, 0.7 if b and b.beam_at else 0.3))
+				Art.put_glow(self, Vector2(0.4, -18.4) * TRAP_SIZE, 17.0 + 3.0 * sin(t * 2.0), Color(0.4, 0.95, 1.0, 0.7 if b and b.beam_at else 0.3))
 		"pitch":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(-4, -3), 24.0, Color(1.0, 0.5, 0.18, 0.5))
@@ -264,7 +270,7 @@ func _life(type: String, b: Building) -> void:
 					Art.put_dot(self, Vector2(-8.0 + k * 4.0, -15.0 - u * 1.6), 1.5 * sin(u * PI), Color(0.32, 0.26, 0.36))
 		"steelworks":
 			if b and b.stock > 0:
-				Art.put_glow(self, Vector2(-10, -12), 32.0, Color(1.0, 0.72, 0.35, 0.55))
+				Art.put_glow(self, Vector2(-10, -14), 24.0, Color(1.0, 0.72, 0.35, 0.32))
 				Art.put_flame(self, Vector2(-10.0, -18.6), 0.8, t)
 				Art.put_glow(self, Vector2(8, -4), 12.0 + 2.0 * sin(t * 7.0), Color(1.0, 0.55, 0.2, 0.6))
 				for k in 4:

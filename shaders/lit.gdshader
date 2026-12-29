@@ -7,6 +7,8 @@ uniform float cell_px = 16.0;
 uniform sampler2D light_tex : filter_linear, repeat_disable;
 uniform sampler2D fire_tex : filter_linear, repeat_disable;
 uniform float grey = 0.0;  // 1: no colour left, for what should step back
+uniform float own = 0.0;  // how much strong colours shine by themselves, so that rooms can be told apart in the dark
+uniform float far = 0.0;  // 1: seen from afar, colours get stronger
 
 const float RIM = 1.1;  // width in world units
 
@@ -35,7 +37,12 @@ void fragment() {
 	// one step in the world, as a step in the picture; holds for turned and mirrored parts too
 	vec2 step_uv = dFdx(UV) / dFdx(world.x) * dir.x + dFdy(UV) / dFdy(world.y) * dir.y;
 	float rim = COLOR.a * (1.0 - texture(TEXTURE, UV + step_uv).a) * strong;
+	float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
+	float strength = own * smoothstep(0.18, 0.50, chroma);
+	light = mix(light, vec3(1.12 + 0.28 * far), 0.75 * strength);
+	light *= 1.0 + 0.22 * own * far;
 	COLOR.rgb *= light;
+	COLOR.rgb = max(mix(vec3(dot(COLOR.rgb, vec3(0.30, 0.59, 0.11))), COLOR.rgb, 1.0 + 0.40 * own * far), 0.0);
 	COLOR.rgb += COLOR.rgb * vec3(0.95, 0.62, 0.28) * rim * clamp(lamp + fire, 0.0, 1.2);
 	COLOR.rgb = mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)) * 0.62), grey);
 }
