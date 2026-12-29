@@ -420,7 +420,7 @@ func _add_wave_box(col: Container) -> void:
 	smite_btn.toggle_mode = true
 	smite_btn.icon = icon("lightning")
 	smite_btn.custom_minimum_size = Vector2(166, 52)
-	smite_btn.tooltip_text = "Lightning for gold  [L]\nClick elves under the open sky. It fells all but captains and hits those around with half its might.\nEvery wave raises the price, and so does every further stroke in the same wave."
+	smite_btn.tooltip_text = "Lightning for gold  [L]\nClick an elf under the open sky, then once more when the ring meets it: up to twice the damage.\nIt fells all but captains and hits those around with half its might.\nEvery wave raises the price, and so does every further stroke in the same wave."
 	smite_btn.pressed.connect(main.aim_smite)
 	row.add_child(smite_btn)
 
@@ -771,7 +771,8 @@ func show_mode(m: String) -> void:
 	place_bar.visible = m == "smite" or (m == "build" and main.build_type != "")
 	place_back.visible = m == "build"
 	if m == "smite":
-		place_label.text = "Lightning: click elves under the open sky.\nRight mouse button or Esc to stop."
+		place_label.text = ("Click again when the ring meets the elf:\nthe closer, the harder the stroke, up to twice." if main.smite_elf
+			else "Lightning: click an elf under the open sky.\nRight mouse button or Esc to stop.")
 	elif place_bar.visible:
 		var type: String = main.build_type
 		place_label.text = "%s\nClick its place. Hold Shift to build several." % ("Wood floor: drag it" if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(Building.TYPES[type]["cost"]))

@@ -23,6 +23,9 @@ const SMITE_DAMAGE := 104.0  ## lightning the player buys: fells everybody but a
 const SMITE_REACH := 3.0
 const SMITE_PRICE := 0.35  ## gold for the first one, per strength of the wave: about half of its loot
 const SMITE_LEAST := 5.0
+const SMITE_BEAT := 1.1  ## seconds in which the ring closes in on the elf and opens again
+const SMITE_PERFECT := 0.16  ## so close to the elf, as a share of the whole way, it does twice the damage
+const SMITE_GOOD := 0.42  ## and so close 1.5 times
 const SMITE_MORE := 1.5  ## every further one in the same wave costs this many times more
 const RAIN_IN := 0.2  ## water per second through the opening of a single trap, see _rain_in()
 const GUSH := 0.25  ## seconds from one gush to the next; single drops would dry up at once
@@ -305,18 +308,28 @@ func smite_target(p: Vector2) -> Elf:
 	return best
 
 
-## Lightning for gold. Returns what is in the way, or "".
-func smite(p: Vector2) -> String:
-	var e := smite_target(p)
-	var cost := {"gold": smite_price()}
-	if e == null:
+## What keeps the player from striking this elf, or "".
+func smite_error(e: Elf) -> String:
+	if e == null or not elves.has(e) or e.hp <= 0.0 or e.pit > 0.0 or not _under_sky(e.s):
 		return "No elf under the open sky here"
-	if not main.can_afford(cost):
-		return "Needs " + main.cost_text(cost)
-	main._pay(cost)
+	var cost := {"gold": smite_price()}
+	return "" if main.can_afford(cost) else "Needs " + main.cost_text(cost)
+
+
+## How far the ring is open, 1 to 0 and back. It is fastest where it meets the elf, which makes that moment hard to catch.
+static func smite_ring(secs: float) -> float:
+	return absf(cos(PI * secs / SMITE_BEAT))
+
+
+static func smite_factor(ring: float) -> float:
+	return 2.0 if ring <= SMITE_PERFECT else 1.5 if ring <= SMITE_GOOD else 1.0
+
+
+## Lightning for gold.
+func smite(e: Elf, factor := 1.0) -> void:
+	main._pay({"gold": smite_price()})
 	smites += 1
-	_lightning(e, SMITE_DAMAGE, SMITE_REACH)
-	return ""
+	_lightning(e, SMITE_DAMAGE * factor, SMITE_REACH)
 
 
 func _under_sky(s: float) -> bool:

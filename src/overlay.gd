@@ -122,11 +122,21 @@ func _draw() -> void:
 func _draw_aim() -> void:
 	var raid: Raid = main.raid
 	var p: Vector2 = main.mouse_place()
-	var e := raid.smite_target(p)
+	var locked: bool = main.smite_elf != null
+	var e: Elf = main.smite_elf if locked else raid.smite_target(p)
 	var col := Color(0.65, 0.88, 1.0) if e and main.res["gold"] >= raid.smite_price() else Color(1.0, 0.45, 0.35)
 	var mid: Vector2 = (raid.at(e.s) - Vector2(0, 0.8) if e else p) * World.CELL
 	var r := Raid.SMITE_REACH * World.CELL
 	Art.put_glow(self, mid, r * 1.5, Color(col, 0.35 + 0.1 * sin(t * 6.0)))
+	if locked:
+		var ring: float = main.smite_ring()
+		var factor := Raid.smite_factor(ring)
+		if factor > 1.0:
+			col = Color(1.0, 0.82, 0.25) if factor == 2.0 else Color(1.0, 0.97, 0.75)
+		draw_arc(mid, r, 0.0, TAU, 48, Color(col, 0.25), 1.0, true)
+		draw_arc(mid, 11.0, 0.0, TAU, 24, Color.WHITE, 1.8, true)
+		draw_arc(mid, lerpf(11.0, r, ring), 0.0, TAU, 48, col, 2.4, true)
+		return
 	draw_arc(mid, r, 0.0, TAU, 48, Color(col, 0.9), 1.6, true)
 	for k in 4:
 		var d := Vector2.from_angle(k * PI / 2.0 + t * 0.6)

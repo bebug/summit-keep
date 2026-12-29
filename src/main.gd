@@ -29,6 +29,8 @@ var world := World.new()
 var terrain: Sprite2D
 var tmat: ShaderMaterial
 var sky_mat: ShaderMaterial
+var smite_elf: Elf  ## picked for lightning
+var smite_t := 0  ## when, in milliseconds
 var snow: SnowView
 var storm: StormView
 var firs: Firs
@@ -77,6 +79,7 @@ var frame := 0
 var shot_done := false
 var clock := 0.0
 
+const DOUBLE_CLICK := 200  ## milliseconds
 const SKY_PICTURES := {"stroke_tex": "strokes", "sky_tex": "sky", "cloud_tex": "clouds", "far_tex": "ridge_far", "mid_tex": "ridge_mid", "near_tex": "ridge_near"}
 
 
@@ -320,6 +323,7 @@ func _auto_plan() -> void:
 
 func set_mode(m: String) -> void:
 	mode = m
+	smite_elf = null
 	build_type = ""
 	drag_from = Vector2i(-1, -1)
 	if m != "dig":
@@ -977,6 +981,17 @@ func keep_lost() -> void:
 	menu.show_defeat()
 
 
+func _lock_smite(e: Elf) -> void:
+	smite_elf = e
+	smite_t = Time.get_ticks_msec()
+	hud.show_mode(mode)
+
+
+## Runs by the clock on the wall, so neither the pause nor a faster game changes it.
+func smite_ring() -> float:
+	return Raid.smite_ring((Time.get_ticks_msec() - smite_t) / 1000.0)
+
+
 ## The player as the god of thunder: aims lightning at elves until they stop or the wave is over.
 func aim_smite() -> void:
 	if raid.calm():
@@ -986,9 +1001,25 @@ func aim_smite() -> void:
 	set_mode("dig" if mode == "smite" else "smite")
 
 
+## The first click picks the elf, the second one strikes. The better its moment, the harder.
 func _smite_click() -> void:
-	var err := raid.smite(mouse_place())
-	if err != "":
+	var first := smite_elf == null
+	if not first and Time.get_ticks_msec() - smite_t < DOUBLE_CLICK:
+		return  # a double click shall not waste the stroke
+	var e := raid.smite_target(mouse_place()) if first else smite_elf
+	var err := raid.smite_error(e)
+	if err == "" and first:
+		_lock_smite(e)
+		sound.ui("mark")
+		return
+	if err == "":
+		var factor := Raid.smite_factor(smite_ring())
+		if factor > 1.0:
+			overlay.add_pop(raid.at(e.s) * World.CELL + Vector2(-60, -96), "Perfect! x2" if factor == 2.0 else "Good! x1.5", Color(1.0, 0.85, 0.3) if factor == 2.0 else Color(0.75, 0.92, 1.0))
+		_lock_smite(null)
+		raid.smite(e, factor)
+	else:
+		_lock_smite(null)
 		overlay.add_pop(mouse_place() * World.CELL + Vector2(-40, -10), err, Color(1.0, 0.55, 0.45))
 		sound.ui("deny")
 
@@ -1450,6 +1481,8 @@ func _process(dt: float) -> void:
 		cam.position += pan * 900.0 * rdt / cam.zoom.x
 	_keep_view_inside()
 	hover = mouse_cell()
+	if smite_elf and raid.smite_error(smite_elf) != "":
+		_lock_smite(null)  # fallen or gone under the rock
 	_update_colony(dt)
 	world.flow(dt)
 	_run_fuses(dt)
