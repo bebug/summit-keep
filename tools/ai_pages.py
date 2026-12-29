@@ -53,15 +53,15 @@ for k, more in enumerate(["one small turret with a red roof on the right, ivy, l
 # --- traps and small things
 
 page("traps", "object", [
-    ("sprites/rockfall", "tipping box full of boulders on a wooden stand"), ("sprites/thrower", "big crossbow on a wooden stand, aiming left"),
-    ("sprites/roller", "ramp with one huge round boulder held by a lever"), ("sprites/trapdoor", "wooden winch with rope and gear in a frame"),
-    ("sprites/spout", "iron kettle on a stand with a spout to the left, dripping black pitch"), ("sprites/steam", "riveted copper boiler with pressure gauge, a horn-shaped nozzle to the left"),
-    ("sprites/blast", "iron funnel opening to the left, with red powder kegs behind it"), ("sprites/prism", "big blue crystal in a golden ring on a stone foot")],
+    ("sprites/rockfall", "plank hopper with riveted iron straps, full of angular rocks, a chute to the left"), ("sprites/thrower", "heavy ballista on a wooden trestle, upright bow of layered steel lashed with rope, windlass at the back, aiming left"),
+    ("sprites/roller", "sloping rails of beams with one huge cracked boulder, held by a bar on a chain, brass gear with a crank"), ("sprites/trapdoor", "frame of beams with a rope drum, two pulleys, gears with a crank and a hanging stone as counterweight"),
+    ("sprites/spout", "tilted iron cauldron full of black pitch over a bowl of glowing coals, a long gutter to the left drips"), ("sprites/steam", "copper boiler with brass bands on a brick hearth with a fire, pressure gauge, red valve wheel, a pipe to a big horn on the left"),
+    ("sprites/blast", "bronze mortar with a wide mouth to the left on a wooden sledge, red powder kegs behind it with a burning fuse"), ("sprites/prism", "big cut blue crystal in two brass rings on a stone plinth, a round lens on an arm to the left")],
     "eight traps of the dwarves, each a small machine of wood, iron and brass", 4, 2, rules="All of them aim to the left.")
 page("path", "object", [
-    ("sprites/hatch", "closed trapdoor of planks between two iron hinges, a flat strip"), ("sprites/hatch_open", "the same trapdoor open: both halves hang down into a dark pit with iron spikes"),
-    ("sprites/embrasure", "ring of rounded grey stones around a dark hole"), ("sprites/crates", "stack of wooden crates and a barrel"),
-    ("sprites/boulder", "one round grey boulder"), ("sprites/lamp", "iron lantern with warm light")],
+    ("sprites/hatch", "closed trapdoor of planks between two stone blocks, with iron straps and a brass ring, a flat strip"), ("sprites/hatch_open", "the same trapdoor open: both halves hang down into a dark pit with iron spikes"),
+    ("sprites/embrasure", "ring of dressed grey stones with an iron rim around a dark hole"), ("sprites/crates", "stack of wooden crates and a barrel"),
+    ("sprites/boulder", "one angular grey boulder"), ("sprites/lamp", "iron lantern with warm light")],
     "six things from the tunnels and the mountain path", 3, 2)
 page("wood", "object", [
     ("sprites/ladder", "piece of a wooden ladder with rope bindings, seen from the front. Its rails run out at the top and at the bottom"), ("sprites/beam", "piece of a wooden floor of planks, with short supports below. It runs out on the left and on the right"),
