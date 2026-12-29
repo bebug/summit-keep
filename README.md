@@ -165,6 +165,7 @@ Each mission caps the tech level.
 
 - **Fare.** Every dwarf eats about every 200 seconds at the nearest storage: a warm meal if there is one, with beer if there is any, otherwise raw mushrooms. Without food they get hungry, walk slowly and work at half speed. Nobody starves.
 - **Snow.** Snow falls before and during every fourth wave (`Raid.SNOW_EVERY`), announced one wave ahead. The grass turns white, and nobody works without a warm meal; a bubble with a meal shows who waits. Crews of bolt throwers are no exception. Even in the cold cooks cook, and everybody builds a kitchen or fetches meals from it. Raw mushrooms are kept for the pot, and nobody moves in.
+- **Thunderstorm.** Comes with waves 6, 10, 14 and so on (`Raid.storms_at`), halfway between the snow. The rain sets in 75 seconds before the wave and lasts until it is beaten. Every 6 to 12 seconds lightning strikes an elf under the open sky, most likely one in armour; elves close by get half of it. In return rain runs in through the opening of every trap (`Raid.RAIN_IN`). Dead ends fill up and drive the crews of bolt throwers from their posts; a shaft beside the trap drains it until the shaft itself is full.
 
 | Building | Cost | Effect |
 |---|---|---|
@@ -259,6 +260,7 @@ src/dwarf.gd           Worker AI, and how dwarves are drawn
 src/water_view.gd      Hands the water in the tunnels to its shader
 src/blast_view.gd      Hands the explosions to their shader
 src/snow_view.gd       Falling snow, and how much of it lies on the mountain
+src/storm_view.gd      Dark sky, rain and lightning
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
@@ -270,6 +272,7 @@ shaders/lit.gdshader   Light of lamps and fires on dwarves, buildings and fittin
 shaders/water.gdshader Painted water with the same outline as the rock
 shaders/blast.gdshader Explosions: flash, fireball, smoke, shock wave and sparks
 shaders/snow.gdshader  Falling snow in front of the open sky
+shaders/rain.gdshader  Rain in front of the open sky
 shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay

@@ -14,6 +14,13 @@ const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards
 const KEEP_HP := 100.0
 const KEEP_HP_STAGE := 50.0
 const SNOW_EVERY := 4  ## snow falls before and during every fourth wave
+const STORM_FROM := 6  ## first wave with a thunderstorm, then as often as snow and halfway between
+const STORM_LEAD := 75.0  ## the rain sets in this long before the wave
+const STRIKE_GAP := [6.0, 12.0]  ## seconds between two strokes of lightning
+const STRIKE_DAMAGE := 34.0  ## for elves of the first wave, it grows like their health
+const STRIKE_REACH := 1.8  ## cells around that get half of it
+const RAIN_IN := 0.2  ## water per second through the opening of a single trap, see _rain_in()
+const GUSH := 0.25  ## seconds from one gush to the next; single drops would dry up at once
 const LOOT_GOLD := 2  ## loot points for one gold
 const HORN_GOLD := 20.0  ## before the first wave, one gold for this many seconds of calm given up
 const HORN_MORE := 0.15  ## every wave adds this share, on top of the growing toughness of the elves
@@ -95,7 +102,7 @@ const HEAL_REACH := 4.0
 const HEAL := 3.0  ## per second and druid
 const LEAP := 0.7
 ## Damage that goes through armour.
-const PIERCING := ["fire", "blast", "beam", "fall", "steam"]
+const PIERCING := ["storm", "fire", "blast", "beam", "fall", "steam"]
 
 var world: World
 var main: Node
@@ -126,6 +133,9 @@ var blasts := BlastView.new(self)
 var guards: Array[Guard] = []
 var archers := []  ## each: reload time and aim
 var anim := 0.0
+var strike_t := 0.0
+var gush_t := 0.0
+var stormed := false  ## the rain has set in
 
 
 func setup(m: Node, w: World) -> void:
@@ -202,6 +212,78 @@ func snowing() -> bool:
 
 static func snows_at(n: int) -> bool:
 	return n > 0 and n % SNOW_EVERY == 0
+
+
+static func storms_at(n: int) -> bool:
+	return n >= STORM_FROM and (n - STORM_FROM) % SNOW_EVERY == 0
+
+
+## The next wave, or the one on its way, comes with a thunderstorm.
+func storm_near() -> bool:
+	return storms_at(wave + 1 if calm() else wave)
+
+
+func storming() -> bool:
+	return storm_near() and (not calm() or timer < STORM_LEAD)
+
+
+func _run_storm(dt: float) -> void:
+	if storming() != stormed:
+		stormed = not stormed
+		strike_t = 3.0
+		if stormed:
+			main.storm_begins()
+	if not stormed:
+		return
+	_rain_in(dt)
+	strike_t -= dt
+	if strike_t <= 0.0:
+		strike_t = randf_range(STRIKE_GAP[0], STRIKE_GAP[1])
+		_strike()
+
+
+## Rain runs in through the openings of the traps. Every further one adds less than the one before.
+func _rain_in(dt: float) -> void:
+	var open := world.buildings.filter(func(b: Building): return b.built and b.exit_s >= 0.0)
+	gush_t -= dt
+	var much := 0.0
+	if gush_t <= 0.0:
+		gush_t += GUSH
+		much = RAIN_IN * GUSH / pow(maxf(open.size(), 1.0), 0.33)
+	for b: Building in open:
+		world.rain_in(Vector2i(b.exit.floor()).clamp(b.rect.position, b.rect.end - Vector2i.ONE), much)
+
+
+## Lightning strikes an elf under the open sky. Iron draws it.
+func _strike() -> void:
+	var hat := []
+	for e in elves:
+		if e.hp > 0.0 and e.pit <= 0.0 and _under_sky(e.s):
+			for k in (3 if Elf.KINDS[e.kind].has("armour") else 1):
+				hat.append(e)
+	if hat.is_empty():
+		main.storm.glimmer()
+		main.sound.ui("thunder_far")
+		return
+	var struck: Elf = hat.pick_random()
+	var p := at(struck.s)
+	main.storm.strike((p - Vector2(0, 1.4)) * World.CELL)
+	main.sound.at_cell("thunder", p)
+	for e in elves:
+		var way := at(e.s).distance_to(p)
+		if e.pit <= 0.0 and (e == struck or way < STRIKE_REACH):
+			var n := STRIKE_DAMAGE * toughness(wave) * (1.0 if e == struck else 0.5)
+			_hit(e, n, "storm")
+			e.untold += n
+
+
+func _under_sky(s: float) -> bool:
+	var c := Vector2i((at(s) - Vector2(0, 0.5)).floor())
+	while c.y >= 0:
+		if world.get_c(c.x, c.y) != World.AIR or world.backdrop.has(c):
+			return false
+		c.y -= 1
+	return true
 
 
 ## No elves for a while: the crews of the bolt throwers may do other work.
@@ -329,6 +411,7 @@ func _process(dt: float) -> void:
 				start_wave()
 		else:
 			_run_wave(dt)
+	_run_storm(dt)
 	for b: Building in world.buildings:
 		if b.type == "rockfall" and b.built:
 			b.reload -= dt

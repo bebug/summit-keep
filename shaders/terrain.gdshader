@@ -11,6 +11,8 @@ uniform sampler2D light_tex : filter_linear, repeat_disable;
 uniform sampler2D fire_tex : filter_linear, repeat_disable;
 uniform vec2 cam = vec2(120.0, 20.0);  // middle of the screen, in cells
 
+uniform float storm = 0.0;  // 1 = thunderstorm, the outside lies in the dark
+uniform float flash = 0.0;  // light of a stroke of lightning
 uniform float snow = 0.0;  // 0 = green grass, 1 = everything white
 
 const float DEPTH = 0.045;  // how much slower the back wall of a tunnel moves
@@ -237,6 +239,7 @@ void fragment() {
 		float rim = smoothstep(0.98, 0.52, sol);
 		base += base * vec3(0.55, 0.45, 0.25) * rim * gleam * max(facing, 0.0);
 		base *= mix(vec3(1.0), vec3(0.50, 0.46, 0.66), rim * max(-facing, 0.0));
+		if (t == 1) base *= mix(vec3(1.0), vec3(0.62, 0.68, 0.82), storm) * (1.0 + 0.7 * flash);
 		if (t != 1) {
 			float lum = dot(base, vec3(0.33));
 			base = mix(base, mix(vec3(lum), base, 0.45) * vec3(0.42, 0.37, 0.52), fogv);

@@ -497,6 +497,28 @@ def _(r):
     return put(out, 0.12, crumbs(r, 1.8, 40, 250, 1900, 0.016, 0.6), 0.28)
 
 
+@recipe("thunder", 3, loud=-13)
+def _(r):
+    """Close by: a sharp crack, then a deep roll that dies away."""
+    t = 4.0
+    out = moving(r, t, lambda at, f: 1 / (1 + (f / (3200 * np.exp(-at * 9) + 120)) ** 2)) * fall(t, 0.75, 0.002)
+    out = drive(out / np.abs(out).max() * 1.2, 1.5)
+    put(out, 0, crumbs(r, 0.25, 26, 900, 4200, 0.006, 0.7), 0.5)
+    for k in range(4):
+        put(out, 0.25 + 0.5 * k + r.uniform(0, 0.3), thump(1.4, 70, 34, 0.4, 0.08), 0.7 * 0.7 ** k)
+    return out
+
+
+@recipe("thunder_far", 3, loud=-24)
+def _(r):
+    """Only a low roll that comes and goes."""
+    t = 5.0
+    out = empty(t)
+    for k in range(6):
+        put(out, 0.1 + 0.5 * k + r.uniform(0, 0.35), hiss(r, 1.8, 35, 150) * swell(1.8, 0.25, 0.9), r.uniform(0.4, 1.0) * 0.8 ** k)
+    return out
+
+
 # --- traps and fight
 
 @recipe("rocks", 2, loud=-15)

@@ -4,6 +4,8 @@ shader_type canvas_item;
 
 uniform vec2 cam = vec2(0.0);
 uniform float zoom = 1.0;
+uniform float storm = 0.0;  // 1 = thunderstorm: dark clouds
+uniform float flash = 0.0;  // light of a stroke of lightning
 uniform float snow = 0.0;  // 1 = snowfall: dull light, white ridges
 uniform vec2 screen = vec2(1920.0, 1080.0);
 uniform sampler2D sky_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -44,5 +46,7 @@ void fragment() {
 	col = mix(col, mix(winter(c.rgb, 0.05), haze, 0.20), c.a);
 	c = layer(near_tex, off, 0.60, 400.0, 1500.0, vec2(2100.0, 790.0));
 	col = mix(col, mix(winter(c.rgb, 0.0), haze, 0.08), c.a);
+	col = mix(col, mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))), col, 0.35) * vec3(0.36, 0.42, 0.56), storm);
+	col += (col * 0.9 + vec3(0.10, 0.12, 0.17)) * flash * (0.25 + 0.4 * storm);
 	COLOR = vec4(col, 1.0);
 }

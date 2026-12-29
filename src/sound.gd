@@ -13,7 +13,7 @@ const GAP := 70  ## ms before the same effect may sound again
 const FADE_WAY := 0.6  ## effects fade out within this part of the screen beyond its edge
 const FAR_LEVEL := 0.35  ## what is left of FAR effects wherever the camera is
 ## Must never be missed, so these are heard from everywhere.
-const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "hello", "bonk"]
+const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "hello", "bonk", "thunder"]
 ## Longer or shorter breaks for effects that many cause at once. They keep a busy colony from rattling.
 const GAPS := {"pick_soil": 90, "pick_stone": 90, "pick_hard": 100, "crumble": 110, "hammer_wood": 100, "anvil": 260, "chisel": 200,
 	"saw": 330, "stir": 420, "grind": 430, "ratchet": 300, "drop": 160, "munch": 500, "cheers": 900, "hit": 60, "siege": 520,
@@ -317,7 +317,7 @@ func _look_round() -> void:
 	var wet := 0.0
 	for i: int in world.falls:
 		wet = maxf(wet, world.falls[i] * _heard(Vector2(i % World.W, i / World.W) * World.CELL))
-	goal["water"] = minf(wet, 1.0) * still
+	goal["water"] = minf(wet, 1.0) * still * (0.2 if raid.storming() else 1.0)  # it would rush for minutes
 	var steam := 0.0
 	var beam := 0.0
 	for b in world.buildings:

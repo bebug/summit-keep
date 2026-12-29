@@ -30,6 +30,7 @@ var terrain: Sprite2D
 var tmat: ShaderMaterial
 var sky_mat: ShaderMaterial
 var snow: SnowView
+var storm: StormView
 var lit_mat: ShaderMaterial  ## lamp light on everything inside the mountain
 var cam: Camera2D
 var hud: Hud
@@ -156,6 +157,9 @@ func _ready() -> void:
 	snow = SnowView.new()
 	add_child(snow)
 	snow.setup(self)
+	storm = StormView.new()
+	add_child(storm)
+	storm.setup(self)
 
 	cam = Camera2D.new()
 	cam.position = Vector2((world.peak_x - 6) * World.CELL, (world.floor_row[world.peak_x] + 10) * World.CELL)
@@ -896,11 +900,18 @@ func wave_over(gold: int) -> void:
 		text += "\nSnow is falling! Nobody works without a warm meal\nuntil wave %d is beaten. Cooks do not mind the cold." % (raid.wave + 1)
 	elif Raid.snows_at(raid.wave + 2):
 		text += "\nIt is getting cold. Snow comes after wave %d.\nStore warm meals from a kitchen." % (raid.wave + 1)
+	if raid.storm_near():
+		text += "\nA thunderstorm draws near and comes with wave %d. Lightning strikes elves,\nbut rain will run in through the openings of the traps. A drain helps." % (raid.wave + 1)
 	if _hear_of_hall():
 		text += "\nThe guards tell of an old hall in the rock.\nA scroll marks it on the map."
 	hud.flash(text, 8.0)
 	sound.ui("wave_over")
 	Music.want(get_tree().root, "calm")
+
+
+func storm_begins() -> void:
+	sound.ui("thunder_far")
+	hud.flash("The storm is here!" + ("\nRain runs in through the openings of the traps." if world.buildings.any(func(b: Building): return b.built and b.exit_s >= 0.0) else ""), 6.0)
 
 
 func mountain_won() -> void:

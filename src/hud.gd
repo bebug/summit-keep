@@ -437,6 +437,8 @@ func _refresh_defence() -> void:
 			wave_label.tooltip_text += "\nSnow falls until this wave is beaten. Nobody works without a warm meal."
 		elif Raid.snows_at(raid.wave + 2):
 			wave_label.tooltip_text += "\nSnow comes after this wave. Store warm meals."
+		if raid.storm_near():
+			wave_label.tooltip_text += "\nIt comes with a thunderstorm: lightning strikes elves, rain runs in through the openings of the traps."
 		horn_btn.text = "Call them\n+%s gold" % Num.short(raid.horn_gold())
 		horn_btn.tooltip_text = "Sounds the horn: the next wave comes now. The sooner, the more gold.\nEvery wave the horn pays better."
 	else:

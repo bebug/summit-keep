@@ -88,6 +88,7 @@ const WATER_FILL := 2.4  ## per cell of the pocket; one unit fills a cell
 const WATER_STEP := 0.05
 const FALL_FADE := 0.08  ## per step
 const SEEP := 0.0004  ## lost per step and cell
+const FILM := 0.08  ## a puddle spreads over dry ground only while it is deeper than this
 const DEEP_WATER := 0.4  ## slows dwarves
 const WET_FROM := 0.2  ## dwarves leave the cell and do not enter it
 const DRY_FROM := 0.1  ## and come back when it has fallen to this
@@ -686,7 +687,7 @@ func flow(dt: float) -> void:
 				v = _drop(i, v)
 			for side in [-1, 1]:
 				var j: int = i + side
-				if v > 0.02 and cell[j] == TUNNEL:
+				if v > (0.02 if water.has(j) or _room(j + W) else FILM) and cell[j] == TUNNEL:
 					var n: float = (v - water.get(j, 0.0)) * 0.3
 					if n > 0.0:
 						v -= n
@@ -698,7 +699,7 @@ func flow(dt: float) -> void:
 				if n > 0.0:
 					water[i - W] = water.get(i - W, 0.0) + n
 					v -= n
-			if v < 0.02:
+			if v < 0.004:
 				water.erase(i)
 			else:
 				water[i] = v
@@ -757,6 +758,21 @@ func _drop(from: int, amount: float) -> float:
 		amount -= n
 		low -= W
 	return amount
+
+
+## Rain comes in through an opening beside this cell. Nothing more comes once the water stands as high.
+## Without an amount it only runs, for the picture.
+func rain_in(c: Vector2i, amount: float) -> void:
+	var i := idx(c.x, c.y)
+	if cell[i] != TUNNEL or water.get(i, 0.0) >= 0.9:
+		return
+	var low := i
+	while _room(low + W):
+		falls[low] = maxf(falls.get(low, 0.0), 0.5)
+		low += W
+	falls[low] = maxf(falls.get(low, 0.0), 0.5)
+	if amount > 0.0:
+		water[low] = water.get(low, 0.0) + amount
 
 
 ## Uncovered deposit inside the rectangle: ore kind and cells.
