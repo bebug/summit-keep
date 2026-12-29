@@ -8,6 +8,9 @@ import numpy as np
 from cast import rgb, small
 from paint import F, blur, flow_from, mix, noise, paint, smooth
 
+BRUSH = 0.44  # width of the brush, in game units
+KNIFE = 0.5  # 0 = smooth shading, 1 = flat patches of colour
+WOBBLE = 0.42  # how far lines stray, in game units
 SUN = np.array([-0.52, 0.66, 0.54]) / np.linalg.norm([-0.52, 0.66, 0.54])  # as seen by the eye
 
 
@@ -506,6 +509,12 @@ class Model:
         out = mix(out, col, own[:, None])
         out = np.where(out > 0.75, 0.75 + 0.25 * np.tanh((out - 0.75) / 0.25), out)
         ref, a = np.zeros((h, w, 3), F), on.astype(F)
+        # planes of a palette knife instead of smooth shading, and a hue that wanders
+        level = out.mean(1, keepdims=True)
+        blot = noise(rng, h, w, 11, 11, 3)[on][:, None] - 0.5
+        steps = (np.floor(level * 7 + blot * 1.6) + 0.5) / 7
+        out = out * mix(1.0, np.clip(steps / np.maximum(level, 0.04), 0.6, 1.5), KNIFE * (1 - own[:, None]))
+        out = out * (1 + (noise(rng, h, w, 7, 7, 3)[on][:, None] - 0.5) * np.array([0.26, 0.04, -0.26]))
         ref[on] = out
         # thin dark paint where one thing ends in front of another
         deep = np.where(on, z, -60.0)
@@ -513,7 +522,12 @@ class Model:
         for dy, dx in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
             jump = np.maximum(jump, np.roll(deep, (dy * fine, dx * fine), (0, 1)) - deep)
         ref = ref * (1 - line * smooth(0.5, 2.2, blur(np.clip(jump, 0, 3).astype(F), 1)) * on)[..., None]
-        return small(self._oil(rng, ref.astype(F), a, grain_way, has_way, s, strokes), fine)
+        # no line of a painter is quite straight
+        big = max(3, int(box[2] / 5)), max(3, int(box[3] / 5))
+        dx, dy = ((noise(rng, h, w, big[1], big[0], 2) - 0.5) * 2 * WOBBLE * strokes * s for _ in range(2))
+        jj, ii = np.mgrid[0:h, 0:w]
+        at = np.clip((jj + dy).astype(int), 0, h - 1), np.clip((ii + dx).astype(int), 0, w - 1)
+        return small(self._oil(rng, ref[at].astype(F), a[at], grain_way[at], has_way[at], s, strokes), fine)
 
     @staticmethod
     def _oil(rng, ref, a, way, has_way, s, strokes):
@@ -526,7 +540,9 @@ class Model:
             have += new
         ref = np.where(have[..., None] > 0.01, filled / np.maximum(have, 0.01)[..., None], 0.3).astype(F)
         flow = np.where(has_way, way, flow_from(ref, rng, False, max(2, s // 4)))
-        px = s * 0.30 * strokes
+        px = s * BRUSH * strokes
         out = paint(ref, rng, [(px * 5, px * 1.5, 2.5, 0), (px * 3, px * 0.8, 3.5, 0.06), (px * 1.6, px * 0.5, 4.0, 0.08)],
-                    flow, jitter=0.045, keep=0.42, relief=0.32, mask=blur(a, max(1, int(px))))
-        return np.concatenate([out, a[..., None]], 2).astype(F)
+                    flow, jitter=0.045, keep=0.16, relief=0.42, mask=blur(a, max(1, int(px))))
+        n = noise(rng, *a.shape, max(2, int(a.shape[0] / px / 1.5)), max(2, int(a.shape[1] / px / 1.5)), 3)
+        edge = smooth(0.30, 0.70, blur(a, max(1, s * 0.10)) + (n - 0.5) * 0.22)
+        return np.concatenate([out, edge[..., None]], 2).astype(F)
