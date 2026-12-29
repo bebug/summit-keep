@@ -14,8 +14,11 @@ import numpy as np
 
 import castle
 import figures
+import goods
 import halls
+import hats
 import homes
+import props
 import rooms
 import traps
 import trees
@@ -31,11 +34,7 @@ def rgb(h):
     return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)], F)
 
 
-STONE, STONE_D = rgb("a89c94"), rgb("6f6670")
-WOOD, WOOD_D = rgb("a8703a"), rgb("6b4226")
-STEEL, GOLD = rgb("9fb0c4"), rgb("f0b83c")
-DARK, GLOW = rgb("2a1d2a"), rgb("ffc864")
-SKIN = rgb("eab08a")
+WOOD_D = rgb("6b4226")
 
 # --- terrain: 1024 px = 16 cells, tileable
 
@@ -155,28 +154,6 @@ def t_water(rng):
     return oil_tile(rng, ref, 0.8, angle, jitter=0.08)
 
 
-def t_ore(rng):
-    """Four ores in quarters: coal, iron / gold, crystal. Each quarter covers one cell."""
-    full = np.zeros((SIZE, SIZE, 4), F)
-    for k, (col, hard) in enumerate([("3a3444", 1), ("c8643a", 0), ("ffc53a", 0), ("6fe4ee", 2)]):
-        s = Sheet(16, 16, 8, 8, SIZE // 32)
-        c = rgb(col)
-        for px, py, r in [(-2.6, -1.8, 3.0), (2.8, -2.4, 2.2), (0.6, 2.8, 2.7), (-3.6, 3.2, 1.6), (4.2, 1.8, 1.7)]:
-            if hard == 2:
-                lean = px * 0.16
-                sd = s.poly([(px - r * 0.45, py + r), (px + r * 0.45, py + r), (px + r * 0.5 + lean, py - r * 0.7), (px + lean * 1.4, py - r * 1.5), (px - r * 0.5 + lean, py - r * 0.6)])
-            else:
-                m = 6 if hard else 9
-                turn = rng.random() * 6
-                sd = s.poly([(px + np.cos(turn + a * 2 * np.pi / m) * r * rng.uniform(0.78, 1.05), py + np.sin(turn + a * 2 * np.pi / m) * r * rng.uniform(0.7, 0.95)) for a in range(m)])
-            s.add(sd, c, bevel=r * 0.8, shadow=0.8)
-            s.add(s.ellipse(px - r * 0.3, py - r * 0.35, r * 0.26, r * 0.16), np.minimum(c * 1.3 + 0.35, 1), bevel=0.3, amount=0, alpha=0.8)
-        y, x = divmod(k, 2)
-        half = SIZE // 2
-        full[y * half:(y + 1) * half, x * half:(x + 1) * half] = s.finish(rng, 0.5, rough=0.3)
-    return full
-
-
 # --- sky: tiles sideways
 
 def sky_strokes(rng, ref, big=1.0, angle=None):
@@ -293,29 +270,6 @@ def b_frame_grove(rng):
     return frame(rng, 41, 44, Cast(56, 56, 28, 52, 8, 2))
 
 
-def b_giant(rng):
-    """Giant mushroom, grown by the game. Its stem is the wood."""
-    s = Cast(24, 40, 12, 38, 12, 1, 0.25)
-    s.add(s.poly([(-4.2, 0), (4.4, 0), (2.8, -8), (2.4, -24), (-2.2, -24), (-2.8, -8)]) - 0.4, rgb("d8b98a"), bevel=2.6)
-    for x, y, h in [(-1.4, -4, 8), (0.8, -7, 10), (-0.4, -15, 7), (1.6, -19, 4)]:
-        s.add(s.line(x, y, x * 0.8, y - h, 0.25), rgb("a07a4c"), bevel=0.3, amount=0.4)
-    s.add(s.ellipse(0, -22.4, 7.6, 1.9), rgb("e8d8b8"), bevel=1.2)
-    pts = [(np.cos(np.pi + np.pi * k / 16) * 10.6, -22.4 + np.sin(np.pi + np.pi * k / 16) * 12.6) for k in range(17)]
-    s.add(s.poly(pts + [(7, -20.8), (-7, -20.8)]), rgb("c8743c"), bevel=5, shadow=1.4)
-    for x, y, r in [(-5, -27, 1.7), (0.6, -31.4, 1.5), (5.2, -26.4, 1.5), (-1.2, -25.2, 1.0), (7.8, -23.8, 0.9), (-8, -23.8, 0.9)]:
-        s.add(s.circle(x, y, r), rgb("fff0cc"), bevel=0.8)
-    return s.finish(rng, 0.6, rough=0.2)
-
-
-def gear(s, x, y, r, col, teeth=9):
-    for k in range(teeth):
-        a = k * 2 * np.pi / teeth
-        c, d = np.cos(a), np.sin(a)
-        s.add(s.poly([(x + c * r * u - d * r * v, y + d * r * u + c * r * v) for u, v in [(0.7, -0.24), (1.2, -0.15), (1.2, 0.15), (0.7, 0.24)]]), col, bevel=r * 0.16)
-    s.add(s.circle(x, y, r * 0.86), col, bevel=r * 0.24, shadow=0.5)
-    s.add(s.circle(x, y, r * 0.3), DARK, bevel=0.4, amount=0.1)
-
-
 def b_hungry(rng):
     """Thought bubble with an empty bowl, shown over hungry dwarves. Origin at its tip."""
     s = cast(16, 18, 8, 17, 8)
@@ -336,90 +290,6 @@ def b_bubble(rng):
     s.add(s.circle(0.8, -3.6, 1.2), white, bevel=0.6)
     s.add(s.ellipse(0, -10, 6.8, 5.6), white, bevel=1.6, shadow=0.6)
     return s.finish(rng, 0.4, rough=0.08)
-
-
-def scroll(s, k):
-    s.add(s.box(-5.2 * k, -5.4 * k, 10.4 * k, 10.8 * k, 0.6), rgb("f0dcae"), bevel=1.1, shadow=0.8)
-    ink = rgb("3f68a8")
-    s.add(np.abs(s.circle(0, 0.2 * k, 2.7 * k)) - 0.35 * k, ink, bevel=0.2, amount=0.1)
-    for a in range(4):
-        dx, dy = np.cos(a * np.pi / 2 + 0.78), np.sin(a * np.pi / 2 + 0.78)
-        s.add(s.line(dx * 2.7 * k, 0.2 * k + dy * 2.7 * k, dx * 4.0 * k, 0.2 * k + dy * 4.0 * k, 0.35 * k), ink, bevel=0.2, amount=0.1)
-    for y in (-6.0, 6.0):
-        s.add(s.box(-7.0 * k, (y - 1.2) * k, 14.0 * k, 2.4 * k, 1.1 * k), rgb("dcb878"), bevel=1.0 * k, shadow=0.6)
-        for x in (-7.2, 7.2):
-            s.add(s.circle(x * k, y * k, 1.1 * k), rgb("c43a30"), bevel=0.7 * k)
-
-
-def b_plan(rng):
-    """Old building plan on a scroll. Marks halls on the map and traps whose plan is missing."""
-    s = cast(18, 18, 9, 9, 8)
-    scroll(s, 1.0)
-    return s.finish(rng, 0.45, rough=0.1)
-
-
-def b_crates(rng):
-    """Drop-off point in the hall."""
-    s = Cast(30, 20, 15, 18, 12, 1, 0.25)
-    for x, y, w in [(-13, 0, 9.5), (-3.2, 0, 8), (-10, -9.5, 7)]:
-        s.add(s.box(x, y - w, w, w, 0.6), WOOD, bevel=1.1, shadow=1)
-        s.add(s.box(x + 1.4, y - w + 1.4, w - 2.8, w - 2.8, 0.3), WOOD_D, bevel=0.7)
-        s.add(s.line(x + 1.6, y - 1.6, x + w - 1.6, y - w + 1.6, 0.6), WOOD, bevel=0.5)
-    s.add(s.ellipse(9, -4.6, 3.9, 4.8), WOOD_D * 1.3, bevel=3, shadow=1)
-    for y in (-7.2, -2.4):
-        s.add(s.box(5.3, y, 7.4, 1.0, 0.3), STEEL * 0.75, bevel=0.5)
-    return s.finish(rng, 0.7, rough=0.2)
-
-
-def footing_stone(s, rng, x, y, w, h):
-    s.add(s.box(x + 0.15, y + 0.15, w - 0.3, h - 0.3, 0.7), rgb("d8d4d0") * rng.uniform(0.82, 1.04), bevel=1.2, shadow=0.7)
-
-
-def b_footing(rng):
-    """One cell of foundation, x -8..8, below the floor line y = 0. Light grey, tinted like the rock."""
-    s = Cast(20, 10, 10, 2, 16)
-    for x, w, h in [(-8.4, 5.6, 3.6), (-2.6, 4.4, 4.4), (2.0, 6.4, 3.4)]:
-        footing_stone(s, rng, x, 1.2, w, h)
-    s.add(s.box(-8.6, -0.7, 17.2, 2.3, 0.4), rgb("e2ded8"), bevel=1.0, shadow=0.8)
-    return s.finish(rng, 0.6, rough=0.22)
-
-
-def b_footing_end(rng):
-    """Pier under the right end of a building where the rock stops at x = 8. Mirrored for the left end."""
-    s = Cast(24, 20, 12, 2, 16)
-    for y, h, parts in [(1.4, 4.2, [(-2.6, 5.0), (2.4, 6.4)]), (5.4, 4.0, [(0.0, 8.4)]), (9.2, 3.8, [(2.2, 5.8)])]:
-        for x, w in parts:
-            footing_stone(s, rng, x, y, w, h)
-    s.add(s.poly([(4.2, 12.8), (7.6, 12.8), (6.8, 16.2), (5.4, 16.0)]) - 0.2, rgb("c8c2bc"), bevel=1.2)
-    s.add(s.box(-6.0, -0.8, 15.4, 2.7, 0.5), rgb("e6e2dc"), bevel=1.1, shadow=0.9)
-    return s.finish(rng, 0.6, rough=0.22)
-
-
-def b_rubble(rng):
-    s = cast(48, 8, 24, 7, 8)
-    for _ in range(22):
-        x, r = rng.uniform(-21, 21), rng.uniform(0.9, 2.4)
-        m = 7
-        s.add(s.poly([(x + np.cos(a * 2 * np.pi / m) * r * rng.uniform(0.8, 1.15), -r * 0.6 + np.sin(a * 2 * np.pi / m) * r * rng.uniform(0.6, 0.85)) for a in range(m)]), rgb("d0c8c0") * rng.uniform(0.75, 1), bevel=r * 0.7, shadow=0.5)
-    return s.finish(rng, 0.6, rough=0.25)
-
-
-def mushroom(rng, cap):
-    s = Cast(12, 12, 6, 11, 16, 1, 0.12)
-    s.add(s.poly([(-1.1, 0), (1.3, 0), (0.9, -6), (-0.8, -6)]) - 0.3, rgb("f2e4c8"), bevel=1.4)
-    pts = [(np.cos(np.pi + np.pi * k / 14) * 4.7, -5.2 + np.sin(np.pi + np.pi * k / 14) * 4.6) for k in range(15)]
-    s.add(s.poly(pts + [(3, -4.3), (-3, -4.3)]), rgb(cap), bevel=3, shadow=1)
-    for x, y, r in [(-2, -7.2, 0.75), (0.9, -8.2, 0.65), (2.6, -6.2, 0.6), (-3.3, -5.8, 0.45)]:
-        s.add(s.circle(x, y, r), rgb("fff4d8"), bevel=0.5)
-    return s.finish(rng, 0.45, rough=0.2)
-
-
-def b_mushroom_red(rng):
-    return mushroom(rng, "d8503c")
-
-
-def b_mushroom_blue(rng):
-    return mushroom(rng, "4aa0c8")
 
 
 def b_flame(rng):
@@ -450,72 +320,7 @@ def b_smoke(rng):
     return s.finish(rng, 0.7, rough=0.8)
 
 
-# --- tunnel fittings
-
-def k_flag(rng):
-    s = Cast(40, 24, 1, 12, 16, 1, 0.25)
-    cloth = s.poly([(0, -10), (36, -9), (30, 0), (36, 9), (0, 10)])
-    s.add(cloth, rgb("c43a30"), bevel=2.5)
-    s.add(np.abs(cloth + 1.8) - 0.5, GOLD, bevel=0.6)
-    s.add(s.box(12.4, -5, 2.4, 11, 0.6), GOLD, bevel=1, shadow=0.7)
-    s.add(s.box(8, -7, 11.2, 5, 1), GOLD, bevel=1.6, shadow=0.7)
-    return s.finish(rng, 0.8, rough=0.25)
-
-
-def f_ladder(rng):
-    """One cell, continues seamlessly above and below."""
-    s = Cast(16, 16, 0, 0, 16)
-    for k in range(3):
-        y = (k + 0.5) * 16 / 3
-        s.add(s.line(3, y, 13, y, 0.95), WOOD, bevel=0.9)
-    for x in (3.4, 12.6):
-        s.add(s.box(x - 1.15, -4, 2.3, 24, 0.4), WOOD_D * 1.15, bevel=1, shadow=0.5)
-    for k in range(3):
-        for x in (3.4, 12.6):
-            s.add(s.line(x - 1.1, (k + 0.5) * 16 / 3 - 0.7, x + 1.1, (k + 0.5) * 16 / 3 + 0.7, 0.4), rgb("d8b87a"), bevel=0.3)
-    return s.finish(rng, 0.5, rough=0.15)
-
-
-def f_plank(rng):
-    s = Cast(22, 6, 3, 2, 16)
-    s.add(s.box(-2, 0, 20, 2.6, 0.6), WOOD, bevel=1.1)
-    for x in (1.5, 14.5):
-        s.add(s.circle(x, 1.2, 0.5), STEEL, bevel=0.4)
-    return s.finish(rng, 0.5, rough=0.2)
-
-
-def f_beam(rng):
-    """Wooden floor, one cell, continues seamlessly to both sides. Dwarves walk on the upper edge."""
-    s = Cast(16, 8, 0, 1, 16)
-    s.add(s.box(-6, 2.0, 28, 2.6, 0.2), WOOD_D, bevel=1.0)
-    for x in (2.6, 10.6):
-        s.add(s.box(x, 1.8, 2.8, 4.4, 0.5), WOOD_D * 1.15, bevel=0.9, shadow=0.5)
-    for k in range(-1, 5):
-        s.add(s.box(k * 4 + 0.15, -0.6, 3.7, 2.9, 0.5), WOOD * [1.0, 1.1, 0.92, 1.04][k % 4], bevel=0.8)
-        s.add(s.circle(k * 4 + 2, 0.8, 0.32), STEEL * 0.8, bevel=0.3)
-    return s.finish(rng, 0.5, rough=0.12)
-
-
-def f_brace(rng):
-    """Slanted support under the end of a floor; the rock is on the left."""
-    s = Cast(14, 14, 1, 1, 16, 1, 0.12)
-    s.add(s.line(0.6, 11, 9.6, 2.4, 1.15), WOOD_D * 1.15, bevel=1, shadow=0.5)
-    s.add(s.circle(1.4, 10.4, 0.5), STEEL, bevel=0.4)
-    return s.finish(rng, 0.5, rough=0.15)
-
-
-def f_lamp(rng):
-    s = Cast(10, 14, 5, 6, 16, 1, 0.12)
-    s.add(s.line(0, -5.5, 0, -3.4, 0.45), rgb("4a4048"), bevel=0.4)
-    s.add(np.abs(s.circle(0, -3.6, 1.1)) - 0.28, rgb("6a5c58"), bevel=0.3)
-    s.add(s.poly([(-2.9, -1.8), (2.9, -1.8), (1.5, -3.4), (-1.5, -3.4)]), rgb("7a5a3a"), bevel=0.8)
-    s.add(s.box(-2.4, -1.8, 4.8, 5.4, 0.8), GLOW, bevel=1.4, amount=0.4)
-    s.tone(s.ellipse(0, 1.2, 0.7, 1.4), rgb("fffbe0"), 0.95, 1.4)
-    for x in (-2.3, 2.3):
-        s.add(s.box(x - 0.35, -1.8, 0.7, 5.4), rgb("6a4c30"), bevel=0.4)
-    s.add(s.box(-2.9, 3.4, 5.8, 1.3, 0.4), rgb("7a5a3a"), bevel=0.6)
-    return s.finish(rng, 0.4, rough=0.15, relief=0.3)
-
+# --- signs in the tunnels. Loose things: see props.py
 
 def f_vacancy(rng):
     s = Cast(18, 22, 9, 9, 16, 1, 0.25)
@@ -526,195 +331,7 @@ def f_vacancy(rng):
     return s.finish(rng, 0.5, rough=0.15)
 
 
-# --- hats, basket and tools of the dwarves. Bodies: see figures.py
-
-HAT = 1.24  # hats are laid out for a head at (0.4, -12.9), this much smaller
-
-
-def dwarf():
-    """Canvas of a hat: 22 x 24 units, sits on the head at (10, 15)."""
-    return Cast(22.001 / HAT, 24.001 / HAT, 10.3 / HAT - 0.4, 14.0 / HAT + 12.9, 14 * HAT, 2, 0.06)
-
-
-def dome(s, col, h=3.7, w=4.2, y=-12.9):
-    s.add(s.poly([(0.4 + np.cos(np.pi + np.pi * k / 14) * w, y + np.sin(np.pi + np.pi * k / 14) * h) for k in range(15)]), col, bevel=2.6, shadow=0.6)
-
-
-def d_hat_mine(rng):
-    """Yellow helmet with a wide rim and a candle."""
-    s = dwarf()
-    dome(s, rgb("e8a830"), 4.0)
-    s.add(s.box(-5.6, -13.6, 12.0, 1.3, 0.6), rgb("c88420"), bevel=0.6)
-    s.add(s.box(2.4, -17.4, 1.5, 3.4, 0.4), rgb("fff0d0"), bevel=0.6, shadow=0.3)
-    s.add(s.ellipse(3.15, -18.6, 0.8, 1.3), rgb("ffb030"), bevel=0.5, amount=0.1)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_quarry(rng):
-    """Dusty kerchief knotted at the back."""
-    s = dwarf()
-    s.add(s.poly([(-3.4, -13.6), (-7.6, -12.6), (-6.4, -10.6), (-3.2, -12.0)]) - 0.2, rgb("a8a098"), bevel=0.8)
-    dome(s, rgb("c4bcb0"), 3.5)
-    s.add(s.box(-4.0, -13.7, 8.8, 1.2, 0.5), rgb("8c847c"), bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.15)
-
-
-def d_hat_farm(rng):
-    """Straw hat."""
-    s = dwarf()
-    dome(s, rgb("e8c868"), 3.9, 3.6)
-    s.add(s.ellipse(0.5, -13.2, 7.0, 1.4), rgb("f0d47c"), bevel=0.9, shadow=0.6)
-    s.add(s.box(-3.2, -14.9, 7.2, 1.1, 0.3), rgb("c44a34"), bevel=0.5)
-    return s.finish(rng, 0.35, rough=0.2)
-
-
-def d_hat_grove(rng):
-    """Green pointed cap with a feather."""
-    s = dwarf()
-    s.add(s.poly([(-4.4, -12.6), (5.2, -12.6), (3.4, -16.0), (-2.6, -18.6), (-6.6, -16.8), (-3.8, -15.8)]) - 0.3, rgb("4f8a3c"), bevel=2)
-    s.add(s.box(-4.6, -13.8, 10.0, 1.4, 0.6), rgb("3a6a30"), bevel=0.6)
-    s.add(s.poly([(1.6, -13.8), (0.6, -18.6), (3.0, -20.6), (3.4, -16.6)]) - 0.2, rgb("e0503c"), bevel=0.6, shadow=0.4)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_sawmill(rng):
-    """Flat cap with a pencil behind the ear."""
-    s = dwarf()
-    s.add(s.poly([(-4.4, -12.8), (3.6, -12.8), (6.8, -12.6), (6.4, -14.0), (3.4, -16.4), (-2.6, -16.8), (-5.0, -15.0)]) - 0.3, rgb("9a5a30"), bevel=1.8, shadow=0.5)
-    s.add(s.line(-3.4, -11.4, 1.0, -13.0, 0.45), rgb("f0c040"), bevel=0.4)
-    return s.finish(rng, 0.3, rough=0.12)
-
-
-def d_hat_stonecutter(rng):
-    """Square paper cap."""
-    s = dwarf()
-    s.add(s.poly([(-4.0, -12.6), (4.8, -12.6), (4.2, -17.6), (-3.4, -17.6)]) - 0.2, rgb("ece8e0"), bevel=1.2, shadow=0.5)
-    s.add(s.box(-4.3, -14.0, 9.4, 1.6, 0.4), rgb("c8d4e0"), bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_copper_smelter(rng):
-    """Green hood with copper goggles."""
-    s = dwarf()
-    s.add(s.poly([(-4.6, -8.4), (-4.8, -13.2), (-1.0, -11.8), (-1.4, -8.6)]) - 0.2, rgb("276b56"), bevel=1.2)
-    dome(s, rgb("33856a"), 3.6)
-    s.add(s.box(-4.2, -14.4, 9.0, 1.0, 0.3), rgb("3a2a2a"), bevel=0.4)
-    for x in (1.0, 4.0):
-        s.add(s.circle(x, -14.0, 1.5), rgb("e08a4a"), bevel=0.7, shadow=0.3)
-        s.add(s.circle(x, -14.0, 0.95), rgb("bfe8d8"), bevel=0.6)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_smelter(rng):
-    """Leather hood with goggles."""
-    s = dwarf()
-    s.add(s.poly([(-4.6, -8.4), (-4.8, -13.2), (-1.0, -11.8), (-1.4, -8.6)]) - 0.2, rgb("6b4a34"), bevel=1.2)
-    dome(s, rgb("7a5238"), 3.6)
-    s.add(s.box(-4.2, -14.4, 9.0, 1.0, 0.3), rgb("3a2a2a"), bevel=0.4)
-    for x in (1.0, 4.0):
-        s.add(s.circle(x, -14.0, 1.5), GOLD, bevel=0.7, shadow=0.3)
-        s.add(s.circle(x, -14.0, 0.95), rgb("e8602c"), bevel=0.6)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_steelworks(rng):
-    """Iron face shield, folded up, over a dark hood."""
-    s = dwarf()
-    s.add(s.poly([(-4.8, -8.0), (-5.0, -13.2), (-1.0, -11.8), (-1.4, -8.2)]) - 0.2, rgb("2f3448"), bevel=1.2)
-    dome(s, rgb("3a4058"), 3.7)
-    s.add(s.poly([(-0.6, -14.6), (6.6, -13.8), (8.0, -18.0), (5.0, -20.4), (0.4, -18.8)]) - 0.3, rgb("6f9be0"), bevel=1.4, shadow=0.5)
-    s.add(s.box(2.2, -18.2, 3.8, 1.5, 0.4), rgb("ffb04a"), bevel=0.5)
-    s.add(s.circle(0, -14.2, 1.0), GOLD, bevel=0.6)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_coppersmith(rng):
-    """Beaten copper cap with a green feather."""
-    s = dwarf()
-    dome(s, rgb("d8803f"), 3.8)
-    s.add(s.ellipse(0.5, -13.0, 5.8, 1.0), rgb("b0602c"), bevel=0.7)
-    s.add(s.poly([(-2.6, -14.2), (-3.8, -20.6), (-6.4, -21.4), (-6.0, -17.4)]) - 0.2, rgb("2fa07c"), bevel=0.7)
-    for x, y in [(-0.8, -15.6), (1.6, -16.0), (0.4, -14.6)]:
-        s.add(s.circle(x, y, 0.5), rgb("f6b070"), bevel=0.3)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_workshop(rng):
-    """Blue cap with a brass gear."""
-    s = dwarf()
-    dome(s, rgb("3f68a8"), 3.9)
-    s.add(s.poly([(1.6, -13.6), (7.0, -12.9), (6.6, -12.0), (1.6, -12.6)]) - 0.2, rgb("2c4a7c"), bevel=0.6)
-    gear(s, 0.8, -15.0, 1.7, GOLD, 7)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_thrower(rng):
-    """War helmet with a red crest."""
-    s = dwarf()
-    s.add(s.poly([(-4.6, -15.4), (-3.6, -19.0), (0.6, -20.4), (4.2, -18.4), (3.6, -16.0), (0, -17.4)]) - 0.2, rgb("d03c2c"), bevel=1.0)
-    dome(s, STEEL * 1.05, 4.2)
-    s.add(s.box(-4.7, -13.6, 10.2, 1.3, 0.4), GOLD, bevel=0.6)
-    s.add(s.box(3.4, -13.0, 1.2, 3.0, 0.4), STEEL * 0.9, bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_pitch(rng):
-    """Dark hood against the splashes."""
-    s = dwarf()
-    s.add(s.poly([(-5.2, -7.6), (-5.4, -13.0), (-2.6, -17.6), (2.4, -17.8), (5.4, -14.0), (4.6, -12.8), (0.6, -14.0), (-1.4, -11.6), (-1.4, -7.8)]) - 0.3, rgb("3c3440"), bevel=1.8, shadow=0.5)
-    s.add(s.line(-1.2, -8.2, -1.2, -11.6, 0.35), rgb("c87838"), bevel=0.3)
-    return s.finish(rng, 0.3, rough=0.12)
-
-
-def d_hat_powder(rng):
-    """Tall purple hat, a bit singed."""
-    s = dwarf()
-    s.add(s.poly([(-3.4, -13), (4.2, -13), (3.6, -20.6), (1.4, -19.6), (-0.4, -21.2), (-3.0, -20.0)]) - 0.2, rgb("7a4a94"), bevel=1.6, shadow=0.4)
-    s.add(s.poly([(3.7, -20.6), (1.4, -19.6), (-0.4, -21.2), (-3.0, -20.0), (-2.9, -19.0), (3.6, -19.2)]), rgb("2c2430"), bevel=0.5)
-    s.add(s.ellipse(0.5, -13.1, 5.6, 1.1), rgb("63397c"), bevel=0.7)
-    s.add(s.box(-3.4, -15.2, 7.6, 1.2, 0.3), rgb("f0d040"), bevel=0.5)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_hat_kitchen(rng):
-    """Tall white cook's hat."""
-    s = dwarf()
-    for x, y, r in [(-2.4, -17.4, 2.5), (3.2, -17.4, 2.5), (0.4, -18.8, 2.9)]:
-        s.add(s.circle(x, y, r), rgb("fbf6ec"), bevel=1.5, shadow=0.3)
-    s.add(s.box(-3.8, -16.4, 8.4, 3.6, 0.5), rgb("f4ecdc"), bevel=1.0, shadow=0.3)
-    return s.finish(rng, 0.3, rough=0.08)
-
-
-def d_hat_brewery(rng):
-    """Green cap with a golden ear of grain."""
-    s = dwarf()
-    dome(s, rgb("3f7a4a"))
-    s.add(s.ellipse(0.6, -13.0, 5.6, 1.0), rgb("2f5e3a"), bevel=0.7)
-    s.add(s.line(-2.4, -13.6, -3.6, -19, 0.3), GOLD * 0.8, bevel=0.3)
-    for k in range(3):
-        s.add(s.ellipse(-3.0 - k * 0.3, -15.8 - k * 1.5, 1.1, 0.8), GOLD, bevel=0.6)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-def d_basket(rng):
-    """Carried on the back."""
-    s = Cast(28, 28, 14, 24, 14, 1, 0.1)
-    s.add(s.poly([(-9.6, -10.2), (-3.9, -10.2), (-4.4, -3.6), (-8.6, -3.6)]) - 0.3, WOOD, bevel=1.6)
-    for y in (-8.2, -6.4, -4.8):
-        s.add(s.box(-9.5, y, 5.4, 0.45), WOOD_D, bevel=0.3, amount=0.4)
-    s.add(s.box(-10, -10.9, 6.6, 1.2, 0.5), rgb("d8b87a"), bevel=0.6)
-    return s.finish(rng, 0.32, rough=0.12)
-
-
-def d_load(rng):
-    """What lies in the basket. Light grey, tinted by the goods."""
-    s = Cast(28, 28, 14, 24, 14, 1, 0.1)
-    for x, y, r in [(-8.4, -11.4, 1.4), (-5.0, -11.5, 1.3), (-6.7, -12.5, 1.6)]:
-        s.add(s.poly([(x + np.cos(k * 1.05) * r * rng.uniform(0.85, 1.15), y + np.sin(k * 1.05) * r * rng.uniform(0.85, 1.1)) for k in range(6)]), rgb("e0dcd8"), bevel=1.0)
-    return s.finish(rng, 0.3, rough=0.1)
-
-
-# --- user interface: panels are stretched between their corners, icons are square
+# --- user interface: panels are stretched between their corners, signs are square. Goods: see goods.py
 
 def slab(rng, w, h, face, edge, rim, relief=0.18):
     """Board with a frame, 4 px per unit."""
@@ -744,241 +361,11 @@ def icon():
     return cast(16, 16, 8, 8, 8, 0.15)
 
 
-def lumps(rng, col, sides=7):
-    s = icon()
-    for x, y, r in [(-3.0, 2.6, 3.3), (3.3, 2.9, 3.0), (0.4, -2.4, 3.6)]:
-        turn = rng.uniform(0, 1)
-        s.add(s.poly([(x + np.cos(turn + k * 2 * np.pi / sides) * r * rng.uniform(0.88, 1.12), y + np.sin(turn + k * 2 * np.pi / sides) * r * rng.uniform(0.85, 1.05)) for k in range(sides)]), rgb(col), bevel=1.8, shadow=0.8)
-    return s.finish(rng, 0.6, rough=0.15)
-
-
-def u_stone(rng):
-    return lumps(rng, "b0a49a")
-
-
-def u_coal(rng):
-    return lumps(rng, "3a343e", 6)
-
-
-def u_iron_ore(rng):
-    return lumps(rng, "c0673a")
-
-
-def u_copper_ore(rng):
-    return lumps(rng, "2f9c78", 8)
-
-
-def u_wolfram(rng):
-    return lumps(rng, "8a78b4", 5)
-
-
-def bars(rng, col):
-    s = icon()
-    for x, y in [(-6.6, 1.0), (0.2, 1.0), (-3.2, -4.4)]:
-        s.add(s.poly([(x, y + 4.6), (x + 6.8, y + 4.6), (x + 5.6, y), (x + 1.2, y)]), col, bevel=1.4, shadow=0.7)
-    return s.finish(rng, 0.6, rough=0.15)
-
-
-def u_copper(rng):
-    return bars(rng, rgb("e08244"))
-
-
-def u_steel(rng):
-    return bars(rng, rgb("4f82d8"))
-
-
-def u_pipes(rng):
-    s = icon()
-    copper = rgb("e08a50")
-    s.add(s.line(-5.6, 5.6, -5.6, -3.4, 1.7), copper, bevel=1.4, shadow=0.7)
-    s.add(s.line(-5.6, -3.8, 4.6, -3.8, 1.7), copper, bevel=1.4, shadow=0.7)
-    s.add(s.box(4.0, -6.4, 2.4, 5.2, 0.5), GOLD, bevel=0.8, shadow=0.4)
-    s.add(s.box(-8.0, 4.6, 4.8, 2.2, 0.5), GOLD, bevel=0.8, shadow=0.4)
-    s.add(s.circle(2.4, 3.4, 3.0), copper * 0.95, bevel=1.4, shadow=0.7)
-    s.add(s.circle(2.4, 3.4, 1.7), rgb("3a1e20"), bevel=0.5, amount=0.3)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_gold(rng):
-    return lumps(rng, "f0b83c", 8)
-
-
-def u_iron(rng):
-    s = icon()
-    for x, y in [(-6.6, 1.0), (0.2, 1.0), (-3.2, -4.4)]:
-        s.add(s.poly([(x, y + 4.6), (x + 6.8, y + 4.6), (x + 5.6, y), (x + 1.2, y)]), STEEL, bevel=1.4, shadow=0.7)
-    return s.finish(rng, 0.6, rough=0.15)
-
-
-def u_crystal(rng):
-    s = icon()
-    for x, h, lean in [(-3.8, 7.5, -1.6), (3.8, 8.5, 1.6), (0, 12.5, 0)]:
-        s.add(s.poly([(x - 1.9, 6), (x + 1.9, 6), (x + 2.2 + lean, 6 - h * 0.7), (x + lean, 6 - h), (x - 2.2 + lean, 6 - h * 0.7)]), rgb("5fd0e4"), bevel=1.7, shadow=0.7)
-    return s.finish(rng, 0.6, rough=0.15)
-
-
-def u_food(rng):
-    s = icon()
-    s.add(s.poly([(-1.8, 6.4), (2.0, 6.4), (1.5, -1), (-1.4, -1)]) - 0.4, rgb("f2e4c8"), bevel=1.6)
-    s.add(s.poly([(np.cos(np.pi + np.pi * k / 14) * 6.6, 0.6 + np.sin(np.pi + np.pi * k / 14) * 6.6) for k in range(15)] + [(4, 1.9), (-4, 1.9)]), rgb("d8503c"), bevel=3, shadow=0.8)
-    for x, y, r in [(-2.8, -2.6, 1.1), (1.4, -3.9, 0.95), (3.6, -1.2, 0.85)]:
-        s.add(s.circle(x, y, r), rgb("fff4d8"), bevel=0.7)
-    return s.finish(rng, 0.6, rough=0.15)
-
-
-def u_meals(rng):
-    s = icon()
-    s.add(s.poly([(-6.8, -0.4), (6.8, -0.4), (4.2, 5.4), (2.4, 6.6), (-2.4, 6.6), (-4.2, 5.4)]) - 0.2, rgb("b8683a"), bevel=2.2, shadow=0.8)
-    s.add(s.ellipse(0, -0.4, 6.7, 1.9), rgb("d88a50"), bevel=0.7)
-    s.add(s.ellipse(0, -0.5, 5.6, 1.3), rgb("f4c468"), bevel=0.5)
-    for x, c in [(-2.4, "d8503c"), (1.0, "fff4d8"), (3.0, "d8503c")]:
-        s.add(s.ellipse(x, -0.8, 1.1, 0.7), rgb(c), bevel=0.5)
-    for x in (-2.4, 2.2):
-        s.add(s.line(x, -3.2, x + 0.9, -4.8, 0.5), rgb("fff8ea"), bevel=0.4)
-        s.add(s.line(x + 0.9, -4.8, x, -6.8, 0.4), rgb("fff8ea"), bevel=0.4)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_beer(rng):
-    s = icon()
-    s.add(np.abs(s.ellipse(4.2, 1.4, 2.7, 3.2)) - 0.75, WOOD_D * 1.1, bevel=0.8, shadow=0.5)
-    s.add(s.box(-5.4, -3.4, 9.6, 10.2, 1.0), WOOD * 1.05, bevel=1.8, shadow=0.7)
-    for y in (-1.2, 3.8):
-        s.add(s.box(-5.7, y, 10.2, 1.3, 0.3), STEEL * 0.85, bevel=0.5)
-    for x, y, r in [(-4.0, -3.8, 2.0), (-0.8, -4.6, 2.5), (2.6, -3.9, 2.1)]:
-        s.add(s.circle(x, y, r), rgb("fff6e0"), bevel=1.3, shadow=0.3)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_wood(rng):
-    s = icon()
-    for x, y in [(-3.3, 3.2), (3.3, 3.2), (0, -2.4)]:
-        s.add(s.circle(x, y, 3.4), WOOD_D * 1.25, bevel=1.5, shadow=0.6)
-        s.add(s.circle(x, y, 2.3), rgb("e8cfa0"), bevel=1)
-        s.add(np.abs(s.circle(x, y, 1.2)) - 0.18, rgb("b08850"), bevel=0.2, amount=0.2)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_beams(rng):
-    s = icon()
-    for y in (4.2, 0.4, -3.4):
-        s.add(s.poly([(-7, y + 1), (5, y - 1.6), (7, y - 0.4), (7, y + 1.6), (-5, y + 4.2), (-7, y + 3)]) + 0.2, rgb("c8894a"), bevel=1.1, shadow=0.7)
-        s.add(s.poly([(5, y - 1.4), (7, y - 0.4), (7, y + 1.6), (5, y + 0.6)]), rgb("f0d8a8"), bevel=0.5)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_blocks(rng):
-    s = icon()
-    for x, y in [(-6.8, 0.6), (0.3, 0.6), (-3.2, -5.6)]:
-        s.add(s.box(x, y, 6.6, 5.8, 0.6), rgb("c4bcb4") * rng.uniform(0.94, 1.06), bevel=1.4, shadow=0.7)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_boulders(rng):
-    s = icon()
-    s.add(s.poly([(np.cos(k * 0.785) * 6.6 * rng.uniform(0.93, 1.05), np.sin(k * 0.785) * 6.6 * rng.uniform(0.93, 1.05)) for k in range(8)]), rgb("a49aa0"), bevel=4)
-    s.add(s.line(-1.8, -4, 0.8, -0.4, 0.3), DARK, bevel=0.3, amount=0.2)
-    s.add(s.line(0.8, -0.4, -0.2, 2.8, 0.25), DARK, bevel=0.3, amount=0.2)
-    return s.finish(rng, 0.6, rough=0.12)
-
-
-def u_gears(rng):
-    s = icon()
-    gear(s, -1.8, 1.2, 5.0, GOLD)
-    gear(s, 4.4, -4.2, 2.9, STEEL, 8)
-    return s.finish(rng, 0.5, rough=0.12)
-
-
-def u_bolts(rng):
-    s = icon()
-    for k in (-1, 1, 0):
-        x = k * 3.4
-        s.add(s.line(x, 6, x, -3.4, 0.75), WOOD, bevel=0.6, shadow=0.4)
-        s.add(s.poly([(x - 1.7, -2.8), (x, -7.2), (x + 1.7, -2.8)]), STEEL * 1.1, bevel=0.9)
-        s.add(s.box(x - 1.4, 4, 2.8, 2.4, 0.3), rgb("c43a30"), bevel=0.5)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_sulphur(rng):
-    s = icon()
-    for x, y, r in [(-3, 2.6, 3.4), (3.4, 2.8, 3.1), (0.2, -2.6, 3.6)]:
-        s.add(s.poly([(x + np.cos(k * 1.05 + 0.3) * r * rng.uniform(0.85, 1.05), y + np.sin(k * 1.05 + 0.3) * r * rng.uniform(0.85, 1.05)) for k in range(6)]), rgb("dce03c"), bevel=2.2, shadow=0.7)
-    return s.finish(rng, 0.6, rough=0.15)
-
-
-def u_pitch(rng):
-    s = icon()
-    s.add(s.box(-5, -4, 10, 10.6, 2), WOOD, bevel=2.2)
-    for y in (-2, 3):
-        s.add(s.box(-5.3, y, 10.6, 1.4, 0.3), STEEL * 0.75, bevel=0.5)
-    s.add(s.ellipse(0, -4.4, 5, 1.9), rgb("1c1420"), bevel=0.8, shadow=0.4)
-    s.add(s.poly([(1.4, -4), (4.6, -4), (4.4, 0.6), (3.2, 2.4), (2.2, 0)]) - 0.2, rgb("1c1420"), bevel=0.8)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_powder(rng):
-    s = icon()
-    s.add(s.box(-5, -4.6, 10, 11.4, 2.2), rgb("c43a30"), bevel=2.4)
-    for y in (-2.8, 3.2):
-        s.add(s.box(-5.3, y, 10.6, 1.4, 0.3), rgb("3a2a30"), bevel=0.5)
-    s.add(s.circle(0, 1, 1.5), rgb("fff0d0"), bevel=0.5)
-    s.add(s.line(0, -4.6, 2.4, -7, 0.45), rgb("e0c890"), bevel=0.3)
-    s.add(s.circle(2.7, -7.1, 1.0), rgb("ffb030"), bevel=0.6)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_horn(rng):
-    s = icon()
-    pts = [(-6.4, -3.4), (-3.6, -0.6), (0.4, 0.4), (3.6, -1.6), (4.6, -6.6), (7.2, -4.6), (6.4, 1.6), (2.2, 5.4), (-3.6, 4.0), (-7.2, -1.8)]
-    s.add(s.poly(pts) - 0.3, rgb("e8d8b0"), bevel=1.9)
-    s.add(s.line(4.2, -6.2, 7.4, -4.2, 0.9), GOLD, bevel=0.7, shadow=0.5)
-    s.add(s.line(-1.6, 0.2, -2.8, 4.0, 0.7), GOLD, bevel=0.6)
-    return s.finish(rng, 0.55, rough=0.12)
-
-
-def u_heart(rng):
-    s = icon()
-    s.add(np.minimum(np.minimum(s.circle(-2.9, -2.4, 3.5), s.circle(2.9, -2.4, 3.5)), s.poly([(-6.0, -0.8), (6.0, -0.8), (0, 6.6)])), rgb("c43a30"), bevel=2.4)
-    return s.finish(rng, 0.6, rough=0.12)
-
-
-def u_dig(rng):
-    s = icon()
-    s.add(s.line(-4.8, 6.2, 3.4, -4.0, 1.0), WOOD, bevel=0.9)
-    s.add(s.poly([(-4.4, -5.4), (0.4, -6.4), (4.6, -5.2), (6.6, -1.2), (6.6, 3.6), (4.6, -0.6), (1.8, -3.2)]) - 0.3, STEEL, bevel=1.1, shadow=0.8)
-    return s.finish(rng, 0.55, rough=0.15)
-
-
-def u_build(rng):
-    s = icon()
-    s.add(s.line(-4.8, 6.2, 2.6, -2.6, 1.1), WOOD, bevel=1)
-    s.add(s.poly([(-2.6, -4.2), (1.2, -7.2), (6.8, -0.6), (3.0, 2.4)]) - 0.3, STEEL, bevel=1.6, shadow=0.8)
-    return s.finish(rng, 0.55, rough=0.15)
-
-
 def u_cancel(rng):
     s = icon()
     for k in (-1, 1):
         s.add(s.line(-4.6, -4.6 * k, 4.6, 4.6 * k, 1.6), rgb("c43a30"), bevel=1.4, shadow=0.5)
     return s.finish(rng, 0.6, rough=0.15)
-
-
-def u_dwarf(rng):
-    s = icon()
-    s.add(s.poly([(-6.0, -0.6), (6.0, -0.6), (4.6, 4.2), (1.6, 7.0), (-1.6, 7.0), (-4.6, 4.2)]) - 0.4, rgb("c8662c"), bevel=1.8)
-    s.add(s.box(-4.4, -2.0, 8.8, 3.4, 1.2), rgb("e8b48c"), bevel=1.0, shadow=0.4)
-    s.add(np.maximum(s.circle(0, -1.8, 5.8), s.box(-8, -8, 16, 6.4)), STEEL, bevel=2.0, shadow=0.6)
-    s.add(s.box(-7.0, -2.6, 14.0, 1.7, 0.8), GOLD, bevel=0.8, shadow=0.5)
-    s.add(s.circle(0, 1.3, 1.8), rgb("e09c78"), bevel=1.3, shadow=0.5)
-    return s.finish(rng, 0.6, rough=0.12)
-
-
-def u_goal(rng):
-    s = icon()
-    s.add(s.poly([(-3.6, -6.6), (6.8, -5.0), (4.0, -2.0), (6.8, 1.2), (-3.6, 1.6)]) - 0.3, rgb("c43a30"), bevel=1.6, shadow=0.7)
-    s.add(s.line(-4.4, -6.2, -4.4, 6.6, 0.9), WOOD, bevel=0.8, shadow=0.5)
-    s.add(s.circle(-4.4, -6.6, 1.3), GOLD, bevel=1.0)
-    return s.finish(rng, 0.6, rough=0.12)
 
 
 def u_alert(rng):
@@ -1033,8 +420,10 @@ for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "spr
             JOBS["%s/%s.png" % (folder, key[2:])] = fn
 
 
-for key, fn in figures.PARTS.items():
-    JOBS["sprites/dwarf/%s.png" % key] = fn
+for folder, module in {"ui": goods, "sprites/dwarf": hats, "sprites": props}.items():
+    for key, fn in module.ALL.items():
+        JOBS["%s/%s.png" % (folder, key)] = fn
+JOBS["terrain/ore.png"] = props.ore
 
 
 for key, fn in {**traps.ALL, **halls.ALL, **workshops.ALL, **homes.ALL, **castle.ALL}.items():
