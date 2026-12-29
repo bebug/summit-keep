@@ -41,6 +41,7 @@ const JOBS := {
 ## How well a dwarf has eaten. Work that needs better fare than this goes at half speed.
 const FARE := ["hungry", "had raw mushrooms", "had a warm meal", "had a warm meal and beer"]
 const MEAL_TIME := 200.0
+const WARM := 2  ## fare that keeps out the cold
 const GRACE := 60.0  ## still content this long after the next meal is due
 const EARLY := 120.0
 const POOR := 0.5
@@ -128,6 +129,10 @@ func _process(dt: float) -> void:
 	meal_t -= dt
 	if meal_t < -GRACE:
 		fare = 0
+	if cold() and _at_work():
+		_release()
+		if state == WORK:
+			state = IDLE
 	# the ground may have been dug away under our feet
 	if (state == IDLE or state == WORK) and not world.supported(cellp):
 		_release()
@@ -224,6 +229,40 @@ func _job_valid() -> bool:
 	return job >= 0 and world.marked.has(job)
 
 
+## While snow falls nobody works without a warm meal.
+func cold() -> bool:
+	return fare < WARM and game.raid.snowing()
+
+
+## Only cooks do, but nothing else than cooking.
+func _is_cook() -> bool:
+	return home != null and home.type == "kitchen"
+
+
+## Has nothing to do because of the cold.
+func freezing() -> bool:
+	return cold() and not (_is_cook() and at_post())
+
+
+## Work that everybody does even in the cold, or nobody would ever get warm: building a kitchen
+## and fetching the meals from it.
+static func warms(task: Variant) -> bool:
+	if task is Array:
+		return task[0] == "out" and task[1].type == "kitchen"
+	return task is Building and task.type == "kitchen" and not task.built
+
+
+func _at_work() -> bool:
+	if job >= 0:
+		return true
+	if collecting and collecting.type != "kitchen":
+		return true
+	for b: Building in [supply, site]:
+		if b and not warms(b) and not (_is_cook() and b in [home, home.works]):
+			return true
+	return false
+
+
 func is_free() -> bool:
 	return errand == "" and stunned <= 0.0 and not _wants_meal() and not at_post() and supply == null and collecting == null and pick_from == null
 
@@ -287,7 +326,7 @@ func dig_speed() -> float:
 
 ## True while the workplace has something to do. Otherwise we help the others.
 func at_post() -> bool:
-	return home != null and game.has_work(home)
+	return home != null and (_is_cook() or not cold()) and game.has_work(home)
 
 
 ## An assigned dwarf works at their building. Others bring the input and carry the goods away;
@@ -377,6 +416,8 @@ func stun(secs: float) -> void:
 
 ## Crews of bolt throwers eat early, because they stay at their post during a wave.
 func _wants_meal() -> bool:
+	if cold():
+		return game.res["meals"] > 0
 	if meal_t > EARLY or not game.has_food():
 		return false
 	if home and home.type == "thrower":
@@ -537,7 +578,7 @@ func _start_work() -> void:
 	if strolling:
 		_release()
 		state = IDLE
-		mug = randf() < 0.6
+		mug = randf() < 0.6 and not cold()
 		return
 	if fetching_pick:
 		if pick_from.picks.has(pick_new):
@@ -728,7 +769,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if home == null or home.type == "mine":
 		Art.put_glow(self, at * Vector2(hat[0] + 4.0, hat[1] - 6.0), 9.0, Color(1.0, 0.86, 0.45, 0.35))
-	if fare == 0:
+	if freezing():
+		Art.put(self, "bubble", Vector2(2, -21))
+		draw_texture_rect(Hud.icon("meals"), Rect2(-2.6, -35.8, 9.2, 9.2), false)
+	elif fare == 0:
 		Art.put(self, "hungry", Vector2(2, -21))
 
 

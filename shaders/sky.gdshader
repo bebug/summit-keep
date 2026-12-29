@@ -4,6 +4,7 @@ shader_type canvas_item;
 
 uniform vec2 cam = vec2(0.0);
 uniform float zoom = 1.0;
+uniform float snow = 0.0;  // 1 = snowfall: dull light, white ridges
 uniform vec2 screen = vec2(1920.0, 1080.0);
 uniform sampler2D sky_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cloud_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -18,6 +19,12 @@ vec4 layer(sampler2D tx, vec2 off, float par, float drift, float top, vec2 size)
 	return uv.y < 0.0 ? vec4(0.0) : c;
 }
 
+// Snow on a ridge: its light parts turn white.
+vec3 winter(vec3 c, float far) {
+	float l = dot(c, vec3(0.3, 0.5, 0.2));
+	return mix(c, mix(vec3(0.42, 0.49, 0.66), vec3(0.95, 0.97, 1.0), smoothstep(0.12, 0.62, l + far)), snow * 0.85);
+}
+
 void fragment() {
 	vec2 off = (UV - 0.5) * screen / zoom;
 	// mirrored above the top edge of the picture
@@ -29,12 +36,13 @@ void fragment() {
 	col = mix(col, vec3(1.0, 0.95, 0.78), smoothstep(105.0, 80.0, sd) * 0.95);
 	vec4 c = layer(cloud_tex, off, 0.18, TIME * 5.0, -40.0, vec2(2600.0, 975.0));
 	col = mix(col, c.rgb, c.a * (hy * 2240.0 > 930.0 ? 0.0 : 0.95));
-	vec3 haze = vec3(0.96, 0.80, 0.66);
+	col = mix(col, mix(vec3(dot(col, vec3(0.3, 0.5, 0.2))), vec3(0.72, 0.78, 0.88), 0.6), snow * 0.72);
+	vec3 haze = mix(vec3(0.96, 0.80, 0.66), vec3(0.80, 0.85, 0.93), snow);
 	c = layer(far_tex, off, 0.25, 0.0, 820.0, vec2(2800.0, 1050.0));
-	col = mix(col, mix(c.rgb, haze, 0.38), c.a);
+	col = mix(col, mix(winter(c.rgb, 0.1), haze, 0.38), c.a);
 	c = layer(mid_tex, off, 0.40, 900.0, 1130.0, vec2(2500.0, 940.0));
-	col = mix(col, mix(c.rgb, haze, 0.20), c.a);
+	col = mix(col, mix(winter(c.rgb, 0.05), haze, 0.20), c.a);
 	c = layer(near_tex, off, 0.60, 400.0, 1500.0, vec2(2100.0, 790.0));
-	col = mix(col, mix(c.rgb, haze, 0.08), c.a);
+	col = mix(col, mix(winter(c.rgb, 0.0), haze, 0.08), c.a);
 	COLOR = vec4(col, 1.0);
 }

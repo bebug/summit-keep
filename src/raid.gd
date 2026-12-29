@@ -13,6 +13,7 @@ const CLIMB := 0.55  ## speed factor on a wall
 const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards throw them out
 const KEEP_HP := 100.0
 const KEEP_HP_STAGE := 50.0
+const SNOW_EVERY := 4  ## snow falls before and during every fourth wave
 const LOOT_GOLD := 2  ## loot points for one gold
 const HORN_GOLD := 20.0  ## before the first wave, one gold for this many seconds of calm given up
 const HORN_MORE := 0.15  ## every wave adds this share, on top of the growing toughness of the elves
@@ -192,6 +193,15 @@ func menace() -> float:
 
 func calm() -> bool:
 	return elves.is_empty() and queue.is_empty()
+
+
+## Snow sets in when the wave before is over and lasts until this one is beaten.
+func snowing() -> bool:
+	return snows_at(wave + 1 if calm() else wave)
+
+
+static func snows_at(n: int) -> bool:
+	return n > 0 and n % SNOW_EVERY == 0
 
 
 ## No elves for a while: the crews of the bolt throwers may do other work.

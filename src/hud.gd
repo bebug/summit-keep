@@ -10,7 +10,7 @@ const RES_COLUMNS := 8
 const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts",
 	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder", "meals": "Meals", "beer": "Beer", "copper_ore": "Copper ore", "wolfram": "Wolfram", "copper": "Copper", "steel": "Steel", "pipes": "Pipes"}
 const RES_TIP := {"copper_ore": "\nOnly in the granite. The copper smelter makes copper of it, for pipes.", "wolfram": "\nOnly in the granite. The steelworks need it.", "steel": "\nFor steel and crystal picks, the keep and strong traps.",
-	"food": "\nHungry dwarves eat it raw. A new dwarf moves in when enough is left.", "meals": "\nWarm meals from the kitchen. Smiths, mechanics, powder makers and\ndiggers in basalt work at half speed without them.", "beer": "\nGoes with a warm meal. Makes dwarves 15 % quicker and is needed\nto dig deep stone at full speed."}
+	"food": "\nHungry dwarves eat it raw. A new dwarf moves in when enough is left.", "meals": "\nWarm meals from the kitchen. Smiths, mechanics, powder makers and\ndiggers in basalt work at half speed without them.\nWhile snow falls, nobody works without one.", "beer": "\nGoes with a warm meal. Makes dwarves 15 % quicker and is needed\nto dig deep stone at full speed."}
 const RES_COL := {"stone": Color(0.62, 0.58, 0.52), "coal": Color(0.15, 0.14, 0.15), "iron_ore": Color(0.74, 0.38, 0.19), "iron": Color(0.62, 0.68, 0.76), "gold": Color(0.95, 0.76, 0.2), "crystal": Color(0.35, 0.85, 0.95), "food": Color(0.45, 0.65, 0.3), "bolts": Color(0.75, 0.55, 0.35),
 	"wood": Color(0.66, 0.44, 0.26), "beams": Color(0.80, 0.56, 0.30), "blocks": Color(0.74, 0.71, 0.68), "boulders": Color(0.60, 0.56, 0.58), "gears": Color(0.85, 0.65, 0.25), "sulphur": Color(0.80, 0.82, 0.22), "pitch": Color(0.24, 0.18, 0.26), "powder": Color(0.77, 0.23, 0.19), "meals": Color(0.90, 0.60, 0.30), "beer": Color(0.95, 0.80, 0.42), "copper_ore": Color(0.20, 0.62, 0.48), "wolfram": Color(0.52, 0.44, 0.68), "copper": Color(0.86, 0.48, 0.26), "steel": Color(0.36, 0.52, 0.80), "pipes": Color(0.92, 0.58, 0.36)}
 const FULL := Color(0.72, 0.26, 0.06)  ## no room for more
@@ -433,6 +433,10 @@ func _refresh_defence() -> void:
 		var ahead := Raid.ASSAULT_EVERY - raid.wave % Raid.ASSAULT_EVERY
 		if ahead > 1:
 			wave_label.tooltip_text += "\nThe next great assault is wave %d." % (raid.wave + ahead)
+		if raid.snowing():
+			wave_label.tooltip_text += "\nSnow falls until this wave is beaten. Nobody works without a warm meal."
+		elif Raid.snows_at(raid.wave + 2):
+			wave_label.tooltip_text += "\nSnow comes after this wave. Store warm meals."
 		horn_btn.text = "Call them\n+%s gold" % Num.short(raid.horn_gold())
 		horn_btn.tooltip_text = "Sounds the horn: the next wave comes now. The sooner, the more gold.\nEvery wave the horn pays better."
 	else:

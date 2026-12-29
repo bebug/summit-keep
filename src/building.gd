@@ -12,7 +12,7 @@ const TYPES := {
 	"farm": {"name": "Mushroom farm", "size": Vector2i(4, 2), "cost": {"stone": 15}, "time": 6.0,
 		"tip": "An assigned dwarf grows 4 food per harvest."},
 	"kitchen": {"name": "Kitchen", "size": Vector2i(3, 2), "cost": {"stone": 20, "iron": 1}, "time": 8.0,
-		"tip": "An assigned dwarf cooks 2 food over 1 coal into 3 warm meals.\nSmiths, mechanics, powder makers and diggers in basalt need them to work at full speed."},
+		"tip": "An assigned dwarf cooks 2 food over 1 coal into 3 warm meals.\nSmiths, mechanics, powder makers and diggers in basalt need them to work at full speed.\nWhile snow falls, nobody works without a warm meal except the cook."},
 	"brewery": {"name": "Brewery", "size": Vector2i(3, 2), "cost": {"beams": 6, "blocks": 4, "iron": 2}, "time": 10.0,
 		"tip": "An assigned dwarf brews 2 food and 1 wood into 2 beer.\nA dwarf who has beer with a warm meal is quicker, and only then digs deep stone at full speed.\nEach level of the best brewery lets every dwarf carry more."},
 	"mine": {"name": "Mine", "size": Vector2i(3, 2), "cost": {"stone": 15}, "time": 8.0,

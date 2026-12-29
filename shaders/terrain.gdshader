@@ -11,6 +11,8 @@ uniform sampler2D light_tex : filter_linear, repeat_disable;
 uniform sampler2D fire_tex : filter_linear, repeat_disable;
 uniform vec2 cam = vec2(120.0, 20.0);  // middle of the screen, in cells
 
+uniform float snow = 0.0;  // 0 = green grass, 1 = everything white
+
 const float DEPTH = 0.045;  // how much slower the back wall of a tunnel moves
 const float DEPTH_MAX = 0.75;  // cells of floor or side wall that can be seen at most
 
@@ -190,11 +192,21 @@ void fragment() {
 		vec3 base = painted(art, t - 1, p, px, py) * wash;
 		float gleam = 1.0;
 		if (t == 1) {
+			// hoar frost on the moss
+			float moss = smoothstep(0.0, 0.10, base.g - max(base.r, base.b * 1.05)) * snow;
+			base = mix(base, dot(base, vec3(0.35, 0.5, 0.15)) * vec3(1.22, 1.32, 1.52), moss * 0.85);
 			float gl = 0.30 + 0.38 * vn(vec2(p.x * 6.0, 0.0)) + dab * 0.3;
 			if (sky_at(TEXTURE, q - vec2(0.0, gl))) {
 				float top = float(sky_at(TEXTURE, q - vec2(0.0, gl * 0.45)));
 				gleam = 0.2;
 				base = painted(art, GRASS, p, px, py) * mix(vec3(0.62, 0.68, 0.72), vec3(1.02, 1.0, 0.92), top);
+				if (snow > 0.0) {
+					// it stays lying in patches first, on the lit upper side of the turf before the rest
+					float lies = smoothstep(0.0, 0.25, snow * 1.5 - 0.25 - fbm(p * 0.9) * 0.75 - (1.0 - top) * 0.22);
+					float blade = dot(base, vec3(0.35, 0.5, 0.15));
+					vec3 white = mix(vec3(0.52, 0.60, 0.80), vec3(0.98, 0.99, 1.0), clamp(0.25 + blade * 1.0 + top * 0.45, 0.0, 1.0));
+					base = mix(base, white, lies);
+				}
 			} else if (sky_at(TEXTURE, q - vec2(0.0, gl + 0.22))) {
 				base *= vec3(0.72, 0.70, 0.80);  // shadow under the turf
 			}

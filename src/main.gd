@@ -29,6 +29,7 @@ var world := World.new()
 var terrain: Sprite2D
 var tmat: ShaderMaterial
 var sky_mat: ShaderMaterial
+var snow: SnowView
 var lit_mat: ShaderMaterial  ## lamp light on everything inside the mountain
 var cam: Camera2D
 var hud: Hud
@@ -151,6 +152,10 @@ func _ready() -> void:
 	overlay.main = self
 	overlay.world = world
 	add_child(overlay)
+
+	snow = SnowView.new()
+	add_child(snow)
+	snow.setup(self)
 
 	cam = Camera2D.new()
 	cam.position = Vector2((world.peak_x - 6) * World.CELL, (world.floor_row[world.peak_x] + 10) * World.CELL)
@@ -591,7 +596,7 @@ func _trip(b: Building) -> int:
 ## How often these goods can be taken from the store, `most` at the utmost.
 func _batches(goods: Dictionary, most: int, reserve := true) -> int:
 	for k: String in goods:
-		most = mini(most, (res[k] - (Building.RESERVE.get(k, 0) if reserve else 0)) / goods[k])
+		most = mini(most, (res[k] - (_kept(k) if reserve else 0)) / goods[k])
 	return maxi(most, 0)
 
 
@@ -600,8 +605,13 @@ func _pay_times(goods: Dictionary, n: int) -> void:
 		res[k] -= goods[k] * n
 
 
+## What workplaces leave in the store. In the snow every mushroom goes into the pot.
+func _kept(k: String) -> int:
+	return 0 if k == "food" and raid.snowing() else Building.RESERVE.get(k, 0)
+
+
 func _can_use(goods: Dictionary) -> bool:
-	return goods.keys().all(func(k: String): return res[k] - Building.RESERVE.get(k, 0) >= goods[k])
+	return goods.keys().all(func(k: String): return res[k] - _kept(k) >= goods[k])
 
 
 func is_depot(c: Vector2i) -> bool:
@@ -882,6 +892,10 @@ func wave_over(gold: int) -> void:
 	if gold > 0:
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
 	var text := "Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.THEMES[raid.next_theme]["name"]]
+	if raid.snowing():
+		text += "\nSnow is falling! Nobody works without a warm meal\nuntil wave %d is beaten. Cooks do not mind the cold." % (raid.wave + 1)
+	elif Raid.snows_at(raid.wave + 2):
+		text += "\nIt is getting cold. Snow comes after wave %d.\nStore warm meals from a kitchen." % (raid.wave + 1)
 	if _hear_of_hall():
 		text += "\nThe guards tell of an old hall in the rock.\nA scroll marks it on the map."
 	hud.flash(text, 8.0)
@@ -973,7 +987,7 @@ func newcomer_food() -> int:
 
 
 func has_food() -> bool:
-	return res["meals"] > 0 or res["food"] > 0
+	return res["meals"] > 0 or (res["food"] > 0 and not raid.snowing())  # in the snow the cooks need the food
 
 
 ## The dwarf stands at a storage and takes the best there is.
@@ -984,7 +998,7 @@ func feed(d: Dwarf) -> void:
 		if res["beer"] > 0:
 			res["beer"] -= 1
 			d.fare = 3
-	elif res["food"] > 0:
+	elif res["food"] > 0 and not raid.snowing():
 		res["food"] -= 1
 		d.fare = 1
 	else:
@@ -1000,7 +1014,7 @@ func _update_colony(dt: float) -> void:
 		dispatch_t = 0.3
 		_hand_out_picks()
 		Dispatcher.run(world, self, dwarves, res)
-	if dwarves.size() < beds() and res["food"] >= newcomer_food():
+	if dwarves.size() < beds() and not raid.snowing() and res["food"] >= newcomer_food():
 		res["food"] -= DWARF_FOOD
 		_spawn_dwarf()
 		overlay.add_pop(dwarves[-1].position + Vector2(-30, -20), dwarves[-1].dname + " moves in", Color(1.0, 0.9, 0.6))
@@ -1261,6 +1275,8 @@ func _damage_info(b: Building) -> String:
 
 func _fare_info(b: Building) -> String:
 	var need: int = Building.FARE.get(b.type, 1)
+	if b.worker and b.type != "kitchen" and b.worker.cold():
+		return "\nStands still: %s is cold and needs a warm meal" % b.worker.dname
 	if b.worker == null or b.worker.fare >= need:
 		return ""
 	return "\nHalf speed: %s %s" % [b.worker.dname, "needs a warm meal" if need == 2 and b.worker.fare == 1 else "is hungry"]
@@ -1270,6 +1286,8 @@ func _dwarf_info(d: Dwarf) -> String:
 	var s := "%s, %s\n%s %s" % [d.dname, Dwarf.JOBS[d.home.type]["name"].to_lower() if d.home else "digger with a " + World.PICK_NAME[d.tier].to_lower(), d.dname, Dwarf.FARE[d.fare] if d.fare > 0 else "is hungry"]
 	if carry() > 1:
 		s += "\nCarries up to %s" % Num.short(Dwarf.CARRY * carry())
+	if d.freezing():
+		s += "\nToo cold to work, needs a warm meal"
 	return s + ("\nKnocked out" if d.stunned > 0.0 else "")
 
 
@@ -1283,8 +1301,8 @@ func _craft_info(b: Building) -> String:
 		if res[out] < stock_limit(out):
 			var s := "Needs " + cost_text(r["in"])
 			for k in r["in"]:
-				if Building.RESERVE.has(k):
-					s += "  (%d stay in store)" % Building.RESERVE[k]
+				if _kept(k) > 0:
+					s += "  (%d stay in store)" % _kept(k)
 			return s
 	return "Enough in store"
 
@@ -1371,7 +1389,12 @@ func _process(dt: float) -> void:
 		if too_hard > 0:
 			st += "\n%d orders need a better pick" % too_hard
 		var hungry := dwarves.filter(func(d: Dwarf): return d.fare == 0).size()
-		if hungry > 0:
+		var freezing := dwarves.filter(func(d: Dwarf): return d.freezing()).size()
+		if freezing > 0:
+			st += "\nSnow: %d dwarves wait for a warm meal" % freezing
+		elif raid.snowing():
+			st += "\nSnow: everybody has had a warm meal"
+		elif hungry > 0:
 			st += "\n%d dwarves are hungry" % hungry
 		hud.refresh(res, st, _cell_info(hover))
 	if args.has("shot") and not shot_done and frame >= int(args.get("frames", "60")):

@@ -732,6 +732,16 @@ def b_hungry(rng):
     return s.finish(rng, 0.4, rough=0.08)
 
 
+def b_bubble(rng):
+    """Empty thought bubble, the game puts a good into it. Origin at its tip."""
+    s = cast(16, 18, 8, 17, 8)
+    white = rgb("fff8ea")
+    s.add(s.circle(0, -1.4, 0.9), white, bevel=0.5)
+    s.add(s.circle(0.8, -3.6, 1.2), white, bevel=0.6)
+    s.add(s.ellipse(0, -10, 6.8, 5.6), white, bevel=1.6, shadow=0.6)
+    return s.finish(rng, 0.4, rough=0.08)
+
+
 def b_spout(rng):
     """Tilting kettle that pours pitch to the left. 2 x 2 cells."""
     s = cast(40, 40, 20, 36, 8)

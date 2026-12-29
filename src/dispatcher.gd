@@ -12,7 +12,8 @@ const ERRAND_LOAD := 4  ## smaller piles are left to grow
 
 
 static func run(world: World, game: Node, dwarves: Array, res: Dictionary) -> void:
-	var free := dwarves.filter(func(d: Dwarf): return d.is_free())
+	var warming := world.buildings.any(func(b: Building): return b.type == "kitchen" and (b.builder == null if not b.built else b.porter == null and not b.out.is_empty()))
+	var free := dwarves.filter(func(d: Dwarf): return d.is_free() and (warming or not d.cold()))
 	if not free.any(func(d: Dwarf): return d.can_take()):
 		return
 	var tasks := {}  # spot -> Array of order index (int) or Building
@@ -40,7 +41,7 @@ static func run(world: World, game: Node, dwarves: Array, res: Dictionary) -> vo
 			tasks.get_or_add(b.work_spot(), []).append(["in", b, ERRAND_BONUS if b.stock == 0 else 0.0])
 			errands += 1
 		var pile := Building.weight(b.out)
-		if pile > 0 and b.porter == null and (pile >= ERRAND_LOAD * mini(game.carry(), b.times()) or b.worker == null or not game.site_ready(b)):
+		if pile > 0 and b.porter == null and (pile >= ERRAND_LOAD * mini(game.carry(), b.times()) or b.worker == null or not game.site_ready(b) or (b.type == "kitchen" and game.raid.snowing())):
 			tasks.get_or_add(b.work_spot(), []).append(["out", b, ERRAND_BONUS if pile >= b.out_cap() * 0.6 else 0.0])
 			errands += 1
 	sites += errands
@@ -92,6 +93,8 @@ static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites
 		var c := queue[head]
 		head += 1
 		for task in tasks.get(c, []):
+			if d.cold() and not Dwarf.warms(task):
+				continue
 			var eta: float = delay + time[c]
 			if task is Building:
 				eta -= SITE_BONUS
