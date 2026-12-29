@@ -201,7 +201,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 
 | Building | Cost | Effect |
 |---|---|---|
-| Steelworks | 6 blocks, 4 iron | 2 iron + 1 wolfram ore + 1 coal = 1 steel. Leaves 10 iron in store, needs warm meals |
+| Steelworks | 6 blocks, 4 iron | 2 iron + 1 wolfram ore + 1 coal = 1 steel. Leaves 10 iron in store, needs warm meals. While steel is scarcer than gears and bolts, the workshop leaves the iron to it |
 | Coppersmith | 20 stone, 4 beams | 2 copper = 2 pipes |
 | Steam vent (trap) | 4 blocks, 4 pipes | 2 coal per shot, holds 12. Scalds every elf within 3 cells for 3 seconds, 9 damage per second, armour or not |
 

@@ -60,6 +60,12 @@ func _draw_signs() -> void:
 			signs.draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
 		if b.needs_worker() and b.worker == null:
 			Art.put(signs, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
+			continue
+		var gone: String = main.lacking(b)
+		if gone != "":  # waits for a good that has run out
+			var tip := Vector2(px.get_center().x, px.position.y - 1.0 + sin(t * 3.0) * 1.2)
+			Art.put(signs, "bubble", tip, Color.WHITE, 1.25)
+			signs.draw_texture_rect(Hud.icon(gone), Rect2(tip + Vector2(-5.8, -18.3), Vector2(11.6, 11.6)), false)
 
 
 	# scrolls mark the halls where plans hang

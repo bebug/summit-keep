@@ -580,7 +580,7 @@ func next_recipe(b: Building) -> int:
 	for k in Building.RECIPES[b.type].size():
 		var out: String = Building.RECIPES[b.type][k]["out"].keys()[0]
 		var full: float = float(res[out]) / stock_limit(out)
-		if (b.make < 0 or b.make == k) and full < least and _can_use(Building.RECIPES[b.type][k]["in"]):
+		if (b.make < 0 or b.make == k) and full < least and _can_use(Building.RECIPES[b.type][k]["in"], _iron_for_steel(b, full)):
 			best = k
 			least = full
 	return best if b.stock == 0 or best == b.batch else -1
@@ -598,9 +598,9 @@ func _trip(b: Building) -> int:
 
 
 ## How often these goods can be taken from the store, `most` at the utmost.
-func _batches(goods: Dictionary, most: int, reserve := true) -> int:
+func _batches(goods: Dictionary, most: int, reserve := true, iron := 0) -> int:
 	for k: String in goods:
-		most = mini(most, (res[k] - (_kept(k) if reserve else 0)) / goods[k])
+		most = mini(most, (res[k] - (_kept(k) if reserve else 0) - (iron if k == "iron" else 0)) / goods[k])
 	return maxi(most, 0)
 
 
@@ -614,8 +614,49 @@ func _kept(k: String) -> int:
 	return 0 if k == "food" and raid.snowing() else Building.RESERVE.get(k, 0)
 
 
-func _can_use(goods: Dictionary) -> bool:
-	return goods.keys().all(func(k: String): return res[k] - _kept(k) >= goods[k])
+func _can_use(goods: Dictionary, iron := 0) -> bool:
+	return goods.keys().all(func(k: String): return res[k] - _kept(k) - (iron if k == "iron" else 0) >= goods[k])
+
+
+## Iron that a workshop leaves for the steelworks, as long as steel is scarcer than its own product.
+func _iron_for_steel(b: Building, full: float) -> int:
+	if b.type != "workshop" or float(res["steel"]) / stock_limit("steel") >= full:
+		return 0
+	var goods: Dictionary = Building.RECIPES["steelworks"][0]["in"]
+	if not goods.keys().all(func(k: String): return k == "iron" or res[k] >= goods[k]):
+		return 0
+	var most := 0
+	for o in world.buildings:
+		if o.type == "steelworks" and o.built and o.worker and not flooded(o) and not o.worker.freezing() and o.stock <= _trip(o):
+			most = maxi(most, goods["iron"] * _trip(o))
+	return most
+
+
+## Input that has run out and keeps this workplace from working, or "".
+func lacking(b: Building) -> String:
+	if not b.built or b.worker == null or not Building.RECIPES.has(b.type) or b.stock > 0 or b.supplier or next_recipe(b) >= 0:
+		return ""
+	for r: Dictionary in ([Building.RECIPES[b.type][b.make]] if b.make >= 0 else Building.RECIPES[b.type]):
+		var out: String = r["out"].keys()[0]
+		if res[out] < stock_limit(out):
+			for k: String in r["in"]:
+				if res[k] < r["in"][k]:
+					return k
+	return ""
+
+
+## Where a good comes from, for a workplace that waits for it.
+func _source_tip(k: String) -> String:
+	var kind := World.ORE_KEY.find(k)
+	if kind > 0:
+		if world.buildings.any(func(b: Building): return b.type == "mine" and b.kind == kind):
+			return "The mine does not bring enough"
+		var rocks: Array = World.VEIN_ROCK[kind].map(func(t: int): return World.ROCK_NAME[t].to_lower())
+		return "No mine digs it. Look for a vein in the %s" % " or ".join(rocks)
+	for type: String in Building.RECIPES:
+		if Building.RECIPES[type].any(func(r: Dictionary): return r["out"].has(k)):
+			return "It comes from: %s" % Building.TYPES[type]["name"].to_lower()
+	return ""
 
 
 func is_depot(c: Vector2i) -> bool:
@@ -658,7 +699,8 @@ func load_goods(d: Dwarf, b: Building) -> bool:
 		return false
 	b.batch = k
 	var goods: Dictionary = Building.RECIPES[b.type][k]["in"]
-	d.batches = _batches(goods, _trip(b))
+	var made: String = Building.RECIPES[b.type][k]["out"].keys()[0]
+	d.batches = _batches(goods, _trip(b), true, _iron_for_steel(b, float(res[made]) / stock_limit(made)))
 	_pay_times(goods, d.batches)
 	for i: String in goods:
 		d.put_in_pack({i: goods[i] * d.batches})
@@ -1313,7 +1355,12 @@ func _craft_info(b: Building) -> String:
 			var s := "Needs " + cost_text(r["in"])
 			for k in r["in"]:
 				if _kept(k) > 0:
-					s += "  (%d stay in store)" % _kept(k)
+					s += "  (%d %s stay in store)" % [_kept(k), Hud.RES_LABEL[k].to_lower()]
+			var gone := lacking(b)
+			if gone != "":
+				s += "\nNo %s! %s" % [Hud.RES_LABEL[gone].to_lower(), _source_tip(gone)]
+			elif _iron_for_steel(b, float(res[out]) / stock_limit(out)) > 0:
+				s += "\nLeaves the iron to the steelworks"
 			return s
 	return "Enough in store"
 
