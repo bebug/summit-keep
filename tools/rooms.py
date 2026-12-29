@@ -1,10 +1,9 @@
-"""Rooms hewn into the rock: back wall, the arch of stones in front of it, and the forge."""
+"""Rooms hewn into the rock: back wall, and the arch of stones in front of it. What stands in them comes from halls.py."""
 import numpy as np
 
 from cast import Cast, rgb
 from paint import F, mix, smooth
 
-WOOD, WOOD_D, IRON, STONE = rgb("a06a38"), rgb("6a4228"), rgb("7f8ea6"), rgb("8d8088")
 BEHIND = 1.7  # rooms reach this far behind the stones of their arch
 
 
@@ -75,57 +74,3 @@ def arch_stones(rng, s, w, h):
     pic[..., :3] = (pic[..., :3] * a[..., None] + ink * (dark * (1 - a))[..., None]) / np.maximum(whole, 1e-3)[..., None]
     pic[..., 3] = whole * np.clip(-s.y * s.s + 0.5, 0, 1)
     return pic
-
-
-def forge(rng):
-    s = Cast(56, 40, 28, 36, 8, 2)
-    room = back_wall(s, rng, 41, 28)
-    # hearth with its hood, one mass of masonry
-    s.put(np.maximum(s.blob([(-19.6, -13), (-17, -17), (-14.8, -22), (-14.6, -34), (-6.4, -34), (-7.0, -22), (-4.6, -17), (-2.6, -13.6), (-6, -12.6), (-16, -12.4)]), room), STONE, r=4.5, melt=0.6, lift=2, shadow=2.4)
-    s.put(s.blob([(-19.4, 0), (-19.8, -6), (-18.6, -9.6), (-11, -10.4), (-3.4, -9.6), (-2.2, -6), (-2.6, 0)]), STONE, r=4, melt=0.6, lift=3, shadow=2.6)
-    for x, y, w in [(-16.8, -6.8, 4.6), (-11.4, -7.2, 5.0), (-5.6, -6.8, 4.4), (-17, -2.8, 3.8), (-5.0, -2.7, 4.2), (-14.8, -15.2, 4.6), (-8.6, -15.4, 5.0), (-11, -19.4, 4.6), (-10.6, -23.4, 4.4), (-10.4, -27.2, 4.2)]:
-        h = 1.55
-        j = rng.uniform(-0.35, 0.35, 8)
-        s.put(s.blob([(x - w / 2 + j[0], y + h), (x - w / 2 + j[1], y - h + j[2]), (x + j[3], y - h - 0.2), (x + w / 2 + j[4], y - h + j[5]), (x + w / 2 + j[6], y + h), (x, y + h + 0.2)]),
-              STONE * rng.uniform(0.88, 1.14) * np.array([1.04, 1.0, 0.94]), r=1.5, melt=0.7, lift=4.2, full=0.7)
-    s.put(s.blob([(-14.2, -0.4), (-14.0, -3.8), (-11, -5.2), (-8.0, -3.8), (-7.8, -0.4)]), rgb("2a1518"), r=2, melt=0.4, full=-1, lift=3)
-    s.put(s.ellipse(-11, -1.4, 2.6, 1.0), rgb("e0682a"), r=1, melt=0.6, lift=2.4, glow=0.55)
-    # bed of coals
-    s.put(s.blob([(-17.6, -10.0), (-15, -12.2), (-10.6, -12.9), (-6.2, -12.0), (-4.4, -10.0), (-11, -9.4)]), rgb("4a2422"), r=1.6, melt=0.4, lift=5, shadow=0.8)
-    for k in range(13):
-        x, y = -16 + k * 0.88, -10.7 - np.sin((k + 0.5) / 13 * np.pi) * 1.3 + rng.uniform(-0.4, 0.3)
-        hot = rng.random()
-        s.put(s.circle(x, y, rng.uniform(0.65, 1.0)), mix(rgb("6a2620"), rgb("ff9a3c"), hot), r=0.8, melt=0.3, lift=5.5, glow=0.7 * hot)
-    # bellows lean on the hearth
-    s.put(s.blob([(-1.4, -9.8), (0.6, -10.8), (3.4, -9.4), (4.4, -6.6), (3.0, -4.8), (0.6, -5.8), (-1.6, -8.4)]), rgb("8a4a30"), r=2, melt=0.3, lift=4, shadow=1.4)
-    for k in range(3):
-        s.put(s.line(0.3 + k * 1.1, -10.2 + k * 0.6, 1.2 + k * 0.9, -5.9 + k * 0.4, 0.22), rgb("4a2620"), r=0.3, melt=0.4, lift=5)
-    s.put(s.line(-3.2, -10.0, -1.0, -9.3, 0.5, 0.8), IRON * 0.8, r=0.7, lift=5)
-    s.put(s.line(3.6, -8.6, 6.0, -11.2, 0.5, 0.4), WOOD, r=0.5, lift=5, shadow=0.6)
-    # rack with tools, everything a bit crooked
-    s.put(s.line(4.0, -21.2, 17.0, -20.4, 0.95, 0.8), WOOD_D, r=0.9, lift=2, shadow=2)
-    for x in (6.0, 14.8):
-        s.put(s.line(x, -23.0, x + 0.2, -20.8, 0.5), WOOD_D * 0.9, r=0.5, lift=2)
-    # tongs, hammer, horseshoe
-    s.put(s.line(6.6, -20.4, 7.5, -15.6, 0.42, 0.36), IRON, r=0.4, lift=3, shadow=0.9)
-    s.put(s.line(8.0, -20.4, 7.1, -15.6, 0.42, 0.36), IRON * 0.9, r=0.4, lift=3)
-    s.put(s.blob([(6.6, -15.8), (6.3, -14.2), (7.3, -13.2), (8.3, -14.2), (8.0, -15.8), (7.3, -14.7)]), IRON, r=0.5, lift=3)
-    s.put(s.line(11.0, -20.2, 11.2, -15.8, 0.42, 0.5), WOOD, r=0.5, lift=3, shadow=0.9)
-    s.put(s.blob([(9.2, -15.9), (9.4, -14.0), (11.2, -13.7), (13.2, -14.1), (13.0, -16.0), (11.2, -16.3)]), IRON, r=1.0, lift=3.4, shadow=0.8)
-    s.put(np.maximum(np.abs(s.ellipse(15.0, -16.8, 1.7, 2.1)) - 0.45, s.box(12, -22, 6, 6.4)), IRON * 1.05, r=0.5, lift=3, shadow=0.7)
-    # water barrel in the corner
-    s.put(np.maximum(s.blob([(14.6, 0), (13.9, -4), (14.6, -7.6), (17, -8.2), (19.2, -7.6), (19.9, -4), (19.2, 0)]), room), WOOD, r=2.8, lift=2.5, shadow=1.6)
-    for y in (-6.1, -1.9):
-        s.put(np.maximum(s.blob([(14.0, y), (17, y + 0.6), (19.9, y), (19.9, y - 0.8), (17, y - 0.25), (14.0, y - 0.8)]), room), IRON * 0.7, r=0.5, lift=4.6, melt=0.2)
-    s.put(np.maximum(s.ellipse(17, -7.7, 2.3, 0.6), room), rgb("3f7f96"), r=0.6, lift=3.4)
-    # anvil on its stump: the pride of the house
-    s.put(s.blob([(5.4, 0.2), (5.8, -3), (5.6, -5.4), (9.4, -6.0), (13.2, -5.4), (12.9, -3), (13.6, 0.2), (9.4, 0.5)]), WOOD_D * 1.12, r=3.2, lift=4, shadow=2.2)
-    for x in (7.4, 9.6, 11.6):
-        s.put(s.line(x, -4.8, x + rng.uniform(-0.3, 0.3), -0.6, 0.16), WOOD_D * 0.6, r=0.3, melt=0.5, lift=5.2)
-    s.put(s.blob([(6.2, -5.2), (7.4, -6.6), (7.9, -8.0), (6.4, -9.0), (3.0, -10.0), (0.4, -11.9), (4.0, -12.3), (9, -12.5), (15.2, -12.4), (15.6, -10.6), (12.4, -9.4), (11.3, -8.0), (11.9, -6.6), (13.2, -5.2), (9.6, -4.9)]),
-          IRON * np.array([0.84, 0.84, 0.86]), r=2.6, lift=5, shadow=1.8)
-    s.put(s.blob([(3.6, -11.8), (9, -12.1), (14.8, -12.0), (14.6, -12.7), (9, -12.9), (4.2, -12.7)]), IRON * 1.45, r=0.6, melt=0.5, lift=6.4)
-    s.put(s.line(9.2, -13.2, 13.0, -13.1, 0.5, 0.42), rgb("ff8a34"), r=0.5, lift=7, glow=0.8)
-    s.lamps = [(-10.5, -13.5, 15.0, np.array([1.0, 0.46, 0.14], F), 1.15), (11, -14.4, 5.0, np.array([1.0, 0.5, 0.2], F), 0.45)]
-    s.a *= np.clip(0.5 - np.maximum(room, s.y) * s.s, 0, 1)
-    return s.finish(rng, 0.76, rough=0.25)

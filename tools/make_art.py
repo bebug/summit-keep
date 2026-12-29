@@ -13,6 +13,7 @@ from multiprocessing import Pool
 import numpy as np
 
 import figures
+import halls
 import rooms
 import traps
 import trees
@@ -417,10 +418,6 @@ def b_smelter(rng):
     return s.finish(rng, 0.8, rough=0.25)
 
 
-def b_forge(rng):
-    return rooms.forge(rng)
-
-
 def b_steelworks(rng):
     """Tall crucible furnace on the left, glowing steel in a mould, ingots. The game adds fire and sparks."""
     s = building()
@@ -613,32 +610,6 @@ def b_powder(rng):
         for d in (-5.8, -1.9):
             s.add(s.box(x - 2.7, y + d, 5.4, 0.9, 0.2), rgb("3a2a30"), bevel=0.4)
         s.add(s.circle(x, y - 3.5, 0.9), rgb("fff0d0"), bevel=0.3)
-    return s.finish(rng, 0.8, rough=0.25)
-
-
-def b_kitchen(rng):
-    """Stove with a soup pot, a table with bowls and strings of mushrooms. The game adds the fire."""
-    s = building()
-    niche(s, 41, 28)
-    s.tone(s.circle(-8, -8, 13), rgb("ff9a44"), 0.28, 10)
-    s.add(s.box(-17.6, -9.6, 17, 9.6, 0.8), STONE * 0.92, bevel=1.5, shadow=1)
-    s.add(s.box(-18.6, -11.2, 19, 2.2, 0.5), STONE_D * 1.15, bevel=0.9, shadow=0.6)
-    s.add(s.box(-12.6, -7.4, 7.4, 6.4, 1.6), rgb("241820"), bevel=0.8, amount=0.3)
-    s.add(s.poly([(-14.4, -19.4), (-2.6, -19.4), (-3.4, -12.6), (-5, -11.2), (-12, -11.2), (-13.6, -12.6)]) - 0.3, rgb("b8683a"), bevel=2.2, shadow=0.9)
-    s.add(s.ellipse(-8.5, -19.4, 6.2, 1.3), rgb("d88a50"), bevel=0.6)
-    s.add(s.ellipse(-8.5, -19.5, 5.0, 0.8), rgb("f0c878"), bevel=0.4)
-    s.add(s.line(-5.6, -19.4, -2.2, -25, 0.6), WOOD, bevel=0.5, shadow=0.5)
-    s.add(s.box(3, -8.4, 16.4, 1.8, 0.4), WOOD, bevel=1, shadow=1)
-    for x in (4.6, 17.4):
-        s.add(s.box(x - 0.8, -6.8, 1.6, 6.8, 0.3), WOOD_D, bevel=0.7)
-    for x, c in [(6.6, "d8d0c0"), (11.4, "d8d0c0"), (16, "c98a5a")]:
-        s.add(s.poly([(x - 2, -10.6), (x + 2, -10.6), (x + 1.1, -8.5), (x - 1.1, -8.5)]) - 0.15, rgb(c), bevel=0.8, shadow=0.4)
-        s.add(s.ellipse(x, -10.7, 1.9, 0.5), rgb("e8b060"), bevel=0.3)
-    s.add(s.line(2.6, -24.4, 17.6, -21.6, 0.3), WOOD_D, bevel=0.3)
-    for k, c in enumerate(["d8503c", "e8d8b8", "d8503c", "5a9ac8", "e8d8b8"]):
-        x, y = 4.6 + k * 2.8, -23.2 + k * 0.5
-        s.add(s.box(x - 0.4, y, 0.8, 2.6, 0.2), rgb("f2e4c8"), bevel=0.4)
-        s.add(s.ellipse(x, y + 0.2, 1.5, 1.1), rgb(c), bevel=0.8, shadow=0.4)
     return s.finish(rng, 0.8, rough=0.25)
 
 
@@ -1544,7 +1515,7 @@ for key, fn in figures.PARTS.items():
     JOBS["sprites/dwarf/%s.png" % key] = fn
 
 
-for key, fn in traps.ALL.items():
+for key, fn in {**traps.ALL, **halls.ALL}.items():
     JOBS["sprites/%s.png" % key] = fn
 
 
