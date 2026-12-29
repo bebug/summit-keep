@@ -14,6 +14,7 @@ var rain := Node2D.new()
 var dark := 0.0
 var strong := 0.0  ## of the rain
 var flash := 0.0
+var last_tick := Time.get_ticks_usec()
 var strokes := []  ## each: lines (the first one is the main one), seconds since
 
 
@@ -36,15 +37,19 @@ func _goal() -> float:
 
 
 func _process(dt: float) -> void:
+	# a stroke is over in a moment, also in a pause
+	var now := Time.get_ticks_usec()
+	var real := minf((now - last_tick) / 1e6, 0.1)
+	last_tick = now
 	var goal := _goal()
 	var pours := 1.0 if main.raid.storming() else 0.0
 	if dark == goal and strong == pours and flash == 0.0 and strokes.is_empty():
 		return
 	dark = move_toward(dark, goal, dt / (DARKER if goal > dark else BRIGHTER))
 	strong = move_toward(strong, pours, dt / 5.0)
-	flash = maxf(flash - FADE * dt, 0.0)
+	flash = maxf(flash - FADE * real, 0.0)
 	for s in strokes:
-		s["t"] += dt
+		s["t"] += real
 	strokes = strokes.filter(func(s): return s["t"] < LASTS)
 	queue_redraw()
 	_show()

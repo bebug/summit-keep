@@ -14,10 +14,30 @@ uniform sampler2D far_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D mid_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D near_tex : source_color, filter_linear_mipmap, repeat_enable;
 
+// Reads a picture softly when it is shown larger than it is, so that its pixels do not show.
+vec4 soft(sampler2D tx, vec2 uv) {
+	vec2 size = vec2(textureSize(tx, 0));
+	vec2 p = uv * size - 0.5;
+	if (length(dFdx(p)) > 0.8) {
+		return texture(tx, uv);
+	}
+	vec2 f = fract(p);
+	p -= f;
+	vec2 a = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	vec2 b = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+	vec2 d = f * f * f / 6.0;
+	vec2 c = 1.0 - a - b - d;
+	vec2 g = a + b;
+	vec2 lo = (p - 0.5 + b / g) / size;
+	vec2 hi = (p + 1.5 + d / (c + d)) / size;
+	return mix(mix(textureLod(tx, hi, 0.0), textureLod(tx, vec2(lo.x, hi.y), 0.0), g.x),
+		mix(textureLod(tx, vec2(hi.x, lo.y), 0.0), textureLod(tx, lo, 0.0), g.x), g.y);
+}
+
 // par: how much of the camera movement the layer follows. top, size: in world units.
 vec4 layer(sampler2D tx, vec2 off, float par, float drift, float top, vec2 size) {
 	vec2 uv = vec2((cam.x * par + off.x + drift) / size.x, (cam.y + off.y - top) / size.y);
-	vec4 c = texture(tx, vec2(uv.x, clamp(uv.y, 0.004, 0.99)));
+	vec4 c = soft(tx, vec2(uv.x, clamp(uv.y, 0.004, 0.99)));
 	return uv.y < 0.0 ? vec4(0.0) : c;
 }
 
@@ -31,7 +51,7 @@ void fragment() {
 	vec2 off = (UV - 0.5) * screen / zoom;
 	// mirrored above the top edge of the picture
 	float hy = clamp(abs(cam.y + off.y) / 2240.0, 0.004, 0.996);
-	vec3 col = texture(sky_tex, vec2((cam.x * 0.08 + off.x) / 2400.0, hy)).rgb;
+	vec3 col = soft(sky_tex, vec2((cam.x * 0.08 + off.x) / 2400.0, hy)).rgb;
 	// sun
 	float sd = length(vec2(cam.x * 0.92 + off.x, cam.y + off.y) - vec2(3300.0, 330.0));
 	col += vec3(1.0, 0.72, 0.38) * 0.42 * exp(-sd / 420.0);

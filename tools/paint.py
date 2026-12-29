@@ -152,10 +152,10 @@ def make_brush(rng, length, width):
     return r, stamps
 
 
-def flow_from(ref, rng, wrap, size=6):
+def flow_from(ref, rng, wrap, size=6, fine=1):
     """Strokes follow the forms: along edges where there are some, else along a slow noise."""
     lum = blur(ref.mean(axis=2), size, wrap)
-    gy, gx = np.gradient(lum)
+    gy, gx = np.gradient(lum, 1.0 / fine)
     h, w = lum.shape
     wander = noise(rng, h, w, 3, 3, 2) * 4.0 * np.pi
     strength = smooth(0.0008, 0.005, np.hypot(gx, gy))

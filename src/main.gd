@@ -941,6 +941,8 @@ func wave_started() -> void:
 
 
 func wave_over(gold: int) -> void:
+	if mode == "smite":
+		set_mode("dig")
 	if gold > 0:
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
 	var text := "Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.THEMES[raid.next_theme]["name"]]
@@ -973,6 +975,22 @@ func keep_lost() -> void:
 	sound.ui("defeat")
 	Music.want(get_tree().root, "defeat")
 	menu.show_defeat()
+
+
+## The player as the god of thunder: aims lightning at elves until they stop or the wave is over.
+func aim_smite() -> void:
+	if raid.calm():
+		hud.flash("The sky is patient: lightning strikes only while elves attack")
+		sound.ui("deny")
+		return
+	set_mode("dig" if mode == "smite" else "smite")
+
+
+func _smite_click() -> void:
+	var err := raid.smite(mouse_place())
+	if err != "":
+		overlay.add_pop(mouse_place() * World.CELL + Vector2(-40, -10), err, Color(1.0, 0.55, 0.45))
+		sound.ui("deny")
 
 
 ## Horn in calm times, a look at the elves during a wave.
@@ -1102,9 +1120,13 @@ func spawn_chips(pos: Vector2, rock: int, n: int) -> void:
 	overlay.add_chips(pos, rock, n)
 
 
+## Under the mouse, in cells.
+func mouse_place() -> Vector2:
+	return get_canvas_transform().affine_inverse() * mouse_at / World.CELL
+
+
 func mouse_cell() -> Vector2i:
-	var p := get_canvas_transform().affine_inverse() * mouse_at / World.CELL
-	return Vector2i(floori(p.x), floori(p.y))
+	return Vector2i(mouse_place().floor())
 
 
 func _apply_rect() -> void:
@@ -1232,7 +1254,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				selected = null
 				set_mode("dig")
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed and mode == "build":
+			if mb.pressed and mode == "smite":
+				_smite_click()
+			elif mb.pressed and mode == "build":
 				_build_click()
 			elif mb.pressed:
 				drag_from = mouse_cell()
@@ -1266,6 +1290,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				set_mode("cancel")
 			KEY_B:
 				set_mode("dig" if mode == "build" and build_type == "" else "build")
+			KEY_L:
+				aim_smite()
 			KEY_ESCAPE:
 				if mode == "dig" and selected == null:
 					menu.show_pause()

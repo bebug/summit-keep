@@ -108,12 +108,31 @@ func _draw() -> void:
 			var cells := world.floor_cells(a, b)
 			for c in cells:
 				Art.put(self, "beam", Vector2(c) * cs, Color(0.7, 1.0, 0.7, 0.85) if cells.size() <= main.res["beams"] else Color(1.0, 0.5, 0.45, 0.85))
+	elif main.mode == "smite":
+		_draw_aim()
 	elif main.mode != "build" or main.build_type in ["", "floor"]:
 		var h: Vector2i = main.hover
 		if world.inb(h.x, h.y):
 			draw_rect(Rect2(Vector2(h) * cs, Vector2(cs, cs)), Color(1, 1, 1, 0.55), false, 1.5)
 	for c in chips:
 		draw_rect(Rect2(c.p, Vector2(c.s, c.s)), c.c)
+
+
+## Where the lightning would strike, and whom.
+func _draw_aim() -> void:
+	var raid: Raid = main.raid
+	var p: Vector2 = main.mouse_place()
+	var e := raid.smite_target(p)
+	var col := Color(0.65, 0.88, 1.0) if e and main.res["gold"] >= raid.smite_price() else Color(1.0, 0.45, 0.35)
+	var mid: Vector2 = (raid.at(e.s) - Vector2(0, 0.8) if e else p) * World.CELL
+	var r := Raid.SMITE_REACH * World.CELL
+	Art.put_glow(self, mid, r * 1.5, Color(col, 0.35 + 0.1 * sin(t * 6.0)))
+	draw_arc(mid, r, 0.0, TAU, 48, Color(col, 0.9), 1.6, true)
+	for k in 4:
+		var d := Vector2.from_angle(k * PI / 2.0 + t * 0.6)
+		draw_line(mid + d * r * 0.8, mid + d * r * 1.15, col, 2.2, true)
+	if e:
+		draw_arc(mid, 11.0, 0.0, TAU, 24, Color.WHITE, 1.4, true)
 
 
 ## Bars and numbers, in front of everything else in the mountain.

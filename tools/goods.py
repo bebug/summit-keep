@@ -333,7 +333,15 @@ def goal(rng):
     return icon(t, rng, 8, 6)
 
 
-ALL = {"stone": stone, "coal": lump_coal, "iron_ore": iron_ore, "copper_ore": copper_ore, "wolfram": wolfram, "gold": nuggets, "sulphur": brimstone,
+def lightning(rng):
+    t = Model(432)
+    fire = tinted("ff9c10", "fff07c", 0.3, 18, 0.45)
+    t.slab([(-1.4, 7.4), (4.8, 7.4), (1.4, 0.8), (-4.6, -0.8)], -1.1, 1.1, fire, 0.35, tone=1.05)
+    t.slab([(-0.6, 0.0), (1.6, 2.0), (5.2, 2.0), (-3.4, -7.6)], -1.1, 1.1, fire, 0.35, tone=1.05)
+    return icon(t, rng, 16, 8)
+
+
+ALL = {"lightning": lightning, "stone": stone, "coal": lump_coal, "iron_ore": iron_ore, "copper_ore": copper_ore, "wolfram": wolfram, "gold": nuggets, "sulphur": brimstone,
        "boulders": cobble, "iron": iron, "steel": steel, "copper": copper, "pipes": pipes, "crystal": crystals, "food": food, "meals": meals, "beer": beer,
        "wood": wood, "beams": beams, "blocks": blocks, "gears": gears, "bolts": bolts, "pitch": pitch, "powder": powder, "horn": horn, "heart": heart,
        "dig": dig, "build": build, "dwarf": dwarf, "goal": goal}

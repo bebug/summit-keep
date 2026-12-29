@@ -48,7 +48,16 @@ const POOR := 0.5
 const MERRY := 1.15
 const HUNGRY_STEP := 0.75
 
-const NAMES := ["Grimma", "Torvik", "Baela", "Hodd", "Runa", "Kesk", "Ulla", "Brann", "Sigga", "Dorn"]
+const NAMES := ["Grimma", "Torvik", "Baela", "Hodd", "Runa", "Kesk", "Ulla", "Brann", "Sigga", "Dorn",
+	"Hilda", "Borgar", "Thyra", "Ragni", "Ulfar", "Marna", "Skeld", "Dagny", "Orm", "Freda",
+	"Haldor", "Yrsa", "Knut", "Tilda", "Bruni", "Asta", "Gorm", "Svala", "Eldar", "Moga",
+	"Hrodi", "Inga", "Tostig", "Birna", "Varg", "Lodda", "Sten", "Ragna", "Odrik", "Kelda",
+	"Bofrik", "Gerda", "Halvar", "Nessa", "Torgil", "Embla", "Snorri", "Brynja", "Kolbein", "Vigga",
+	"Arnulf", "Solva", "Drogan", "Hedda", "Finnbar", "Alva", "Grimbold", "Torunn", "Isgrim", "Magda",
+	"Rurik", "Jorunn", "Balder", "Tove", "Hakkon", "Disa", "Olgar", "Signy", "Uffe", "Ketilda",
+	"Steinar", "Bodil", "Magnar", "Eira", "Wulfric", "Gudrun", "Asgrim", "Lifa", "Rolf", "Hervor",
+	"Tjorn", "Ylva", "Egil", "Ranka", "Frode", "Helka", "Bardin", "Oda", "Skarde", "Mirra",
+	"Jarl", "Thordis", "Klang", "Vedis", "Holmger", "Rikke", "Ambold", "Saga", "Durgrim", "Zilda"]
 
 var world: World
 var game: Node
@@ -103,7 +112,7 @@ func setup(w: World, g: Node, c: Vector2i, n: int) -> void:
 	look = n
 	cellp = c
 	position = _cell_pos(c)
-	dname = NAMES[n % NAMES.size()]
+	dname = name_of(n)
 	jit = (n % 5 - 2) * 2.2
 	position = _cell_pos(c)
 	var tunics := [Color(0.88, 0.32, 0.24), Color(0.30, 0.56, 0.86), Color(0.45, 0.70, 0.32), Color(0.72, 0.46, 0.80), Color(0.95, 0.72, 0.28)]
@@ -112,6 +121,11 @@ func setup(w: World, g: Node, c: Vector2i, n: int) -> void:
 	beard = beards[(n * 3 + 1) % beards.size()]
 	anim = randf() * 10.0
 	facing = 1 if n % 2 == 0 else -1
+
+
+## The dwarf after the last name is the second of the first one: Grimma II.
+static func name_of(n: int) -> String:
+	return NAMES[n % NAMES.size()] + (" " + Num.roman(n / NAMES.size() + 1) if n >= NAMES.size() else "")
 
 
 func _cell_pos(c: Vector2i) -> Vector2:

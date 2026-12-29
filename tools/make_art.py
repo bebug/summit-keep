@@ -155,31 +155,38 @@ def t_water(rng):
 
 
 # --- sky: tiles sideways
+# The view comes close to these wide pictures, so they are painted SKY_FINE or WIDE_FINE times as large as they were laid out.
+
+SKY_FINE = 3
+WIDE_FINE = 2
 
 def sky_strokes(rng, ref, big=1.0, angle=None):
     h, w, _ = ref.shape
     a = angle if angle is not None else (noise(rng, h, w, 3, 4, 2) - 0.5) * 1.6
-    return paint(ref, rng, [(150 * big, 44 * big, 2.5, 0), (80 * big, 24 * big, 3.0, 0.05), (44 * big, 13 * big, 2.0, 0.10)],
-                 a, wrap=True, jitter=0.022, keep=0.2, relief=0.14)
+    return paint(ref, rng, [(150 * big, 44 * big, 2.5, 0), (80 * big, 24 * big, 3.0, 0.05), (44 * big, 13 * big, 2.0, 0.10),
+                            (24 * big, 7 * big, 1.6, 0.07)],
+                 a, wrap=True, jitter=0.022, keep=0.2, relief=0.2)
 
 
 def s_sky(rng):
-    h, w = 1024, 1024
+    h, w = 1024 * SKY_FINE, 1024 * SKY_FINE
     y = np.linspace(0, 1, h)[:, None] + (noise(rng, h, w, 3, 4, 3) - 0.5) * 0.16
     stops = [(0.0, "2f6fa6"), (0.25, "5aa4c4"), (0.48, "a5d0c4"), (0.66, "f6dca0"), (0.82, "f4b07c"), (1.0, "d9889a")]
     ref = np.zeros((h, w, 3), F) + rgb(stops[0][1])
     for (a, _), (b, col) in zip(stops, stops[1:]):
         ref = mix(ref, rgb(col), smooth(a, b, y)[..., None])
     # the picture does not repeat downwards, so paint with a mirrored rim
-    pad = np.concatenate([ref[:128][::-1], ref, ref[-128:][::-1]]).astype(F)
-    return sky_strokes(rng, pad, 0.5)[128:-128]
+    rim = 128 * SKY_FINE
+    pad = np.concatenate([ref[:rim][::-1], ref, ref[-rim:][::-1]]).astype(F)
+    return sky_strokes(rng, pad, 0.5 * SKY_FINE)[rim:-rim]
 
 
 def s_clouds(rng):
+    k = WIDE_FINE
     h, w = 768, 2048
-    dens = np.zeros((h, w), F)
-    lit = np.zeros((h, w), F)
-    y, x = np.mgrid[0:h, 0:w].astype(F)
+    dens = np.zeros((h * k, w * k), F)
+    lit = np.zeros((h * k, w * k), F)
+    y, x = np.mgrid[0:h * k, 0:w * k].astype(F) / k
     for _ in range(9):
         cx, cy, size = rng.uniform(0, w), rng.uniform(170, h - 150), rng.uniform(0.6, 1.25)
         for _ in range(16):
@@ -192,17 +199,18 @@ def s_clouds(rng):
             top = puff * np.clip(0.62 - dx / r * 0.35 - (y - py) / r * 0.6, 0, 1.2)
             lit = np.where(puff > dens * 0.8, np.maximum(top, lit * 0.6), lit)
             dens = np.maximum(dens, puff)
-    n = noise(rng, h, w, 9, 24, 4)
-    lit = blur(lit, 5, True)
+    n = noise(rng, h * k, w * k, 9, 24, 4)
+    lit = blur(lit, 5 * k, True)
     ref = mix(rgb("8d9cc4"), rgb("fff4d8"), smooth(0.05, 0.62, lit + (n - 0.5) * 0.25)[..., None])
     ref = mix(ref, rgb("f6c8a4"), (smooth(0.35, 0.1, lit) * 0.35)[..., None]).astype(F)
-    out = sky_strokes(rng, ref, 0.42, flow_from(ref, rng, True, 9))
-    a = smooth(0.10, 0.34, blur(dens, 4, True) + (n - 0.5) * 0.42)
+    out = sky_strokes(rng, ref, 0.42 * k, flow_from(ref, rng, True, 9 * k, k))
+    a = smooth(0.10, 0.34, blur(dens, 4 * k, True) + (n - 0.5) * 0.42)
     return np.concatenate([out, a[..., None]], axis=2)
 
 
 def ridge(rng, top, body, foot, snow, rough):
-    h, w = 768, 2048
+    f = WIDE_FINE
+    h, w = 768 * f, 2048 * f
     line = np.zeros(w)
     x = np.arange(w) / w
     for k in range(8):  # peaks
@@ -214,7 +222,7 @@ def ridge(rng, top, body, foot, snow, rough):
     y = np.arange(h)[:, None]
     depth = (y - ridge_y[None, :]) / h
     fold = noise(rng, h, w, 6, 26, 5)
-    slope = np.gradient(blur(ridge_y[None, :].repeat(3, 0).astype(F), 6, True)[1])[None, :]
+    slope = np.gradient(blur(ridge_y[None, :].repeat(3, 0).astype(F), 6 * f, True)[1])[None, :]
     light = 0.5 - slope * 0.35 + (fold - 0.5) * 1.5 + np.sin(depth * 26 + fold * 9) * 0.08
     c = mix(body * 0.68, top, smooth(0.15, 0.95, light)[..., None])
     c = mix(c, foot, smooth(0.12, 0.62, depth)[..., None])
@@ -222,8 +230,8 @@ def ridge(rng, top, body, foot, snow, rough):
         cap = smooth(0.17, 0.05, depth + (fold - 0.5) * 0.24) * smooth(0.62, 0.42, ridge_y / h)[None, :]
         c = mix(c, mix(rgb("a9bfe0"), rgb("fffaf0"), smooth(0.3, 0.7, light)[..., None]), cap[..., None])
     c = c.astype(F)
-    out = sky_strokes(rng, c, 0.4, flow_from(c, rng, True, 8))
-    a = smooth(-2.0, 2.5, y - ridge_y[None, :] + (noise(rng, h, w, 60, 160, 2) - 0.5) * 9)
+    out = sky_strokes(rng, c, 0.4 * f, flow_from(c, rng, True, 8 * f, f))
+    a = smooth(-2.0, 2.5, y - ridge_y[None, :] + (noise(rng, h, w, 60, 160, 2) - 0.5) * 9 * f)
     return np.concatenate([out, a[..., None]], axis=2)
 
 

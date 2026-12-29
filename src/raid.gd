@@ -19,6 +19,11 @@ const STORM_LEAD := 75.0  ## the rain sets in this long before the wave
 const STRIKE_GAP := [6.0, 12.0]  ## seconds between two strokes of lightning
 const STRIKE_DAMAGE := 34.0  ## for elves of the first wave, it grows like their health
 const STRIKE_REACH := 1.8  ## cells around that get half of it
+const SMITE_DAMAGE := 104.0  ## lightning the player buys: fells everybody but a captain, and warriors around
+const SMITE_REACH := 3.0
+const SMITE_PRICE := 0.35  ## gold for the first one, per strength of the wave: about half of its loot
+const SMITE_LEAST := 5.0
+const SMITE_MORE := 1.5  ## every further one in the same wave costs this many times more
 const RAIN_IN := 0.2  ## water per second through the opening of a single trap, see _rain_in()
 const GUSH := 0.25  ## seconds from one gush to the next; single drops would dry up at once
 const LOOT_GOLD := 2  ## loot points for one gold
@@ -135,6 +140,7 @@ var archers := []  ## each: reload time and aim
 var anim := 0.0
 var strike_t := 0.0
 var gush_t := 0.0
+var smites := 0  ## bought in this wave
 var stormed := false  ## the rain has set in
 
 
@@ -265,16 +271,52 @@ func _strike() -> void:
 		main.storm.glimmer()
 		main.sound.ui("thunder_far")
 		return
-	var struck: Elf = hat.pick_random()
+	_lightning(hat.pick_random(), STRIKE_DAMAGE, STRIKE_REACH)
+
+
+## Hits this elf with all of it and those around with half.
+func _lightning(struck: Elf, damage: float, reach: float) -> void:
 	var p := at(struck.s)
 	main.storm.strike((p - Vector2(0, 1.4)) * World.CELL)
 	main.sound.at_cell("thunder", p)
 	for e in elves:
 		var way := at(e.s).distance_to(p)
-		if e.pit <= 0.0 and (e == struck or way < STRIKE_REACH):
-			var n := STRIKE_DAMAGE * toughness(wave) * (1.0 if e == struck else 0.5)
+		if e.pit <= 0.0 and (e == struck or way < reach):
+			var n := damage * toughness(wave) * (1.0 if e == struck else 0.5)
 			_hit(e, n, "storm")
 			e.untold += n
+
+
+## Gold for the next stroke of lightning. Before a wave it is the price of the first one in it.
+func smite_price() -> int:
+	var n := wave + 1 if calm() else wave
+	return roundi(maxf(SMITE_PRICE * minf(strength(n), MOST_FORCE) * toughness(n), SMITE_LEAST) * pow(SMITE_MORE, 0 if calm() else smites))
+
+
+## The elf that lightning would strike at this place, in cells.
+func smite_target(p: Vector2) -> Elf:
+	var best: Elf = null
+	var near := SMITE_REACH
+	for e in elves:
+		var way := (at(e.s) - Vector2(0, 0.8)).distance_to(p)
+		if e.hp > 0.0 and e.pit <= 0.0 and way < near and _under_sky(e.s):
+			best = e
+			near = way
+	return best
+
+
+## Lightning for gold. Returns what is in the way, or "".
+func smite(p: Vector2) -> String:
+	var e := smite_target(p)
+	var cost := {"gold": smite_price()}
+	if e == null:
+		return "No elf under the open sky here"
+	if not main.can_afford(cost):
+		return "Needs " + main.cost_text(cost)
+	main._pay(cost)
+	smites += 1
+	_lightning(e, SMITE_DAMAGE, SMITE_REACH)
+	return ""
 
 
 func _under_sky(s: float) -> bool:
@@ -369,6 +411,7 @@ func start_wave() -> void:
 	queue = next_wave
 	next_wave = []
 	spawn_t = 0.0
+	smites = 0
 	for b in world.buildings:
 		b.dealt_wave = 0.0
 	main.wave_started()
@@ -1066,12 +1109,12 @@ func to_save() -> Dictionary:
 		var q := p.duplicate()
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
-	return {"rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
+	return {"smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit])}
 
 
 func restore(d: Dictionary) -> void:
-	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand", "rank"]:
+	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand", "rank", "smites"]:
 		set(k, d.get(k, get(k)))
 	wave = d["wave"]
 	timer = d["timer"]

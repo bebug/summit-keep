@@ -47,6 +47,8 @@ var bolts_btn: Button
 var make_btn: Button
 var refill_btn: Button
 var flash_t := 0.0
+var smite_btn: PriceButton
+var place_back: Button
 var flash_text := ""
 var res_labels := {}
 var info: Label
@@ -337,6 +339,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 	var back := _build_button(bar, "Other building  [B]")
 	back.custom_minimum_size.y = 46
 	back.pressed.connect(main.set_mode.bind("build"))
+	place_back = back
 
 
 func _picture(name: String, size: float) -> TextureRect:
@@ -412,6 +415,14 @@ func _add_wave_box(col: Container) -> void:
 	horn_btn.icon = icon("horn")
 	horn_btn.custom_minimum_size = Vector2(140, 52)
 	horn_btn.pressed.connect(main.horn_or_look)
+	smite_btn = PriceButton.new()
+	smite_btn.focus_mode = Control.FOCUS_NONE
+	smite_btn.toggle_mode = true
+	smite_btn.icon = icon("lightning")
+	smite_btn.custom_minimum_size = Vector2(166, 52)
+	smite_btn.tooltip_text = "Lightning for gold  [L]\nClick elves under the open sky. It fells all but captains and hits those around with half its might.\nEvery wave raises the price, and so does every further stroke in the same wave."
+	smite_btn.pressed.connect(main.aim_smite)
+	row.add_child(smite_btn)
 
 
 ## Health of the keep. The chip shows a bar once it is damaged.
@@ -533,6 +544,8 @@ func _refresh_defence() -> void:
 	hp_bar.queue_redraw()
 	wave_chip.text = "%d:%02d" % [int(raid.timer) / 60, int(raid.timer) % 60] if raid.calm() else good_elves(raid.elves.size() + raid.queue.size())
 	wave_chip.add_theme_color_override("font_color", FULL if not raid.calm() or raid.timer < SOON else INK)
+	smite_btn.disabled = raid.calm()
+	smite_btn.price("Lightning", {"gold": raid.smite_price()}, main.res)
 	repair_btn.disabled = not main.can_repair()
 	repair_btn.price("Repair", Building.TYPES["repair"]["cost"], main.res)
 	if raid.calm():
@@ -754,12 +767,16 @@ func show_mode(m: String) -> void:
 	build_row.visible = m == "build" and main.build_type == ""
 	filler.visible = not build_row.visible
 	_refresh_goal()  # makes room for the menu
-	place_bar.visible = m == "build" and main.build_type != ""
-	if place_bar.visible:
+	smite_btn.set_pressed_no_signal(m == "smite")
+	place_bar.visible = m == "smite" or (m == "build" and main.build_type != "")
+	place_back.visible = m == "build"
+	if m == "smite":
+		place_label.text = "Lightning: click elves under the open sky.\nRight mouse button or Esc to stop."
+	elif place_bar.visible:
 		var type: String = main.build_type
 		place_label.text = "%s\nClick its place. Hold Shift to build several." % ("Wood floor: drag it" if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(Building.TYPES[type]["cost"]))
-	if tool_btns.has(m):
-		tool_btns[m].button_pressed = true
+	for k: String in tool_btns:
+		tool_btns[k].set_pressed_no_signal(k == m)
 
 
 func show_speed(s: float) -> void:

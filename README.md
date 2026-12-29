@@ -102,6 +102,7 @@ Each mission caps the tech level.
 - **Themes.** Every wave has a theme: raiding party, scout rush, shield wall, druid circle, blade dance, iron column. It shows beside the time as soon as the wave before is over; point at it for the numbers and what helps. Every fifth wave is a great assault, from wave 10 on with captains. Themes are data in `Raid.THEMES`.
 - **Keep.** 100 hit points, 50 more per expansion. An elf at the gate does damage for 6 seconds, then the guards throw them out. Repairs cost 10 stone for 25 points and need a dwarf. At 0 the game is lost; an autosave is made at the start of every wave, none during it.
 - **Humans.** They live in the keep and fight elves who come close. Archers on the battlements shoot 12 cells far (2 at first, 4 at most). Guards with swords meet elves up to 7 cells before the gate and hold them up (1 at first, 3 at most); a wounded guard goes inside to heal. Every expansion brings more of them. Alone they do not hold the keep for long.
+- **Lightning for gold.** While elves attack, the player may strike them down like a god: the button beside the wave or L, then a click on elves under the open sky. A stroke does 104 damage, growing with the health of the elves, and half of it within 3 cells. It fells everybody but captains. The price rises with every wave, to about half of what the wave leaves as loot, and by half with every further stroke in the same wave (`Raid.smite_price`). It works in a pause, too.
 - **Loot.** Beaten elves leave gold, paid after the wave (scout 1/2, warrior 3/2).
 - **Traps** need a 2x2 chamber with only the crust (at most 3 cells) between it and the path. The preview shows opening and reach.
 
@@ -234,6 +235,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Right click | Back to digging |
 | Click a building | Select it: assign or release its dwarf, product, bolts, refill |
 | E / B / X | Tool: dig / build / cancel. B again closes the build tree |
+| L | Aim lightning at the elves, a click strikes; L again, right click or Esc stops |
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
@@ -282,7 +284,7 @@ shaders/rain.gdshader  Rain in front of the open sky
 shaders/fir.gdshader   Fir trees: wind, snow, storm light
 shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
-shaders/paper.gdshader    Canvas weave and vignette overlay
+shaders/paper.gdshader    Varnish and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)
 tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py, trees.py, model.py, traps.py, halls.py, workshops.py, homes.py, castle.py, goods.py, hats.py, props.py
 sound/                    All effects

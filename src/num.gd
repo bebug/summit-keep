@@ -23,6 +23,16 @@ static func grow(base: float, level: int) -> float:
 	return minf(pow(base, level - 1), MOST)
 
 
+## 4 -> "IV"
+static func roman(n: int) -> String:
+	var out := ""
+	for e in [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]:
+		while n >= e[0]:
+			out += e[1]
+			n -= e[0]
+	return out
+
+
 ## How many times the goods of level 1 a workplace of this level turns over: 1, 2, 3 ... 8, 11, 15, 20 ...
 static func times(level: int) -> int:
 	return maxi(level, roundi(grow(1.35, level)))
