@@ -54,7 +54,7 @@ func _show() -> void:
 	rain.visible = strong > 0.0
 	rain.material.set_shader_parameter("strong", strong)
 	rain.material.set_shader_parameter("flash", flash)
-	for mat: ShaderMaterial in [main.sky_mat, main.tmat]:
+	for mat: ShaderMaterial in [main.sky_mat, main.tmat, main.firs.material]:
 		mat.set_shader_parameter("storm", dark)
 		mat.set_shader_parameter("flash", flash)
 

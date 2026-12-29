@@ -7,12 +7,14 @@ import json
 import os
 import sys
 import zlib
+from functools import partial
 from multiprocessing import Pool
 
 import numpy as np
 
 import figures
 import rooms
+import trees
 from cast import Cast, small
 from paint import F, Sheet, blur, flow_from, mix, noise, paint, smooth, write_png
 
@@ -1747,6 +1749,10 @@ for prefix, folder in {"t_": "terrain", "s_": "sky", "b_": "sprites", "k_": "spr
 
 for key, fn in figures.PARTS.items():
     JOBS["sprites/dwarf/%s.png" % key] = fn
+
+
+for key in trees.FIRS:
+    JOBS["sprites/%s.png" % key] = partial(trees.fir, name=key)
 
 
 def digest(path):

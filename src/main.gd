@@ -31,6 +31,7 @@ var tmat: ShaderMaterial
 var sky_mat: ShaderMaterial
 var snow: SnowView
 var storm: StormView
+var firs: Firs
 var lit_mat: ShaderMaterial  ## lamp light on everything inside the mountain
 var cam: Camera2D
 var hud: Hud
@@ -110,6 +111,9 @@ func _ready() -> void:
 	sky.material = sky_mat
 	sky_layer.add_child(sky)
 
+	firs = Firs.new()
+	add_child(firs)
+	firs.setup(world)
 	terrain = Sprite2D.new()
 	terrain.texture = world.tex
 	terrain.centered = false

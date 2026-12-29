@@ -32,6 +32,7 @@ func _show() -> void:
 	visible = cover > 0.0
 	material.set_shader_parameter("cover", cover)
 	main.tmat.set_shader_parameter("snow", cover)
+	main.firs.material.set_shader_parameter("snow", cover)
 	main.sky_mat.set_shader_parameter("snow", cover)
 
 

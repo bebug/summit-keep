@@ -214,6 +214,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - `python tools/make_art.py [--force] [name ...]` paints everything. Buildings, traps, goods and figures are cast (`tools/cast.py`): all shapes melt into one relief, which gets its light and its brush strokes as a whole.
 - Rooms (`tools/rooms.py`) reach a little behind the stones of their arch, and the arch throws its shadow into them. That keeps hearths and shelves behind the frame.
 - Figures (`tools/figures.py`) are whole painted bodies, one picture per step. Dwarves have layers for coat, beard, apron and hands, cut out of the same painting and tinted by the game; hat and tool are separate, `art/sprites/dwarf/marks.json` says where they sit. Elves and humans are finished pictures with clothes and weapon.
+- Fir trees (`tools/trees.py`) grow in three dimensions, trunk, whorls, twigs and needles. The light is worked out for every needle, then each is painted as one stroke, from back to front. A picture holds the tree twice: left green, right under snow. Where they stand follows from the outline of the mountain, so saved games get them too; they are only for the eye and wood still comes from the giant mushrooms.
 - `python tools/ai_sheet.py export` and `import` let a picture AI repaint every picture of the game, see `art/ai/PROMPTS.md`.
 
 ### Sound
@@ -262,6 +263,7 @@ src/water_view.gd      Hands the water in the tunnels to its shader
 src/blast_view.gd      Hands the explosions to their shader
 src/snow_view.gd       Falling snow, and how much of it lies on the mountain
 src/storm_view.gd      Dark sky, rain and lightning
+src/firs.gd            Where the fir trees stand
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
@@ -275,11 +277,12 @@ shaders/water.gdshader Painted water with the same outline as the rock
 shaders/blast.gdshader Explosions: flash, fireball, smoke, shock wave and sparks
 shaders/snow.gdshader  Falling snow in front of the open sky
 shaders/rain.gdshader  Rain in front of the open sky
+shaders/fir.gdshader   Fir trees: wind, snow, storm light
 shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)
-tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py
+tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py, trees.py
 sound/                    All effects
 music/                    Place for the music
 tools/make_sound.py       Makes the effects; needs Python with numpy
