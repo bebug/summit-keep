@@ -10,6 +10,7 @@ var pops: Array = []
 var hits: Array = []  ## damage numbers, small and short
 var t := 0.0
 var texts: Node2D
+var last_tick := Time.get_ticks_usec()
 
 
 func _ready() -> void:
@@ -21,18 +22,22 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	# words fade by the clock on the wall: a pause or a faster game changes nothing about reading
+	var now := Time.get_ticks_usec()
+	var real := minf((now - last_tick) / 1e6, 0.1)
+	last_tick = now
 	for c in chips:
 		c["v"] = c["v"] + Vector2(0.0, 420.0 * dt)
 		c["p"] = c["p"] + c["v"] * dt
 		c["l"] = c["l"] - dt
 	chips = chips.filter(func(c): return c.l > 0.0)
 	for p in pops:
-		p["p"] = p["p"] + Vector2(0.0, -22.0 * dt * minf(1.4 / maxf(p["l"], 0.1), 1.0))
-		p["l"] = p["l"] - dt
+		p["p"] = p["p"] + Vector2(0.0, -22.0 * real * minf(1.4 / maxf(p["l"], 0.1), 1.0))
+		p["l"] = p["l"] - real
 	pops = pops.filter(func(p): return p.l > 0.0)
 	for p in hits:
-		p["p"] = p["p"] + Vector2(0.0, -20.0 * dt)
-		p["l"] = p["l"] - dt
+		p["p"] = p["p"] + Vector2(0.0, -20.0 * maxf(dt, real))
+		p["l"] = p["l"] - maxf(dt, real)  # there may be many: quicker in a faster game
 	hits = hits.filter(func(p): return p.l > 0.0)
 	queue_redraw()
 	texts.queue_redraw()

@@ -310,8 +310,9 @@ func _look_round() -> void:
 	var fire := 0.0
 	for c in world.fires:
 		fire = maxf(fire, _heard_labour(Vector2(c) * World.CELL) / LABOUR_LEVEL)
+	var fight: float = 0.0 if main.speed == 0.0 else 1.0  # weapons are silent while one thinks
 	for p in raid.pools:
-		if p["fire"]:
+		if p["fire"] and fight > 0.0:
 			fire = maxf(fire, 1.5 * _heard(raid.at(p["from"]) * World.CELL))
 	goal["fire"] = fire * still
 	var wet := 0.0
@@ -325,5 +326,5 @@ func _look_round() -> void:
 			steam = maxf(steam, _heard(raid.at(b.exit_s) * World.CELL))
 		elif b.type == "prism" and b.beam_at:
 			beam = maxf(beam, _heard(raid.at(b.exit_s) * World.CELL))
-	goal["steam"] = steam * still
-	goal["beam"] = beam * still
+	goal["steam"] = steam * fight
+	goal["beam"] = beam * fight

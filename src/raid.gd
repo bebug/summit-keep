@@ -1035,8 +1035,12 @@ func _draw_beam(b: Building) -> void:
 	draw_line(from, to, Color(0.3, 0.85, 1.0, 0.25), 9.0 * w)
 	draw_line(from, to, Color(0.5, 0.95, 1.0, 0.65), 4.0 * w)
 	draw_line(from, to, Color(1.0, 1.0, 1.0, 0.95), 1.5)
-	Art.put_glow(self, from, 16.0, Color(0.5, 0.95, 1.0, 0.7))
-	Art.put_glow(self, to, 20.0 * w, Color(0.6, 1.0, 1.0, 0.8))
+	for end: Array in [[from, 1.0], [to, 1.25]]:  # bright light over the cut edges of the lines
+		var r: float = end[1] * (0.9 + 0.1 * w)
+		Art.put_glow(self, end[0], 26.0 * r, Color(0.35, 0.85, 1.0, 0.75))
+		Art.put_glow(self, end[0], 14.0 * r, Color(0.75, 1.0, 1.0, 1.0))
+		Art.put_glow(self, end[0], 10.0 * r, Color.WHITE)
+		Art.put_glow(self, end[0], 7.0 * r, Color.WHITE)
 
 
 ## White clouds that shoot out of the vent and spread over the path.
