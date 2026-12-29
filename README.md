@@ -138,6 +138,7 @@ Each mission caps the tech level.
 - **One pick per dwarf.** Every order at the forge makes one pick (iron: 2 iron, 2 stone; steel: 2 steel, 1 coal; crystal: 2 steel, 2 crystal). Diggers fetch theirs first. Each tier makes its owner 25 % faster at digging and mining, and only they can dig the harder rock. Pick and helmet show the tier.
 - **Professions.** Every profession has its own hat, tool and clothes (`Dwarf.JOBS`).
 - **Build tree.** The build menu scrolls and has three parts: living, production, traps. Production shows who supplies whom; the mouse on a building frames everything that belongs to it, traps too. The number at a line says how many suppliers keep one consumer busy, usually two. It turns green or red once the consumer stands, depending on whether the running workplaces make enough.
+- **Where is it already?** With a building in hand, all other kinds turn grey, and those of the same kind keep their colours and get a golden frame.
 - **New chains**, 3x2 cells each:
 
 | Building | Cost | Effect |

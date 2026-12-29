@@ -13,11 +13,21 @@ var main: Node
 var world: World
 var ghost := false
 var t := 0.0
+var others: Node2D  ## draws the buildings of all other kinds, in grey, while one kind is being placed
+var of: Node2D  ## set in `others`: the view it belongs to
+var focus := ""  ## kind that keeps its colours
+var grey := 0.0  ## 0..1, how far the others have lost theirs
 var signs: Node2D  ## marks for the player, in front of everything and not dimmed by the darkness
 
 
 func _ready() -> void:
-	if not ghost:
+	if not ghost and of == null:
+		others = get_script().new()
+		others.main = main
+		others.world = world
+		others.of = self
+		others.material = material.duplicate()
+		add_child(others)
 		signs = Node2D.new()
 		signs.z_index = 10
 		signs.draw.connect(_draw_signs)
@@ -27,13 +37,25 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	t += dt
 	queue_redraw()
-	if not ghost:
+	if not ghost and of == null:
+		_fade(dt)
 		signs.queue_redraw()
 		var fires: Array[Vector2i] = []
 		for b: Building in world.buildings:
 			if b.built and FIRE.has(b.type) and (b.type == "forge" or b.stock > 0):
 				fires.append(b.rect.position + FIRE[b.type])
 		world.set_fires(fires)
+
+
+## The kind in hand keeps its colours, so one sees at a glance where it stands already.
+func _fade(dt: float) -> void:
+	var kind: String = main.build_type if main.mode == "build" and main.build_type != "floor" else ""
+	if kind != "":
+		focus = kind
+	grey = move_toward(grey, 1.0 if kind != "" else 0.0, dt / Engine.time_scale * 6.0 if Engine.time_scale > 0.0 else 1.0)
+	if grey == 0.0:
+		focus = ""
+	others.material.set_shader_parameter("grey", grey)
 
 
 func _draw() -> void:
@@ -49,7 +71,10 @@ func _draw() -> void:
 			if Building.DEFENCE.has(main.build_type):
 				_aim(main.build_type, r)
 		return
+	var kept: String = of.focus if of else focus
 	for b: Building in world.buildings:
+		if (kept != "" and b.type != kept) != (of != null):
+			continue
 		_building(b.type, b.rect, b.built, b)
 		_pile(b)
 
@@ -59,6 +84,9 @@ func _draw_signs() -> void:
 		_bars(b)
 	for b: Building in world.buildings:
 		var px := Rect2(Vector2(b.rect.position) * World.CELL, Vector2(b.rect.size) * World.CELL)
+		if b.type == focus:  # as wide on the screen at every zoom
+			signs.draw_rect(px.grow(1.0), Color(1.0, 0.82, 0.35, 0.16 * grey))
+			signs.draw_rect(px.grow(1.0), Color(1.0, 0.82, 0.35, grey), false, 2.5 / main.cam.zoom.x)
 		if b == main.selected:
 			signs.draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
 		if b.needs_worker() and b.worker == null:

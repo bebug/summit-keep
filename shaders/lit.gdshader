@@ -6,6 +6,7 @@ uniform vec2 grid = vec2(240.0, 140.0);
 uniform float cell_px = 16.0;
 uniform sampler2D light_tex : filter_linear, repeat_disable;
 uniform sampler2D fire_tex : filter_linear, repeat_disable;
+uniform float grey = 0.0;  // 1: no colour left, for what should step back
 
 const float RIM = 1.1;  // width in world units
 
@@ -36,4 +37,5 @@ void fragment() {
 	float rim = COLOR.a * (1.0 - texture(TEXTURE, UV + step_uv).a) * strong;
 	COLOR.rgb *= light;
 	COLOR.rgb += COLOR.rgb * vec3(0.95, 0.62, 0.28) * rim * clamp(lamp + fire, 0.0, 1.2);
+	COLOR.rgb = mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)) * 0.62), grey);
 }
