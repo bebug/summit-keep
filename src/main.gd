@@ -20,7 +20,7 @@ const FAR_SIGHT := 20  ## cells beyond the tunnels that can be seen to the left,
 const FUSE := 3.0
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
-const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans"]
+const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met"]
 
 ## What the scene starts with after a reload: {"load": data} or {"seed": number}.
 static var next_start := {}
@@ -38,6 +38,8 @@ var overlay: Node2D
 var dwarves: Array = []
 var res := {"stone": 20, "wood": 0, "coal": 0, "iron_ore": 0, "gold": 0, "crystal": 0, "sulphur": 0, "copper_ore": 0, "wolfram": 0, "food": 20, "meals": 0, "beer": 0, "pitch": 0, "powder": 0,
 	"beams": 10, "blocks": 0, "iron": 0, "copper": 0, "steel": 0, "pipes": 0, "gears": 0, "boulders": 0, "bolts": 0}
+## Goods that have been in store or that a building handles. The others are not shown yet.
+var goods_met := {}
 ## The best pick of all dwarves. Setting it hands one to everybody.
 var pick_tier: int:
 	get:
@@ -1454,10 +1456,28 @@ func _process(dt: float) -> void:
 			st += "\nSnow: everybody has had a warm meal"
 		elif hungry > 0:
 			st += "\n%d dwarves are hungry" % hungry
-		hud.refresh(res, st, _cell_info(hover))
+		_meet_goods()
+		hud.refresh(res, st, _cell_info(hover), too_hard > 0 or freezing > 0 or hungry > 0)
 	if args.has("shot") and not shot_done and frame >= int(args.get("frames", "60")):
 		shot_done = true
 		_take_shot(args["shot"])
+
+
+func _meet_goods() -> void:
+	for k: String in res:
+		if res[k] > 0:
+			goods_met[k] = true
+	for b in world.buildings:
+		for r: Dictionary in Building.RECIPES.get(b.type, []):
+			goods_met.merge(r["in"])
+			goods_met.merge(r["out"])
+		goods_met.merge(Building.GROWS.get(b.type, {}))
+		if Building.AMMO.has(b.type):
+			goods_met[Building.AMMO[b.type]["res"]] = true
+		if b.type == "mine":
+			goods_met[World.ORE_KEY[b.kind]] = true
+		elif b.type == "forge":
+			goods_met.merge(Building.BOLT_COST)
 
 
 func _take_shot(path: String) -> void:

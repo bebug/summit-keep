@@ -1,12 +1,14 @@
 class_name Hud
 extends CanvasLayer
-## Painted UI: resources on top, tools at the bottom, cell info bottom-left.
+## Painted UI: goods and small boxes top left, tools at the bottom, cell info bottom-left.
 
 const INK := Color(0.16, 0.11, 0.08)
 ## What the mountain gives first, then what is made of it.
 const RES_ORDER := ["stone", "wood", "coal", "iron_ore", "copper_ore", "wolfram", "sulphur", "gold", "crystal", "food", "meals", "beer",
 	"blocks", "beams", "iron", "copper", "steel", "pipes", "gears", "boulders", "bolts", "pitch", "powder"]
 const RES_COLUMNS := 8
+const CHIP_COLUMNS := 12  ## goods per line while only pictures and numbers show
+const SOON := 30.0  ## seconds before a wave in which its time turns red
 const RES_LABEL := {"stone": "Stone", "coal": "Coal", "iron_ore": "Iron ore", "iron": "Iron", "gold": "Gold", "crystal": "Crystal", "food": "Food", "bolts": "Bolts",
 	"wood": "Wood", "beams": "Beams", "blocks": "Blocks", "boulders": "Boulders", "gears": "Gears", "sulphur": "Sulphur", "pitch": "Pitch", "powder": "Powder", "meals": "Meals", "beer": "Beer", "copper_ore": "Copper ore", "wolfram": "Wolfram", "copper": "Copper", "steel": "Steel", "pipes": "Pipes"}
 const RES_TIP := {"copper_ore": "\nOnly in the granite. The copper smelter makes copper of it, for pipes.", "wolfram": "\nOnly in the granite. The steelworks need it.", "steel": "\nFor steel and crystal picks, the keep and strong traps.",
@@ -22,7 +24,20 @@ var wave_label: Label
 var hp_label: Label
 var horn_btn: Button
 var repair_btn: PriceButton
-var goal_panel: PanelContainer
+var over: Control  ## holds the opened boxes
+var chip_board: StyleBox
+var glow_board: StyleBox
+var goods_box: Fold
+var wave_box: Fold
+var keep_box: Fold
+var clan_box: Fold
+var goal_panel: Fold
+var chip_labels := {}
+var wave_chip: Label
+var hp_bar: Control
+var alert: TextureRect
+var goal_chip: Label
+var goal_text: Control
 var goal_title: Label
 var goal_row: HBoxContainer
 var goal_labels := {}  ## goods, or "wave" -> Label
@@ -93,6 +108,8 @@ func setup(m: Node) -> void:
 	theme = th
 	th.default_font_size = 19
 	th.set_stylebox("panel", "PanelContainer", _board("panel", 17))
+	chip_board = _board("panel", 11)
+	glow_board = _board("button_on", 11)
 	th.set_stylebox("normal", "Button", _board("button", 9))
 	th.set_stylebox("hover", "Button", _board("button_hover", 9))
 	th.set_stylebox("pressed", "Button", _board("button_on", 9))
@@ -134,39 +151,22 @@ func setup(m: Node) -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(col)
 
-	# top bar
+	# opened boxes lie over everything else here
+	over = Control.new()
+	over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.theme = th
+	add_child(over)
+
+	# goods in the corner, below them the chips that open into boxes
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(top)
-	var rp := PanelContainer.new()
-	top.add_child(rp)
-	var rh := GridContainer.new()
-	rh.columns = RES_COLUMNS
-	rh.add_theme_constant_override("h_separation", 12)
-	rh.add_theme_constant_override("v_separation", 2)
-	rp.add_child(rh)
-	for k in RES_ORDER:
-		var box := HBoxContainer.new()
-		var ic := TextureRect.new()
-		ic.texture = icon(k)
-		ic.custom_minimum_size = Vector2(30, 30)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		box.add_child(ic)
-		var l := Label.new()
-		l.text = "%s 0" % RES_LABEL[k]
-		box.add_child(l)
-		rh.add_child(box)
-		res_labels[k] = l
+	_add_goods_box(top)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(sp)
-	var stp := PanelContainer.new()
-	top.add_child(stp)
-	status = Label.new()
-	stp.add_child(status)
 	var mb := Button.new()
 	mb.icon = icon("menu")
 	mb.tooltip_text = "Menu: save, load, new mountain  [Esc]"
@@ -174,9 +174,14 @@ func setup(m: Node) -> void:
 	mb.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	mb.pressed.connect(func(): main.menu.show_pause())
 	top.add_child(mb)
-
-	_add_defence_panel(col)
-	_add_goal_panel(col)
+	_add_wave_box(col)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	col.add_child(row)
+	_add_keep_box(row)
+	_add_clan_box(row)
+	_add_goal_box(row)
 
 	var mid := Control.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -334,53 +339,139 @@ func _add_build_row(col: VBoxContainer) -> void:
 	back.pressed.connect(main.set_mode.bind("build"))
 
 
-## State of the keep and the next wave, below the status box.
-func _add_defence_panel(col: VBoxContainer) -> void:
-	var p := PanelContainer.new()
-	p.size_flags_horizontal = Control.SIZE_SHRINK_END
-	col.add_child(p)
+func _picture(name: String, size: float) -> TextureRect:
+	var p := TextureRect.new()
+	p.texture = icon(name)
+	p.custom_minimum_size = Vector2(size, size)
+	p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## Adds a chip with a picture. Returns the row in it, for what stands beside the picture.
+func _chip(fold: Fold, pic: String) -> HBoxContainer:
+	fold.chip.add_theme_stylebox_override("panel", chip_board)
 	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	fold.chip.add_child(row)
+	if pic != "":
+		row.add_child(_picture(pic, 30))
+	return row
+
+
+## Goods: only pictures and numbers, with their names when it is open.
+func _add_goods_box(row: Container) -> void:
+	goods_box = Fold.new("goods", over)
+	row.add_child(goods_box)
+	var line := GridContainer.new()
+	line.columns = CHIP_COLUMNS
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("h_separation", 14)
+	line.add_theme_constant_override("v_separation", 0)
+	goods_box.chip.add_theme_stylebox_override("panel", chip_board)
+	goods_box.chip.add_child(line)
+	var grid := GridContainer.new()
+	grid.columns = RES_COLUMNS
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 2)
+	goods_box.full.add_child(grid)
+	for k in RES_ORDER:
+		for whole in [false, true]:
+			var pair := HBoxContainer.new()
+			pair.mouse_filter = Control.MOUSE_FILTER_PASS if whole else Control.MOUSE_FILTER_IGNORE
+			pair.visible = false
+			pair.add_theme_constant_override("separation", 4)
+			pair.add_child(_picture(k, 30 if whole else 28))
+			var l := Label.new()
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pair.add_child(l)
+			(grid if whole else line).add_child(pair)
+			(res_labels if whole else chip_labels)[k] = l
+
+
+## The next wave: only the time until it comes, or how many elves are left.
+func _add_wave_box(col: Container) -> void:
+	wave_box = Fold.new("wave", over)
+	col.add_child(wave_box)
+	wave_chip = Label.new()
+	wave_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chip(wave_box, "horn").add_child(wave_chip)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_theme_constant_override("separation", 12)
-	p.add_child(row)
-	var heart := TextureRect.new()
-	heart.texture = icon("heart")
-	heart.custom_minimum_size = Vector2(30, 30)
-	heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(heart)
-	hp_label = Label.new()
-	hp_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.add_child(hp_label)
-	repair_btn = _build_button(row, "Repair\n10 stone")
-	repair_btn.tooltip_text = "A dwarf repairs %d points of the keep." % Building.REPAIR_HP
-	repair_btn.pressed.connect(main.order_repair)
-	row.add_child(VSeparator.new())
+	wave_box.full.add_child(row)
 	wave_label = Label.new()
 	wave_label.custom_minimum_size.x = 210
-	wave_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	wave_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(wave_label)
 	horn_btn = _build_button(row, "")
 	horn_btn.icon = icon("horn")
+	horn_btn.custom_minimum_size = Vector2(140, 52)
 	horn_btn.pressed.connect(main.horn_or_look)
-	for b: Button in [repair_btn, horn_btn]:
-		b.custom_minimum_size = Vector2(100, 52)
 
 
-## What the next stage of the keep needs.
-func _add_goal_panel(col: VBoxContainer) -> void:
-	goal_panel = PanelContainer.new()
-	goal_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
-	goal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	col.add_child(goal_panel)
+## Health of the keep. The chip shows a bar once it is damaged.
+func _add_keep_box(line: Container) -> void:
+	keep_box = Fold.new("keep", over)
+	line.add_child(keep_box)
+	hp_bar = Control.new()
+	hp_bar.custom_minimum_size = Vector2(70, 14)
+	hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_bar.draw.connect(func():
+		hp_bar.draw_rect(Rect2(Vector2.ZERO, hp_bar.size), INK)
+		hp_bar.draw_rect(Rect2(2, 2, (hp_bar.size.x - 4.0) * clampf(main.raid.keep_hp / main.raid.max_hp(), 0.0, 1.0), hp_bar.size.y - 4.0), Color(0.88, 0.28, 0.2)))
+	_chip(keep_box, "heart").add_child(hp_bar)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_theme_constant_override("separation", 12)
+	keep_box.full.add_child(row)
+	row.add_child(_picture("heart", 30))
+	hp_label = Label.new()
+	hp_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(hp_label)
+	repair_btn = _build_button(row, "Repair\n10 stone")
+	repair_btn.tooltip_text = "A dwarf repairs %d points of the keep." % Building.REPAIR_HP
+	repair_btn.custom_minimum_size = Vector2(100, 52)
+	repair_btn.pressed.connect(main.order_repair)
+
+
+## What the dwarves do. The chip warns when they lack something.
+func _add_clan_box(line: Container) -> void:
+	clan_box = Fold.new("clan", over)
+	line.add_child(clan_box)
+	alert = _picture("alert", 26)
+	alert.visible = false
+	_chip(clan_box, "dwarf").add_child(alert)
+	status = Label.new()
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clan_box.full.add_child(status)
+
+
+## What the next stage of the keep needs. The chip counts what is there, and glows when it can be built.
+func _add_goal_box(line: Container) -> void:
+	goal_panel = Fold.new("goal", over)
+	line.add_child(goal_panel)
+	goal_chip = Label.new()
+	goal_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chip(goal_panel, "goal").add_child(goal_chip)
 	var box := HBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 12)
-	goal_panel.add_child(box)
+	goal_panel.full.add_child(box)
 	var text := VBoxContainer.new()
+	text.mouse_filter = Control.MOUSE_FILTER_PASS
 	text.add_theme_constant_override("separation", 2)
 	box.add_child(text)
+	goal_text = text
 	goal_title = Label.new()
 	text.add_child(goal_title)
 	goal_row = HBoxContainer.new()
+	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	goal_row.add_theme_constant_override("separation", 10)
 	text.add_child(goal_row)
 	goal_btn = _build_button(box, "Build it")
@@ -394,25 +485,24 @@ func _refresh_goal() -> void:
 	goal_panel.visible = (level < Building.KEEP.size() or main.raid.last_stand == 1) and not build_row.visible
 	goal_row.visible = level < Building.KEEP.size() and not (site and site.type == "keep")
 	goal_btn.visible = goal_row.visible and main.can_order_keep()
+	goal_panel.glow(goal_btn.visible, glow_board, chip_board)
 	if level >= Building.KEEP.size():
 		goal_title.text = "Goal %d of %d: Beat the last assault" % [level, level]
+		goal_text.tooltip_text = ""
+		goal_chip.text = ""
 		return
 	var next: Dictionary = Building.KEEP[level]
 	goal_title.text = "Goal %d of %d: %s%s" % [level, Building.KEEP.size(), next["name"], "" if goal_row.visible else ", under construction"]
-	goal_panel.tooltip_text = "%d more storage per resource, %d more beds, more humans in the keep.\n%s" % [main.KEEP_CAP, main.KEEP_BEDS, next["draws"]]
+	goal_text.tooltip_text = "%d more storage per resource, %d more beds, more humans in the keep.\n%s" % [main.KEEP_CAP, main.KEEP_BEDS, next["draws"]]
 	if goal_level != level:
 		goal_level = level
 		goal_labels.clear()
 		for c in goal_row.get_children():
 			c.queue_free()
 		for k: String in next["cost"].keys() + ["wave"]:
-			var ic := TextureRect.new()
-			ic.texture = icon("horn" if k == "wave" else k)
-			ic.custom_minimum_size = Vector2(24, 24)
-			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			var ic := _picture("horn" if k == "wave" else k, 24)
 			var pair := HBoxContainer.new()
+			pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pair.add_theme_constant_override("separation", 3)
 			pair.add_child(ic)
 			var l := Label.new()
@@ -420,11 +510,18 @@ func _refresh_goal() -> void:
 			pair.add_child(l)
 			goal_row.add_child(pair)
 			goal_labels[k] = l
+	var done := 0
 	for k: String in goal_labels:
 		var need: int = next["wave"] if k == "wave" else next["cost"][k]
 		var have: int = main.raid.beaten() if k == "wave" else main.res[k]
+		done += int(have >= need)
 		goal_labels[k].text = ("Beat wave %d" % need) if k == "wave" else "%s/%s" % [Num.short(mini(have, need)), Num.short(need)]
 		goal_labels[k].add_theme_color_override("font_color", BuildTree.GOOD if have >= need else INK)
+	goal_chip.text = "%d/%d" % [done, goal_labels.size()] if goal_row.visible else ""
+
+
+static func good_elves(n: int) -> String:
+	return "%d %s left" % [n, "elf" if n == 1 else "elves"]
 
 
 func _refresh_defence() -> void:
@@ -432,6 +529,10 @@ func _refresh_defence() -> void:
 	hp_label.text = "Keep %s/%s" % [Num.short(ceilf(raid.keep_hp)), Num.short(raid.max_hp())]
 	hp_label.tooltip_text = "Humans live in the keep: %d archers and %d guards.\nThey fight elves who come close. Each expansion brings more." % [raid.archer_count(), raid.guard_count()]
 	repair_btn.visible = raid.keep_hp < raid.max_hp()
+	hp_bar.visible = repair_btn.visible
+	hp_bar.queue_redraw()
+	wave_chip.text = "%d:%02d" % [int(raid.timer) / 60, int(raid.timer) % 60] if raid.calm() else good_elves(raid.elves.size() + raid.queue.size())
+	wave_chip.add_theme_color_override("font_color", FULL if not raid.calm() or raid.timer < SOON else INK)
 	repair_btn.disabled = not main.can_repair()
 	repair_btn.price("Repair", Building.TYPES["repair"]["cost"], main.res)
 	if raid.calm():
@@ -450,7 +551,7 @@ func _refresh_defence() -> void:
 		horn_btn.text = "Call them\n+%s gold" % Num.short(raid.horn_gold())
 		horn_btn.tooltip_text = "Sounds the horn: the next wave comes now. The sooner, the more gold.\nEvery wave the horn pays better."
 	else:
-		wave_label.text = "%s\nWave %d, %d elves left" % [Raid.THEMES[raid.theme]["name"], raid.wave, raid.elves.size() + raid.queue.size()]
+		wave_label.text = "%s\nWave %d, %s" % [Raid.THEMES[raid.theme]["name"], raid.wave, good_elves(raid.elves.size() + raid.queue.size())]
 		wave_label.tooltip_text = Raid.THEMES[raid.theme]["hint"]
 		horn_btn.text = "Show\nthe elves"
 		horn_btn.tooltip_text = "Moves the view to the first elf."
@@ -667,10 +768,15 @@ func show_speed(s: float) -> void:
 			e[1].button_pressed = true
 
 
-func refresh(res: Dictionary, st: String, inf: String) -> void:
+## `warn` puts a red mark on the chip of the dwarves.
+func refresh(res: Dictionary, st: String, inf: String, warn := false) -> void:
+	alert.visible = warn
 	for k in res_labels:
 		res_labels[k].text = "%s %s" % [RES_LABEL[k], Num.short(res[k])]
-		res_labels[k].add_theme_color_override("font_color", FULL if res[k] >= main.cap() else INK)
+		chip_labels[k].text = Num.short(res[k])
+		for l: Label in [res_labels[k], chip_labels[k]]:
+			l.add_theme_color_override("font_color", FULL if res[k] >= main.cap() else INK)
+			l.get_parent().visible = main.goods_met.has(k)
 		res_labels[k].get_parent().tooltip_text = "%s of %s. Storages raise the limit.%s" % [Num.short(res[k]), Num.short(main.cap()), RES_TIP.get(k, "")]
 	status.text = st
 	info.text = flash_text if Time.get_ticks_msec() < flash_t else inf

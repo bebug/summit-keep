@@ -119,7 +119,7 @@ func _point_to(at: Vector2) -> void:
 		return
 	var px: float = 1.0 / main.cam.zoom.x
 	# clear of the boxes at the top and at the bottom
-	var free := view.grow_individual(-60.0 * px, -330.0 * px, -60.0 * px, -170.0 * px)
+	var free := view.grow_individual(-60.0 * px, -230.0 * px, -60.0 * px, -170.0 * px)
 	var from := at.clamp(free.position, free.end)
 	var dir := (at - from).normalized()
 	var tip := from + dir * (46.0 + 4.0 * sin(t * 4.0)) * px

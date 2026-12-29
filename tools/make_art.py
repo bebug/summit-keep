@@ -1675,6 +1675,32 @@ def u_cancel(rng):
     return s.finish(rng, 0.6, rough=0.15)
 
 
+def u_dwarf(rng):
+    s = icon()
+    s.add(s.poly([(-6.0, -0.6), (6.0, -0.6), (4.6, 4.2), (1.6, 7.0), (-1.6, 7.0), (-4.6, 4.2)]) - 0.4, rgb("c8662c"), bevel=1.8)
+    s.add(s.box(-4.4, -2.0, 8.8, 3.4, 1.2), rgb("e8b48c"), bevel=1.0, shadow=0.4)
+    s.add(np.maximum(s.circle(0, -1.8, 5.8), s.box(-8, -8, 16, 6.4)), STEEL, bevel=2.0, shadow=0.6)
+    s.add(s.box(-7.0, -2.6, 14.0, 1.7, 0.8), GOLD, bevel=0.8, shadow=0.5)
+    s.add(s.circle(0, 1.3, 1.8), rgb("e09c78"), bevel=1.3, shadow=0.5)
+    return s.finish(rng, 0.6, rough=0.12)
+
+
+def u_goal(rng):
+    s = icon()
+    s.add(s.poly([(-3.6, -6.6), (6.8, -5.0), (4.0, -2.0), (6.8, 1.2), (-3.6, 1.6)]) - 0.3, rgb("c43a30"), bevel=1.6, shadow=0.7)
+    s.add(s.line(-4.4, -6.2, -4.4, 6.6, 0.9), WOOD, bevel=0.8, shadow=0.5)
+    s.add(s.circle(-4.4, -6.6, 1.3), GOLD, bevel=1.0)
+    return s.finish(rng, 0.6, rough=0.12)
+
+
+def u_alert(rng):
+    s = icon()
+    s.add(s.circle(0, 0, 6.6), rgb("c8342a"), bevel=1.8)
+    s.add(s.line(0, -3.6, 0, 0.6, 1.2, 0.9), rgb("fff0d0"), bevel=0.6, shadow=0.3)
+    s.add(s.circle(0, 3.6, 1.2), rgb("fff0d0"), bevel=0.6, shadow=0.3)
+    return s.finish(rng, 0.6, rough=0.1)
+
+
 def arrows(rng, n, w, h):
     """n arrowheads in a row, for the speed of the game."""
     s = icon()

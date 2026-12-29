@@ -60,7 +60,7 @@ Each mission caps the tech level.
 - Fog of war reveals around dug cells.
 - Dwarves climb only on ladders and cross pits only on planks. They build both on the way, free of charge, and prefer existing ones.
 - Lamps go up every few cells while digging and light the tunnel around them.
-- HUD: resources, cell info, dig/cancel tools, game speed.
+- HUD: resources, cell info, dig/cancel tools, game speed. The top left shows only pictures and numbers; the chips for goods, wave, keep, dwarves and goal open into boxes under the mouse (`src/fold.gd`), and a click pins a box open. Goods appear once they have been in store or a building handles them.
 
 ### What M2 contains
 - Seven basic buildings. Each needs a dug chamber with a floor of rock or wood and costs stone, paid when placed. A dwarf then builds it.
@@ -86,7 +86,7 @@ Each mission caps the tech level.
 - **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It never runs out and gives 2 coal, iron ore, copper ore or sulphur, or 1 gold, crystal or wolfram ore, every 10 seconds. Better picks make the miner faster.
 - **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
 - **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered.
-- **Keep.** Three expansions, the goals of a game. Each adds 30 storage per resource and 2 beds, and draws new kinds of elves. The panel under the wave shows what is missing.
+- **Keep.** Three expansions, the goals of a game. Each adds 30 storage per resource and 2 beds, and draws new kinds of elves. The box behind the flag shows what is missing.
 
 | Stage | Cost | Wave to beat first |
 |---|---|---|
@@ -264,6 +264,7 @@ src/storm_view.gd      Dark sky, rain and lightning
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
+src/fold.gd            Chip that opens into a box under the mouse
 src/build_tree.gd      Build menu: buildings as a tree of suppliers and consumers
 src/menu.gd            Start, pause, victory and defeat menu
 src/save_game.gd       Reads and writes saved games
