@@ -77,7 +77,7 @@ var frame := 0
 var shot_done := false
 var clock := 0.0
 
-const SKY_PICTURES := {"sky_tex": "sky", "cloud_tex": "clouds", "far_tex": "ridge_far", "mid_tex": "ridge_mid", "near_tex": "ridge_near"}
+const SKY_PICTURES := {"stroke_tex": "strokes", "sky_tex": "sky", "cloud_tex": "clouds", "far_tex": "ridge_far", "mid_tex": "ridge_mid", "near_tex": "ridge_near"}
 
 
 func _ready() -> void:

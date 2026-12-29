@@ -2,6 +2,9 @@ shader_type canvas_item;
 // Painted sky, clouds and three ridges with parallax. Screen-space ColorRect.
 // Every picture repeats sideways and is anchored to the height of the mountain.
 
+const float STROKES = 420.0;  // size of the tile, in world units
+const float STRONG = 0.9;
+
 uniform vec2 cam = vec2(0.0);
 uniform float zoom = 1.0;
 uniform float storm = 0.0;  // 1 = thunderstorm: dark clouds
@@ -9,6 +12,7 @@ uniform float flash = 0.0;  // light of a stroke of lightning
 uniform float snow = 0.0;  // 1 = snowfall: dull light, white ridges
 uniform vec2 screen = vec2(1920.0, 1080.0);
 uniform sampler2D sky_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D stroke_tex : filter_linear_mipmap, repeat_enable;  // fine strokes, grey in the middle
 uniform sampler2D cloud_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D far_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D mid_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -34,10 +38,19 @@ vec4 soft(sampler2D tx, vec2 uv) {
 		mix(textureLod(tx, vec2(hi.x, lo.y), 0.0), textureLod(tx, lo, 0.0), g.x), g.y);
 }
 
+// Light and dark of the brush at this place of a layer, in world units. Two directions take turns, so that the tile does not show.
+float brush(vec2 p) {
+	float a = texture(stroke_tex, p / STROKES).r;
+	float b = texture(stroke_tex, vec2(p.y, -p.x) / (STROKES * 1.23) + 0.37).r;
+	float turn = sin(p.x * 0.0061 + 1.7 * sin(p.y * 0.0047)) + sin(p.y * 0.0083 - p.x * 0.0029);
+	return 1.0 + (mix(a, b, smoothstep(-0.35, 0.35, turn)) - 0.5) * STRONG * mix(0.3, 1.0, smoothstep(0.8, 3.2, zoom));  // from afar they would look like wool
+}
+
 // par: how much of the camera movement the layer follows. top, size: in world units.
 vec4 layer(sampler2D tx, vec2 off, float par, float drift, float top, vec2 size) {
 	vec2 uv = vec2((cam.x * par + off.x + drift) / size.x, (cam.y + off.y - top) / size.y);
 	vec4 c = soft(tx, vec2(uv.x, clamp(uv.y, 0.004, 0.99)));
+	c.rgb *= brush(uv * size);
 	return uv.y < 0.0 ? vec4(0.0) : c;
 }
 
@@ -52,6 +65,7 @@ void fragment() {
 	// mirrored above the top edge of the picture
 	float hy = clamp(abs(cam.y + off.y) / 2240.0, 0.004, 0.996);
 	vec3 col = soft(sky_tex, vec2((cam.x * 0.08 + off.x) / 2400.0, hy)).rgb;
+	col *= brush(vec2(cam.x * 0.08 + off.x, cam.y + off.y));
 	// sun
 	float sd = length(vec2(cam.x * 0.92 + off.x, cam.y + off.y) - vec2(3300.0, 330.0));
 	col += vec3(1.0, 0.72, 0.38) * 0.42 * exp(-sd / 420.0);

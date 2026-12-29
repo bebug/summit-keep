@@ -283,7 +283,7 @@ shaders/snow.gdshader  Falling snow in front of the open sky
 shaders/rain.gdshader  Rain in front of the open sky
 shaders/fir.gdshader   Fir trees: wind, snow, storm light
 shaders/rock.gdshaderinc Outline and noise shared by rock and water
-shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
+shaders/sky.gdshader      Painted sky, clouds and ridges with parallax, fine strokes from a tile
 shaders/paper.gdshader    Varnish and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)
 tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py, trees.py, model.py, traps.py, halls.py, workshops.py, homes.py, castle.py, goods.py, hats.py, props.py
