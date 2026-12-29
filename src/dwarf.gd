@@ -769,11 +769,15 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if home == null or home.type == "mine":
 		Art.put_glow(self, at * Vector2(hat[0] + 4.0, hat[1] - 6.0), 9.0, Color(1.0, 0.86, 0.45, 0.35))
+
+
+## Speech bubble over the head, drawn by the layer in front of everything.
+func draw_mark(on: CanvasItem) -> void:
 	if freezing():
-		Art.put(self, "bubble", Vector2(2, -21))
-		draw_texture_rect(Hud.icon("meals"), Rect2(-2.6, -35.8, 9.2, 9.2), false)
+		Art.put(on, "bubble", position + Vector2(2, -21))
+		on.draw_texture_rect(Hud.icon("meals"), Rect2(position + Vector2(-2.6, -35.8), Vector2(9.2, 9.2)), false)
 	elif fare == 0:
-		Art.put(self, "hungry", Vector2(2, -21))
+		Art.put(on, "hungry", position + Vector2(2, -21))
 
 
 func to_save() -> Dictionary:

@@ -1675,6 +1675,36 @@ def u_cancel(rng):
     return s.finish(rng, 0.6, rough=0.15)
 
 
+def arrows(rng, n, w, h):
+    """n arrowheads in a row, for the speed of the game."""
+    s = icon()
+    step = w * 0.78
+    x = -((n - 1) * step + w) / 2
+    for k in reversed(range(n)):
+        a = x + k * step
+        s.add(s.poly([(a, -h), (a + w, 0), (a, h)]) - 0.4, rgb("5f9a3c"), bevel=1.5, shadow=0.7)
+    return s.finish(rng, 0.6, rough=0.12)
+
+
+def u_pause(rng):
+    s = icon()
+    for x in (-5.2, 1.2):
+        s.add(s.box(x, -5.8, 4.0, 11.6, 0.9), rgb("4f7fa8"), bevel=1.4, shadow=0.7)
+    return s.finish(rng, 0.6, rough=0.12)
+
+
+def u_play(rng):
+    return arrows(rng, 1, 10.4, 6.4)
+
+
+def u_fast(rng):
+    return arrows(rng, 2, 8.0, 5.8)
+
+
+def u_fastest(rng):
+    return arrows(rng, 3, 6.2, 5.2)
+
+
 def u_menu(rng):
     s = icon()
     for y in (-4.6, 0, 4.6):

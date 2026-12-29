@@ -35,6 +35,7 @@ var flash_t := 0.0
 var flash_text := ""
 var res_labels := {}
 var info: Label
+const INFO_SIZE := Vector2(540, 104)  ## room for four lines
 var status: Label
 var tool_btns := {}
 var speed_btns := []
@@ -191,16 +192,21 @@ func setup(m: Node) -> void:
 	bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(bot)
 	var ip := PanelContainer.new()
-	ip.custom_minimum_size = Vector2(380, 0)
 	bot.add_child(ip)
 	info = Label.new()
 	info.text = ""
+	# always the same size, so that nothing beside or above it moves with the text
+	info.custom_minimum_size = INFO_SIZE
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 18)
 	ip.add_child(info)
 	var sp2 := Control.new()
 	sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bot.add_child(sp2)
 	var tp := PanelContainer.new()
+	tp.size_flags_vertical = Control.SIZE_SHRINK_END
 	bot.add_child(tp)
 	var th2 := HBoxContainer.new()
 	th2.add_theme_constant_override("separation", 8)
@@ -221,12 +227,14 @@ func setup(m: Node) -> void:
 	var sep := VSeparator.new()
 	th2.add_child(sep)
 	var sgrp := ButtonGroup.new()
-	for s in [[0.0, "||"], [1.0, ">"], [2.0, ">>"], [4.0, ">>>"]]:
+	for s in [[0.0, "pause", "Pause  [Space]"], [1.0, "play", "Normal speed  [1]"], [2.0, "fast", "Double speed  [2]"], [4.0, "fastest", "Four times the speed  [3]"]]:
 		var b := Button.new()
-		b.text = s[1]
+		b.icon = icon(s[1])
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = s[2]
 		b.toggle_mode = true
 		b.button_group = sgrp
-		b.custom_minimum_size = Vector2(52, 52)
+		b.custom_minimum_size = Vector2(62, 52)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(main.set_speed.bind(s[0]))
 		th2.add_child(b)

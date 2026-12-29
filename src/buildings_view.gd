@@ -13,12 +13,13 @@ var main: Node
 var world: World
 var ghost := false
 var t := 0.0
-var signs: Node2D  ## marks for the player, not dimmed by the darkness
+var signs: Node2D  ## marks for the player, in front of everything and not dimmed by the darkness
 
 
 func _ready() -> void:
 	if not ghost:
 		signs = Node2D.new()
+		signs.z_index = 10
 		signs.draw.connect(_draw_signs)
 		add_child(signs)
 
@@ -55,6 +56,8 @@ func _draw() -> void:
 
 func _draw_signs() -> void:
 	for b: Building in world.buildings:
+		_bars(b)
+	for b: Building in world.buildings:
 		var px := Rect2(Vector2(b.rect.position) * World.CELL, Vector2(b.rect.size) * World.CELL)
 		if b == main.selected:
 			signs.draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
@@ -66,7 +69,8 @@ func _draw_signs() -> void:
 			var tip := Vector2(px.get_center().x, px.position.y - 1.0 + sin(t * 3.0) * 1.2)
 			Art.put(signs, "bubble", tip, Color.WHITE, 1.25)
 			signs.draw_texture_rect(Hud.icon(gone), Rect2(tip + Vector2(-5.8, -18.3), Vector2(11.6, 11.6)), false)
-
+	for d: Dwarf in main.dwarves:
+		d.draw_mark(signs)
 
 	# scrolls mark the halls where plans hang
 	for k in world.pockets.size():
@@ -89,6 +93,23 @@ func _draw_signs() -> void:
 		if b.dealt >= 0.5:
 			var s := Num.short(b.dealt)
 			Art.put_text(signs, top + Vector2(-font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x * 0.5, 7.0), s, Color(1.0, 0.70, 0.50), 10)
+
+
+## Work done on a site, or ammunition left in a trap.
+func _bars(b: Building) -> void:
+	var o := Vector2(b.rect.position.x + b.rect.size.x * 0.5, b.rect.end.y) * World.CELL
+	if not b.built:
+		var w := b.rect.size.x * World.CELL - 8.0
+		var top := o + Vector2(-w * 0.5, 5.0 - b.rect.size.y * World.CELL - 6.0)
+		signs.draw_rect(Rect2(top, Vector2(w, 3.5)), INK)
+		signs.draw_rect(Rect2(top + Vector2(0.8, 0.8), Vector2((w - 1.6) * clampf(b.progress / b.work_need(), 0.0, 1.0), 1.9)), Color(1.0, 0.78, 0.3))
+	elif b.type == "trapdoor":
+		Art.put_dot(signs, o + Vector2(0, 3.2), 2.6, INK)
+		Art.put_dot(signs, o + Vector2(0, 3.2), 1.8, Color(0.45, 0.85, 0.35) if b.ammo > 0 else Color(0.95, 0.3, 0.2))
+	elif Building.DEFENCE.has(b.type):
+		var full: float = minf(float(b.ammo) / b.ammo_cap(), 1.0)
+		signs.draw_rect(Rect2(o + Vector2(-13, 1.5), Vector2(26, 3)), INK)
+		signs.draw_rect(Rect2(o + Vector2(-12.4, 2.1), Vector2(24.8 * full, 1.8)), Color(1.0, 0.78, 0.3) if full > 0.2 else Color(0.95, 0.3, 0.2))
 
 
 ## A small scroll with an arrow at the edge of the screen, if the hall lies outside.
@@ -202,17 +223,9 @@ func _life(type: String, b: Building) -> void:
 				var size: float = g[1] * clampf(f * 1.2 - g[2], 0.2, 1.0)
 				Art.put_glow(self, Vector2(g[0], -28.0 * size), 16.0 * size, Color(1.0, 0.7, 0.4, 0.16))
 				Art.put(self, "giant", Vector2(g[0], -3.0), Color.WHITE, size)
-		"trapdoor":
-			if b:
-				Art.put_dot(self, Vector2(0, 3.2), 2.6, INK)
-				Art.put_dot(self, Vector2(0, 3.2), 1.8, Color(0.45, 0.85, 0.35) if b.ammo > 0 else Color(0.95, 0.3, 0.2))
-		"rockfall", "thrower", "roller", "spout", "steam", "blast", "prism":
-			if type == "prism" and (b == null or b.ammo > 0 or b.reload > 0.0):
+		"prism":
+			if (b == null or b.ammo > 0 or b.reload > 0.0):
 				Art.put_glow(self, Vector2(0.4, -18.4), 20.0 + 3.0 * sin(t * 2.0), Color(0.4, 0.95, 1.0, 0.7 if b and b.beam_at else 0.3))
-			if b:
-				var full: float = minf(float(b.ammo) / b.ammo_cap(), 1.0)
-				draw_rect(Rect2(-13, 1.5, 26, 3), INK)
-				draw_rect(Rect2(-12.4, 2.1, 24.8 * full, 1.8), Color(1.0, 0.78, 0.3) if full > 0.2 else Color(0.95, 0.3, 0.2))
 		"pitch":
 			if b and b.stock > 0:
 				Art.put_glow(self, Vector2(-4, -3), 24.0, Color(1.0, 0.5, 0.18, 0.5))
@@ -264,6 +277,3 @@ func _site(r: Rect2i, f: float, rock: Color) -> void:
 	Art.put(self, "frame_room", Vector2.ZERO, rock)
 	draw_set_transform(o, 0.0, Vector2(wide, 1.0))
 	Art.put(self, "rubble", Vector2.ZERO, rock)
-	draw_set_transform(o)
-	draw_rect(Rect2(-w * 0.5, -h - 6.0, w, 3.5), INK)
-	draw_rect(Rect2(-w * 0.5 + 0.8, -h - 5.2, (w - 1.6) * clampf(f, 0.0, 1.0), 1.9), Color(1.0, 0.78, 0.3))

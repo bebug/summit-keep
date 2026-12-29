@@ -9,6 +9,14 @@ var chips: Array = []
 var pops: Array = []
 var hits: Array = []  ## damage numbers, small and short
 var t := 0.0
+var texts: Node2D
+
+
+func _ready() -> void:
+	texts = Node2D.new()
+	texts.z_index = 11
+	texts.draw.connect(_draw_texts)
+	add_child(texts)
 
 
 func _process(dt: float) -> void:
@@ -27,6 +35,7 @@ func _process(dt: float) -> void:
 		p["l"] = p["l"] - dt
 	hits = hits.filter(func(p): return p.l > 0.0)
 	queue_redraw()
+	texts.queue_redraw()
 
 
 func add_chips(pos: Vector2, rock: int, n: int) -> void:
@@ -70,14 +79,6 @@ func _draw_keep() -> void:
 	var px := ktex.get_size() / kr.size
 	draw_texture_rect_region(ktex, Rect2(at + strip.position, strip.size), Rect2((strip.position - kr.position) * px, strip.size * px))
 	main.raid.draw_guards(self)
-	var hp: float = main.raid.keep_hp / main.raid.max_hp()
-	if hp < 1.0:
-		draw_rect(Rect2(at + Vector2(-34, 18), Vector2(60, 5)), Color(0.16, 0.10, 0.12))
-		draw_rect(Rect2(at + Vector2(-33, 19), Vector2(58 * hp, 3)), Color(0.9, 0.32, 0.25))
-	if world.keep_site:
-		var f := world.keep_site.progress / world.keep_site.work_need()
-		draw_rect(Rect2(at + Vector2(-34, 12), Vector2(60, 5)), Color(0.16, 0.10, 0.12))
-		draw_rect(Rect2(at + Vector2(-33, 13), Vector2(58 * clampf(f, 0.0, 1.0), 3)), Color(1.0, 0.78, 0.3))
 	for w: Vector2 in [Vector2(-24, -51), Vector2(8, -51), Vector2(-8, -71), Vector2(31, -41)]:
 		Art.put_glow(self, at + w, 15.0, Color(1.0, 0.75, 0.35, 0.22 + 0.06 * sin(t * 2.3 + w.x)))
 
@@ -105,9 +106,24 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2(h) * cs, Vector2(cs, cs)), Color(1, 1, 1, 0.55), false, 1.5)
 	for c in chips:
 		draw_rect(Rect2(c.p, Vector2(c.s, c.s)), c.c)
+
+
+## Bars and numbers, in front of everything else in the mountain.
+func _draw_texts() -> void:
+	if world == null:
+		return
+	var at := Vector2((world.peak_x + 0.5) * World.CELL, world.floor_row[world.peak_x] * World.CELL)
+	var hp: float = main.raid.keep_hp / main.raid.max_hp()
+	if hp < 1.0:
+		texts.draw_rect(Rect2(at + Vector2(-34, 18), Vector2(60, 5)), Color(0.16, 0.10, 0.12))
+		texts.draw_rect(Rect2(at + Vector2(-33, 19), Vector2(58 * hp, 3)), Color(0.9, 0.32, 0.25))
+	if world.keep_site:
+		var f := world.keep_site.progress / world.keep_site.work_need()
+		texts.draw_rect(Rect2(at + Vector2(-34, 12), Vector2(60, 5)), Color(0.16, 0.10, 0.12))
+		texts.draw_rect(Rect2(at + Vector2(-33, 13), Vector2(58 * clampf(f, 0.0, 1.0), 3)), Color(1.0, 0.78, 0.3))
 	for p in hits:
 		var a := clampf(p.l * 2.5, 0.0, 1.0)
-		Art.put_text(self, p.p, p.t, Color(1.0, 0.86, 0.45, a), 10)
+		Art.put_text(texts, p.p, p.t, Color(1.0, 0.86, 0.45, a), 10)
 	for p in pops:
 		var a := clampf(p.l, 0.0, 1.0)
-		Art.put_text(self, p.p, p.t, Color(p.c, a), 12)
+		Art.put_text(texts, p.p, p.t, Color(p.c, a), 12)
