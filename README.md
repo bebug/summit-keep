@@ -214,7 +214,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - `python tools/make_art.py [--force] [name ...]` paints everything. Buildings, traps, goods and figures are cast (`tools/cast.py`): all shapes melt into one relief, which gets its light and its brush strokes as a whole.
 - Rooms (`tools/rooms.py`) reach a little behind the stones of their arch, and the arch throws its shadow into them. That keeps hearths and shelves behind the frame.
 - Figures (`tools/figures.py`) are whole painted bodies, one picture per step. Dwarves have layers for coat, beard, apron and hands, cut out of the same painting and tinted by the game; hat and tool are separate, `art/sprites/dwarf/marks.json` says where they sit. Elves and humans are finished pictures with clothes and weapon.
-- The workshops (`tools/halls.py`, `tools/workshops.py`) are built and painted like the traps. Each has one big thing in a strong colour of its own, such as the green casks of the brewery or the purple pitch, so that they can be told apart from afar. The game adds flames, smoke and steam, so hearth, stove and pot have to stay where they are.
+- The buildings (`tools/halls.py`, `tools/workshops.py`, `tools/homes.py`) and the keep (`tools/castle.py`) are built and painted like the traps. Each has one big thing in a strong colour of its own, such as the green casks of the brewery or the purple pitch, so that they can be told apart from afar. The game adds flames, smoke and steam, so hearth, stove and pot have to stay where they are.
 - Traps, their hatch, opening and shots (`tools/traps.py`) are built from parts in three dimensions: beams, irons, ropes, gears, kettles, rocks. `tools/model.py` works out light, shadow, grain and rust for every pixel and paints the whole with strokes along the grain. `BRIGHT` lifts them off the dark wall of a cave.
 - Fir trees (`tools/trees.py`) grow in three dimensions, trunk, whorls, twigs and needles. The light is worked out for every needle, then each is painted as one stroke, from back to front. A picture holds the tree twice: left green, right under snow. Where they stand follows from the outline of the mountain, so saved games get them too; they are only for the eye and wood still comes from the giant mushrooms.
 - `python tools/ai_sheet.py export` and `import` let a picture AI repaint every picture of the game, see `art/ai/PROMPTS.md`.
@@ -284,7 +284,7 @@ shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax
 shaders/paper.gdshader    Canvas weave and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui)
-tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py, trees.py, model.py, traps.py, halls.py, workshops.py
+tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py, trees.py, model.py, traps.py, halls.py, workshops.py, homes.py, castle.py
 sound/                    All effects
 music/                    Place for the music
 tools/make_sound.py       Makes the effects; needs Python with numpy

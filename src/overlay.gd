@@ -75,9 +75,12 @@ func _draw_keep() -> void:
 	var ktex := Art.tex(pic)
 	var kr: Rect2 = Art.AREA[pic]
 	var top := -104.0 if level < 3 else -100.5
-	var strip := Rect2(kr.position.x, top, kr.size.x, -84.5 - top)
 	var px := ktex.get_size() / kr.size
-	draw_texture_rect_region(ktex, Rect2(at + strip.position, strip.size), Rect2((strip.position - kr.position) * px, strip.size * px))
+	var strips: Array[Rect2] = [Rect2(kr.position.x, -92.0, kr.size.x, 7.5)]
+	for k in 5:  # not what stands behind the gaps
+		strips.append(Rect2(-36.8 + k * 14.22, top, 8.6, -92.0 - top))
+	for strip in strips:
+		draw_texture_rect_region(ktex, Rect2(at + strip.position, strip.size), Rect2((strip.position - kr.position) * px, strip.size * px))
 	main.raid.draw_guards(self)
 	for w: Vector2 in [Vector2(-24, -51), Vector2(8, -51), Vector2(-8, -71), Vector2(31, -41)]:
 		Art.put_glow(self, at + w, 15.0, Color(1.0, 0.75, 0.35, 0.22 + 0.06 * sin(t * 2.3 + w.x)))

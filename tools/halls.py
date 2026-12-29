@@ -95,18 +95,18 @@ def water(p, n, seed):
 
 # --- pieces
 
-def shell(t, cliff=cliff):
+def shell(t, cliff=cliff, columns=8, rows=5, floor=True):
     """Boulders of the mountain at the back, worn flags on the floor."""
-    t.block((0, 15, BACK - 4), (56, 44, 4), cliff, tone=0.35)
-    rows = 5
+    t.block((0, rows * 3, BACK - 4), (columns * 7, rows * 6 + 14, 4), cliff, tone=0.35)
     for j in range(rows):
-        for k in range(8):
-            x = (k - 3.5 + (0.5 if j % 2 else 0)) * 6.6 + t.rng.uniform(-0.9, 0.9)
+        for k in range(columns):
+            x = (k - (columns - 1) / 2 + (0.5 if j % 2 else 0)) * 6.6 + t.rng.uniform(-0.9, 0.9)
             y = 3 + j * 6.0 + t.rng.uniform(-0.7, 0.7)
             t.rock((x, y, BACK - 2.0), t.rng.uniform(3.5, 4.3), cliff, faces=22, rough=0.14, bevel=0.7, tone=t.rng.uniform(0.62, 0.95))
-    for j in range(4):
-        z, x = -1.6 - j * 3.9, -27 + t.rng.uniform(-2, 0)
-        while x < 27:
+    side = columns * 3.4
+    for j in range(4 if floor else 0):
+        z, x = -1.6 - j * 3.9, -side + t.rng.uniform(-2, 0)
+        while x < side:
             w = t.rng.uniform(4.5, 8)
             t.block((x + w / 2, -0.75 + t.rng.uniform(-0.12, 0.12), z), (w - 0.3, 1.5, 3.6), flags, bevel=0.35, tone=t.rng.uniform(0.7, 1.0))
             x += w
@@ -170,10 +170,10 @@ def mushroom(t, at, r, cap):
         t.ball(at + [np.sin(a) * r * 0.62, r * 0.32, np.cos(a) * r * 0.62], r * 0.17, cream, 1.15)
 
 
-def show(t, rng, w=41, h=28):
+def show(t, rng, w=41, h=28, box=ROOM):
     """w, h: clear opening of the arch. 0: nothing is cut off but what lies under the floor."""
-    pic = t.picture(rng, ROOM, 8, 2, YAW, PITCH, 0.72, bright=BRIGHT)
-    s = Cast(56, 40, 28, 36, 8, 1)
+    pic = t.picture(rng, box, 8, 2, YAW, PITCH, 0.72, bright=BRIGHT)
+    s = Cast(box[2], box[3], -box[0], -box[1], 8, 1)
     pic[..., 3] *= np.clip(0.5 - (np.maximum(opening(s, w, h, BEHIND), s.y) if w else s.y) * s.s, 0, 1)
     return pic
 

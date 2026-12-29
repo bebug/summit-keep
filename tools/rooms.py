@@ -1,4 +1,4 @@
-"""Rooms hewn into the rock: back wall, and the arch of stones in front of it. What stands in them comes from halls.py."""
+"""The arch of stones in front of a room. What stands inside comes from halls.py, workshops.py and homes.py."""
 import numpy as np
 
 from cast import Cast, rgb
@@ -10,28 +10,6 @@ BEHIND = 1.7  # rooms reach this far behind the stones of their arch
 def opening(s, w, h, grow=0.0, foot=0.0):
     """The arch as seen from the front. w and h: the clear opening."""
     return s.arch(0, w + 2 * grow, h + grow, foot)
-
-
-def back_wall(s, rng, w, h, col=None, floor=True):
-    """Rough rock and a worn floor. Returns the outline of the room, which ends behind the arch."""
-    base = rgb("4a3238") if col is None else np.asarray(col, F) * 0.85 + rgb("4a3238") * 0.3
-    room = opening(s, w, h, BEHIND)
-    s.put(room, base, r=9, full=-0.7)
-    rows = max(2, round(h / 6.5))
-    for j in range(rows):
-        y = -4.5 - (h - 5) * j / max(rows - 1, 1)
-        n = max(2, round(w / 9.5))
-        for i in range(n + 1):
-            x = (i - n / 2 + (0.5 if j % 2 else 0.0)) * w / n + rng.uniform(-1.2, 1.2)
-            a, b = w / n * rng.uniform(0.44, 0.56), h / rows * rng.uniform(0.46, 0.58)
-            o = rng.uniform(-0.15, 0.15, 8)
-            pts = [(x + np.cos(t) * a * (1 + o[k]), y + rng.uniform(-0.3, 0.3) + np.sin(t) * b * (1 + o[-k])) for k, t in enumerate(np.arange(8) * np.pi / 4)]
-            s.put(np.maximum(s.blob(pts), room), base * rng.uniform(1.04, 1.26) + 0.01, r=3, melt=1.6, lift=-1.5, full=0.5)
-    if floor:
-        m = w / 2 + 2
-        pts = [(-m, 1)] + [(-m + 2 * m * k / 6, -1.6 + rng.uniform(-0.35, 0.35)) for k in range(7)] + [(m, 1)]
-        s.put(np.maximum(s.blob(pts), room), base * 0.5 + rgb("6f5a58") * 0.6, r=2, melt=0.7, lift=1, shadow=1.5)
-    return room
 
 
 def arch_stones(rng, s, w, h):

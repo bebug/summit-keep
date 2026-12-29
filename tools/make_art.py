@@ -12,8 +12,10 @@ from multiprocessing import Pool
 
 import numpy as np
 
+import castle
 import figures
 import halls
+import homes
 import rooms
 import traps
 import trees
@@ -266,14 +268,6 @@ def cast(w, h, ox, oy, scale, wobble=0.3):
     return Cast(w, h, ox, oy, scale, 2, wobble)
 
 
-def building(w=56):
-    return cast(w, 40, w / 2, 36, 8)
-
-
-def niche(s, w, h, col=None):
-    rooms.back_wall(s, np.random.default_rng(int(w * h)), w, h, col)
-
-
 def frame(rng, w, h, sheet=None):
     s = sheet or Cast(56, 40, 28, 36, 8, 2)
     return small(rooms.arch_stones(rng, s, w, h), 2)
@@ -295,103 +289,8 @@ def b_frame_farm(rng):
     return frame(rng, 58, 28, Cast(72, 40, 36, 36, 8, 2))
 
 
-def tall():
-    """Canvas for rooms of 3 x 3 cells."""
-    return cast(56, 56, 28, 52, 8)
-
-
 def b_frame_grove(rng):
     return frame(rng, 41, 44, Cast(56, 56, 28, 52, 8, 2))
-
-
-def b_niche(rng):
-    s = building()
-    niche(s, 41, 28)
-    return s.finish(rng, 1.0, rough=0.2)
-
-
-def crate(s, x, y, w):
-    s.add(s.box(x, y, w, w, 0.5), WOOD, bevel=1.2, shadow=1.2)
-    s.add(s.line(x + 1.3, y + w - 1.3, x + w - 1.3, y + 1.3, 0.75), WOOD * 0.85, bevel=0.7, shadow=0.4)
-    for a, b in [((x + 0.9, y + 0.9), (x + w - 0.9, y + 0.9)), ((x + 0.9, y + w - 0.9), (x + w - 0.9, y + w - 0.9)),
-                 ((x + 0.9, y + 0.9), (x + 0.9, y + w - 0.9)), ((x + w - 0.9, y + 0.9), (x + w - 0.9, y + w - 0.9))]:
-        s.add(s.line(*a, *b, 0.8), WOOD * 1.08, bevel=0.8)
-
-
-def b_storage(rng):
-    s = building()
-    niche(s, 41, 28)
-    s.add(s.box(-19, -15.4, 38, 2.2, 0.5), WOOD_D, bevel=1, shadow=1.5)
-    for x, y, r, c in [(-11.5, -18.3, 3, "c9a86a"), (4, -18, 2.6, "7f9a6c"), (9.6, -17.7, 2.3, "b9654a")]:
-        s.add(s.ellipse(x, y, r, r * 0.98), rgb(c), bevel=2.4, shadow=1)
-        s.add(s.box(x - r * 0.4, y - r - 1.1, r * 0.8, 1.6, 0.4), rgb(c) * 0.7, bevel=0.6)
-    crate(s, -4.5, -22.6, 7.3)
-    crate(s, -17, -9.6, 9.6)
-    crate(s, -6.6, -8.4, 8.4)
-    s.add(s.ellipse(11, -6, 6.4, 6.0), WOOD_D, bevel=3, shadow=1.5)
-    s.add(s.ellipse(11, -6, 4.9, 4.6), WOOD, bevel=2)
-    s.add(np.abs(s.ellipse(11, -6, 5.6, 5.2)) - 0.45, STEEL * 0.8, bevel=0.4)
-    s.add(s.circle(11, -5, 0.9), WOOD_D * 0.6, bevel=0.5)
-    s.tone(s.circle(-6, -30, 20), rgb("ffb45a"), 0.16, 16)
-    return s.finish(rng, 0.8, rough=0.25)
-
-
-def window(s, x, y, r):
-    s.add(s.circle(x, y, r + 1.7), STONE, bevel=1.5)
-    s.add(s.circle(x, y, r), GLOW, bevel=1, amount=0.2)
-    s.tone(s.circle(x - 0.4, y + 0.5, r * 0.4), rgb("fff2b8"), 0.9, r * 0.8)
-    s.add(s.box(x - r, y - 0.4, r * 2, 0.8), WOOD_D, bevel=0.4)
-    s.add(s.box(x - 0.4, y - r, 0.8, r * 2), WOOD_D, bevel=0.4)
-
-
-def b_house(rng):
-    s = building()
-    s.add(s.box(-20.5, -29.3, 41, 5.6, 1.2), STONE, bevel=1.6)
-    for k in range(7):  # runes
-        x = -16 + k * 5.3
-        s.add(s.line(x - 0.9, -25.2, x + 0.7, -28, 0.42), DARK, bevel=0.3, amount=0.3)
-        s.add(s.line(x + 0.7, -28, x + (1.7 if k % 2 else 0.7), -25.2 - (k % 3) * 0.6, 0.42), DARK, bevel=0.3, amount=0.3)
-    s.add(s.arch(0, 13.4, 19.4), DARK, bevel=1, amount=0)
-    door = s.arch(0, 11, 17)
-    s.add(door, WOOD, bevel=1.4)
-    for x in (-3.4, -1.1, 1.2, 3.5):
-        s.add(s.box(x - 0.2, -17, 0.4, 17), WOOD_D * 0.7, bevel=0.3, amount=0.3, clip=door)
-    for y in (-12.5, -4.5):
-        s.add(s.box(-5.5, y, 8.5, 1.3, 0.5), STEEL * 0.75, bevel=0.6, shadow=0.4, clip=door)
-    s.add(s.circle(3.5, -8, 0.95), GOLD, bevel=0.8, shadow=0.4)
-    window(s, -15.5, -12, 3.6)
-    window(s, 15.5, -12, 3.6)
-    for x in (-15.5, 15.5):  # flower box
-        s.add(s.box(x - 4.4, -6.6, 8.8, 2.1, 0.5), WOOD_D, bevel=0.8)
-        for k in range(5):
-            s.add(s.circle(x - 3.3 + k * 1.65, -7.2 - (k % 2) * 0.7, 1.05), rgb(["d8584a", "6f9a4a", "f0c04a"][k % 3]), bevel=0.9)
-    return s.finish(rng, 0.7, rough=0.25)
-
-
-def b_farm(rng):
-    s = building(72)
-    niche(s, 58, 28, rgb("1c2432"))
-    s.tone(s.ellipse(0, -10, 24, 9), rgb("3f8a94"), 0.35, 9)
-    for y, w in ((-1.0, 53), (-14.0, 42)):
-        s.add(s.box(-w / 2, y - 3.6, w, 4.6, 0.9), WOOD_D, bevel=1.3, shadow=1.6)
-        s.add(s.box(-w / 2 + 1, y - 4.5, w - 2, 2.0, 0.9), rgb("4a3028"), bevel=0.9)
-    return s.finish(rng, 0.85, rough=0.25)
-
-
-def b_grove(rng):
-    """Damp cave for giant mushrooms, which the game places. 3 x 3 cells."""
-    s = tall()
-    niche(s, 41, 44, rgb("1c2432"))
-    s.tone(s.ellipse(0, -18, 15, 16), rgb("3f8a94"), 0.35, 10)
-    s.add(s.poly([(-19.5, 0), (19.5, 0), (18, -3.4), (8, -4.6), (-6, -4.0), (-17, -4.8)]), rgb("4a3028"), bevel=1.8)
-    for x, y, r in [(-15, -4.4, 1.3), (-3, -4.2, 1.0), (4.5, -4.8, 1.2), (16, -3.8, 1.4)]:
-        s.add(s.circle(x, y, r), rgb("6f9a4a"), bevel=1)
-    # chopping block with axe
-    s.add(s.box(-3.4, -4.4, 6.8, 4.6, 0.8), WOOD_D * 1.2, bevel=1.2, shadow=1)
-    s.add(s.ellipse(0, -4.4, 3.4, 1.0), rgb("e8cfa0"), bevel=0.7)
-    s.add(s.line(0.6, -5.2, 5.4, -11, 0.5), WOOD, bevel=0.5, shadow=0.5)
-    s.add(s.poly([(-1.2, -4.8), (1.6, -7.2), (2.6, -5.8), (0.4, -3.8)]), STEEL, bevel=0.8)
-    return s.finish(rng, 0.85, rough=0.25)
 
 
 def b_giant(rng):
@@ -457,31 +356,6 @@ def b_plan(rng):
     s = cast(18, 18, 9, 9, 8)
     scroll(s, 1.0)
     return s.finish(rng, 0.45, rough=0.1)
-
-
-def b_mine(rng):
-    """Timber portal with rails and a cart. The back stays open: the vein shows through."""
-    s = building()
-    s.add(s.box(-23, -1.6, 46, 1.6, 0.4), STEEL * 0.7, bevel=0.6)
-    for k in range(9):
-        s.add(s.box(-22 + k * 5.2, -1.0, 2.6, 1.4, 0.3), WOOD_D, bevel=0.5)
-    for x, lean in ((-20, 1.6), (20, -1.6)):
-        s.add(s.line(x, -1.5, x + lean, -27, 2.0), WOOD, bevel=1.7, shadow=1.4)
-        s.add(s.line(x + lean, -18, x + lean * 5.2, -27, 1.1), WOOD_D * 1.2, bevel=0.9, shadow=0.8)
-        for y in (-6, -22):
-            s.add(s.line(x - 2, y, x + 2.4, y - 0.6, 0.7), rgb("d8b87a"), bevel=0.5)
-    s.add(s.box(-24, -30.5, 48, 4.4, 1), WOOD, bevel=1.8, shadow=1.6)
-    for x in (-18.4, 18.4):
-        s.add(s.circle(x, -28.3, 0.9), STEEL, bevel=0.7)
-    # cart
-    for x, r, c in [(7.6, 2.0, 1.0), (10.6, 2.4, 0.9), (13.6, 1.9, 1.05)]:
-        s.add(s.circle(x, -10.2, r), rgb("8a8088") * c, bevel=1.5)
-    s.add(s.poly([(4, -10), (17.4, -10), (15.6, -3), (5.8, -3)]), WOOD_D * 1.25, bevel=1.3, shadow=1.2)
-    s.add(s.box(3.6, -10.6, 14.2, 1.5, 0.5), STEEL * 0.8, bevel=0.7)
-    for x in (7.4, 14):
-        s.add(s.circle(x, -2.6, 1.9), STEEL * 0.62, bevel=1.1, shadow=0.5)
-        s.add(s.circle(x, -2.6, 0.6), GOLD, bevel=0.5)
-    return s.finish(rng, 0.75, rough=0.25)
 
 
 def b_crates(rng):
@@ -576,125 +450,7 @@ def b_smoke(rng):
     return s.finish(rng, 0.7, rough=0.8)
 
 
-# --- keep and tunnel fittings
-
-def keep(rng, level):
-    """The keep and its three expansions, all on the same ground."""
-    s = Cast(108, 136, 54, 128, 8, 1, 0.3)
-
-    def wall(x0, x1, top, slope, seed_col):
-        body = s.poly([(x0 - slope, 0), (x1 + slope, 0), (x1, top), (x0, top)])
-        s.add(body, seed_col, bevel=9, shadow=3)
-        y, row = -1.0, 0
-        while y > top + 1:
-            h = rng.uniform(6.2, 7.6)
-            x = x0 - slope - rng.uniform(0, 8)
-            while x < x1 + slope:
-                w = rng.uniform(8, 14)
-                if rng.random() < 0.62:
-                    s.add(s.box(x + 0.5, y - h + 0.5, w - 1, h - 1, 1.6), seed_col * rng.uniform(0.86, 1.12) * np.array([1 + rng.uniform(-0.04, 0.04), 1, 1 + rng.uniform(-0.06, 0.06)]), bevel=1.5, amount=0.75, clip=body + 0.4, alpha=0.8)
-                x += w
-            y -= h
-            row += 1
-        s.tone(-(s.x - mix(x0, x1, 0.62)) * 1.0, rgb("4a4070"), 0.42, (x1 - x0) * 0.42)
-
-    def crown(x0, x1, top, n):
-        s.add(s.box(x0 - 3, top - 4, x1 - x0 + 6, 5, 1), STONE, bevel=1.8, shadow=2.5)
-        w = (x1 - x0 + 6) / (n * 2 - 1)
-        for k in range(n):
-            s.add(s.box(x0 - 3 + k * 2 * w, top - 11, w, 8, 0.9), STONE * (1.04 - 0.09 * k), bevel=1.9)
-
-    tiles = rgb("b8452f") if level < 4 else rgb("e0a832")
-    shingle = rgb("c4543a") if level < 4 else rgb("f4c04a")
-    if level >= 2:  # second turret on the left
-        wall(-49, -34, -44, 1.5, STONE * 0.96)
-        s.add(s.box(-51, -47, 19, 4, 1), WOOD_D, bevel=1.5, shadow=2)
-        cone = s.poly([(-53, -44), (-30, -44), (-36, -60), (-41.5, -74), (-47, -60)])
-        s.add(cone, tiles, bevel=6, shadow=2)
-        for r in range(4):
-            for k in range(6):
-                s.add(s.ellipse(-53 + k * 4.4 + (r % 2) * 2.2, -48 - r * 6, 2.5, 2.6), shingle * rng.uniform(0.82, 1.12), bevel=1.4, amount=0.7, clip=cone, alpha=0.7)
-        s.add(s.circle(-41.5, -75, 1.7), GOLD, bevel=1.4)
-    if level >= 3:  # golden roof on the main tower
-        wall(-22, 14, -100, 1, STONE * 1.02)
-        s.add(s.box(-25, -102, 42, 4, 1), WOOD_D, bevel=1.5, shadow=2)
-        dome = s.poly([(-26, -100), (18, -100), (10, -110), (0, -119), (-4, -126), (-8, -119), (-18, -110)])
-        s.add(dome, rgb("e0a832"), bevel=7, shadow=2)
-        for x in (-17, -10.5, -4, 2.5, 9):
-            s.add(s.line(x, -100, -4 + (x + 4) * 0.15, -122, 0.5), rgb("a8741e"), bevel=0.4, amount=0.4, clip=dome)
-    # side turret with a pointed roof
-    wall(22, 40, -58, 2.5, STONE * 0.94)
-    s.add(s.box(19.5, -61, 23, 4, 1), WOOD_D, bevel=1.5, shadow=2)
-    roof = s.poly([(17, -58), (45, -58), (37, -76), (31, -94), (25, -76)])
-    s.add(roof, tiles, bevel=7, shadow=2)
-    for r in range(5):
-        y = -62 - r * 6
-        for k in range(7):
-            s.add(s.ellipse(17 + k * 4.4 + (r % 2) * 2.2, y, 2.5, 2.6), shingle * rng.uniform(0.82, 1.12), bevel=1.4, amount=0.7, clip=roof, alpha=0.7)
-    s.add(s.circle(31, -95, 1.7), GOLD, bevel=1.4)
-    # main tower
-    wall(-33, 25, -88, 4, STONE)
-    crown(-33, 25, -88, 5)
-    # door
-    s.add(s.arch(-4, 25, 33), STONE * 1.08, bevel=2.2, shadow=2)
-    door = s.arch(-4, 18.5, 28.5)
-    s.add(door, WOOD, bevel=2)
-    for x in (-10, -6, -2, 2):
-        s.add(s.box(x - 0.3, -29, 0.6, 29), WOOD_D * 0.7, bevel=0.4, amount=0.3, clip=door)
-    for y in (-21, -8):
-        s.add(s.box(-13, y, 14, 2, 0.8), STEEL * 0.7, bevel=0.9, shadow=0.6, clip=door)
-    s.add(s.circle(2, -14, 1.4), GOLD, bevel=1.1, shadow=0.5)
-    # windows
-    for x, y in [(-20, -52), (12, -52), (-4, -72), (31, -42)] + [(-41.5, -28)] * (level >= 2):
-        s.add(s.poly([(x - 4.6, y + 7), (x + 4.6, y + 7), (x + 4.6, y - 3), (x + 2.6, y - 6.8), (x, y - 8.2), (x - 2.6, y - 6.8), (x - 4.6, y - 3)]), STONE * 1.1, bevel=1.6, shadow=1.2)
-        s.add(s.poly([(x - 2.7, y + 5.2), (x + 2.7, y + 5.2), (x + 2.7, y - 2.6), (x, y - 5.8), (x - 2.7, y - 2.6)]), GLOW, bevel=1, amount=0.2)
-        s.tone(s.circle(x, y + 1, 1), rgb("fff4c0"), 0.8, 3)
-        s.add(s.box(x - 0.4, y - 6, 0.8, 11), WOOD_D, bevel=0.4)
-        s.add(s.box(x - 2.8, y - 0.6, 5.6, 0.8), WOOD_D, bevel=0.4)
-    if level >= 2:  # banners
-        for x in (-28, 19):
-            cloth = s.poly([(x - 3.6, -44), (x + 3.6, -44), (x + 3.6, -22), (x, -17), (x - 3.6, -22)])
-            s.add(cloth, rgb("c43a30"), bevel=1.2, shadow=1.2)
-            s.add(np.abs(cloth + 1.0) - 0.35, GOLD, bevel=0.5)
-            s.add(s.circle(x, -33, 1.7), GOLD, bevel=1.2)
-            s.add(s.box(x - 4.6, -45.4, 9.2, 1.6, 0.6), WOOD_D, bevel=0.7)
-    if level >= 3:  # gilded battlements
-        s.add(s.box(-37, -86.4, 66, 1.9, 0.7), GOLD, bevel=0.9, shadow=0.8)
-        s.add(np.abs(s.arch(-4, 25, 33)) - 0.7, GOLD, bevel=0.8, clip=s.y + 1)
-    if level >= 4:  # crystals on the plinth
-        for x, h in [(-40, 19), (-35, 13), (37, 15), (43, 22)]:
-            s.add(s.poly([(x - 2.6, 0), (x + 2.6, 0), (x + 3, -h * 0.7), (x + 0.4, -h), (x - 2.8, -h * 0.72)]), rgb("5fd0e4"), bevel=2.2, shadow=1.5)
-        s.add(s.poly([(-4, -46), (-9, -40), (-4, -34), (1, -40)]) - 0.8, GOLD, bevel=1.2, shadow=1)
-        s.add(s.poly([(-4, -45), (-8, -40), (-4, -35), (0, -40)]), rgb("5fd0e4"), bevel=2)
-    # plinth
-    s.add(s.poly([(-46, 6), (50, 6), (46, -7), (-42, -7)]), STONE_D, bevel=3, shadow=2.5)
-    for k in range(8):
-        s.add(s.box(-43 + k * 11.4, -6, 10.6, 9, 1.4), STONE_D * rng.uniform(0.95, 1.2), bevel=2)
-    # ivy
-    for x0, top in [(-34, -44), (43, -24)]:
-        for _ in range(60):
-            u = rng.random()
-            x, y = x0 + rng.normal(0, 3.2) * (1.2 - u * 0.7), -4 + (top + 4) * u
-            s.add(s.ellipse(x, y, rng.uniform(1.3, 2.3), rng.uniform(1.0, 1.7)), rgb("5f8a3c") * rng.uniform(0.7, 1.25), bevel=1.2)
-    s.tone(s.ellipse(-26, -70, 6, 26), rgb("ffe6a8"), 0.22, 12)
-    return s.finish(rng, 1.15, rough=0.3, keep=0.25)
-
-
-def k_keep(rng):
-    return keep(rng, 1)
-
-
-def k_keep_2(rng):
-    return keep(rng, 2)
-
-
-def k_keep_3(rng):
-    return keep(rng, 3)
-
-
-def k_keep_4(rng):
-    return keep(rng, 4)
-
+# --- tunnel fittings
 
 def k_flag(rng):
     s = Cast(40, 24, 1, 12, 16, 1, 0.25)
@@ -1281,7 +1037,7 @@ for key, fn in figures.PARTS.items():
     JOBS["sprites/dwarf/%s.png" % key] = fn
 
 
-for key, fn in {**traps.ALL, **halls.ALL, **workshops.ALL}.items():
+for key, fn in {**traps.ALL, **halls.ALL, **workshops.ALL, **homes.ALL, **castle.ALL}.items():
     JOBS["sprites/%s.png" % key] = fn
 
 
