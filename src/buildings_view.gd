@@ -95,6 +95,11 @@ func _draw_signs() -> void:
 			signs.draw_rect(px.grow(1.0), Color(1.0, 0.82, 0.35, grey), false, 2.5 / main.cam.zoom.x)
 		if b == main.selected:
 			signs.draw_rect(px, Color(1.0, 0.8, 0.3), false, 1.6)
+		if b.vines:
+			var top := Vector2(px.get_center().x, px.position.y - 1.0 + sin(t * 3.0) * 1.2)
+			Art.put(signs, "bubble", top, Color.WHITE, 1.25)
+			signs.draw_texture_rect(Art.tex("roots"), Rect2(top + Vector2(-6.4, -18.9), Vector2(12.8, 12.8)), false)
+			continue
 		if b.needs_worker() and b.worker == null:
 			Art.put(signs, "vacancy", Vector2(px.get_center().x, px.position.y - 8.0 + sin(t * 3.0) * 1.2), Color.WHITE, 0.85)
 			continue
@@ -106,6 +111,7 @@ func _draw_signs() -> void:
 	for d: Dwarf in main.dwarves:
 		d.draw_mark(signs)
 
+	main.raid.draw_drops(signs)
 	# scrolls mark the halls where plans hang
 	for k in world.pockets.size():
 		if world.pockets[k]["known"] and main.plan_in(k) != "":

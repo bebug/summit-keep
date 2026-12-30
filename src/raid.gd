@@ -45,9 +45,19 @@ const THEMES := {
 	"last": {"name": "Last assault", "first": 999, "force": 1.8, "mix": {"scout": 0.25, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.2, "captain": 0.3}, "hint": "Everything the elves have. Beat it, and the mountain is yours."},
 }
 const ASSAULT_EVERY := 5
-const BOSS_FROM := 10  ## the great assaults from this wave on are led by a boss
+const BOSS_FIRST := 5  ## wave of the first boss. The next one leads a great assault at least BOSS_PAUSE waves later
+const BOSS_PAUSE := 3
+const BOSS_BACK := 2  ## who gets away at the gate comes again so many waves later
+const BOSS_AGAIN := 2.0  ## health of the bosses once all of them were beaten
 const BOSS_FORCE := 0.8  ## of their other elves
-const BOSSES := ["bulwark"]  ## they take turns
+const BOSSES := ["bulwark", "rider", "witch"]  ## in this order. Each drops the plans for the next better pick
+const FLY_HIGH := 3.4  ## cells the eagle flies above the path
+const FLY_LOW := 1.2  ## where rock hangs over the path
+const FLY_TIME := 8.0
+const REST_TIME := 5.0  ## with the way down
+const ROOT_REACH := 13.0  ## the witch lets roots grow over traps this far ahead of her
+const ROOT_EVERY := 6.0
+const ROOT_CAST := 1.4
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 1.10  ## health of the elves, per wave
 const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
@@ -146,6 +156,9 @@ var archers := []  ## each: reload time and aim
 var anim := 0.0
 var strike_t := 0.0
 var gush_t := 0.0
+var bosses := 0  ## beaten so far
+var boss_due := BOSS_FIRST  ## wave of the next boss
+var drops := []  ## plans that a beaten boss leaves: place and age
 var smites := 0  ## bought in this wave
 var stormed := false  ## the rain has set in
 
@@ -282,11 +295,11 @@ func _strike() -> void:
 
 ## Hits this elf with all of it and those around with half.
 func _lightning(struck: Elf, damage: float, reach: float) -> void:
-	var p := at(struck.s)
+	var p := spot(struck)
 	main.storm.strike((p - Vector2(0, 1.4)) * World.CELL)
 	main.sound.at_cell("thunder", p)
 	for e in elves:
-		var way := at(e.s).distance_to(p)
+		var way := spot(e).distance_to(p)
 		if e.pit <= 0.0 and (e == struck or way < reach):
 			var n := damage * toughness(wave) * (1.0 if e == struck else 0.5)
 			if _hit(e, n, "storm"):
@@ -304,7 +317,7 @@ func smite_target(p: Vector2) -> Elf:
 	var best: Elf = null
 	var near := SMITE_REACH
 	for e in elves:
-		var way := (at(e.s) - Vector2(0, 0.8)).distance_to(p)
+		var way := (spot(e) - Vector2(0, 0.8)).distance_to(p)
 		if e.hp > 0.0 and e.pit <= 0.0 and way < near and _under_sky(e.s):
 			best = e
 			near = way
@@ -362,23 +375,44 @@ static func strength(n: int) -> float:
 
 
 ## Kind of the boss of this wave, or "".
-static func boss_of(n: int, what: String) -> String:
-	return BOSSES[(n - BOSS_FROM) / ASSAULT_EVERY % BOSSES.size()] if what == "assault" and n >= BOSS_FROM else ""
+func boss_of(n: int) -> String:
+	return next_boss() if n >= boss_due and last_stand != 1 else ""
+
+
+func next_boss() -> String:
+	return BOSSES[bosses % BOSSES.size()]
+
+
+## The first great assault after this wave that leaves time to use what the last boss has dropped.
+static func due_after(n: int) -> int:
+	return ceili(float(n + BOSS_PAUSE) / ASSAULT_EVERY) * ASSAULT_EVERY
+
+
+func _boss_falls(e: Elf) -> void:
+	bosses += 1
+	boss_due = due_after(wave)
+	if bosses <= BOSSES.size():
+		drops.append({"p": spot(e), "t": 0.0})
+	main.boss_beaten(e)
+
+
+func _boss_leaves(e: Elf) -> void:
+	boss_due = wave + BOSS_BACK
+	main.boss_away(e)
 
 
 ## "Great assault", with its boss.
 static func wave_name(what: String, kinds: Array) -> String:
 	for kind: String in Elf.KINDS:
 		if Elf.KINDS[kind].has("boss") and kinds.has(kind):
-			return "%s with a %s" % [THEMES[what]["name"], Elf.KINDS[kind]["name"]]
+			return "%s with %s" % [THEMES[what]["name"], Elf.a(kind)]
 	return THEMES[what]["name"]
 
 
-static func wave_kinds(n: int, what := "mixed", stage := 4) -> Array:
+static func wave_kinds(n: int, what := "mixed", stage := 4, boss := "") -> Array:
 	var mix: Dictionary = THEMES[what]["mix"]
 	var kinds := mix.keys().filter(func(k: String): return comes(k, n, stage))
 	var sum: float = kinds.reduce(func(a: float, k: String): return a + mix[k], 0.0)
-	var boss := boss_of(n, what)
 	var force: float = minf(strength(n), MOST_FORCE) * THEMES[what].get("force", 1.0) * (BOSS_FORCE if boss != "" else 1.0)
 	var out := []
 	for kind: String in kinds:
@@ -405,7 +439,7 @@ func beaten() -> int:
 func _choose_theme(n: int) -> String:
 	if last_stand == 1:
 		return "last"
-	if n % ASSAULT_EVERY == 0:
+	if n % ASSAULT_EVERY == 0 or boss_of(n) != "":
 		return "assault"
 	var may := THEMES.keys().filter(func(k: String):
 		return k != theme and (comes(THEMES[k]["kind"], n, main.keep_level) if THEMES[k].has("kind") else n >= THEMES[k]["first"]))
@@ -416,7 +450,7 @@ func _choose_theme(n: int) -> String:
 func _plan_wave() -> void:
 	next_for = wave + 1
 	next_theme = _choose_theme(next_for)
-	next_wave = wave_kinds(next_for, next_theme, main.keep_level)
+	next_wave = wave_kinds(next_for, next_theme, main.keep_level, boss_of(next_for))
 
 
 ## "8 scouts, 3 warriors"
@@ -432,7 +466,7 @@ static func crowd_text(kinds: Array) -> String:
 ## Elf close to this cell, for the info box.
 func elf_at(c: Vector2i) -> Elf:
 	for e in elves:
-		if (at(e.s) - Vector2(0, 0.8)).distance_to(Vector2(c) + Vector2(0.5, 0.5)) < 1.1:
+		if (spot(e) - Vector2(0, 0.8)).distance_to(Vector2(c) + Vector2(0.5, 0.5)) < 1.1:
 			return e
 	return null
 
@@ -490,7 +524,11 @@ func _process(dt: float) -> void:
 			_run_wave(dt)
 	_run_storm(dt)
 	for b: Building in world.buildings:
-		if b.type == "rockfall" and b.built:
+		if b.vines:
+			b.vines.grown = minf(b.vines.grown + dt / ROOT_CAST, 1.0)
+			b.reload = maxf(b.reload - dt, 0.0)
+			b.beam_at = null
+		elif b.type == "rockfall" and b.built:
 			b.reload -= dt
 			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, ROCK_WAIT):
 				_drop_rocks(b)
@@ -507,7 +545,7 @@ func _process(dt: float) -> void:
 				_pour(b)
 		elif b.type == "blast" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT and not shielded(e, b.exit_s)):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT and not shielded(e, b.exit_s)):
 				_blow_up(b)
 		elif b.type == "steam" and b.built:
 			_run_steam(b, dt)
@@ -521,6 +559,9 @@ func _process(dt: float) -> void:
 	puffs = puffs.filter(func(p): return p["t"] < 0.8)
 	for p in booms:
 		p["t"] += dt
+	for p in drops:
+		p["t"] += dt
+	drops = drops.filter(func(p): return p["t"] < 7.0)
 	booms = booms.filter(func(p): return p["t"] < BlastView.LASTS)
 	blasts.queue_redraw()
 	queue_redraw()
@@ -556,7 +597,8 @@ func _run_wave(dt: float) -> void:
 	spawn_t -= dt
 	if spawn_t <= 0.0 and not queue.is_empty():
 		spawn_t = RUSH_GAP if theme == "rush" else SPAWN_GAP
-		var elf := Elf.new(queue.pop_front(), toughness(wave))
+		var kind: String = queue.pop_front()
+		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0))
 		elf.s = start_s()
 		elves.append(elf)
 	for e in elves:
@@ -571,10 +613,14 @@ func _run_wave(dt: float) -> void:
 			if e.pit <= 0.0:
 				e.s += PIT_REACH + 0.2  # out on the far side
 			continue
-		if e.held:
+		if Elf.KINDS[e.kind].has("wings"):
+			_fly(e, dt)
+		elif Elf.KINDS[e.kind].has("roots"):
+			_grow_roots(e, dt)
+		if e.held or e.resting or e.cast > 0.0:
 			continue
 		if e.s < length:
-			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) else 1.0) * (PITCH_SLOW if in_pitch(e.s) else 1.0) * dt, length)
+			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
 			e.siege += dt
@@ -582,7 +628,12 @@ func _run_wave(dt: float) -> void:
 	var left: Array[Elf] = []
 	for e in elves:
 		if e.hp <= 0.0 or e.siege >= SIEGE_TIME:
-			puffs.append({"p": at(e.s), "t": 0.0})
+			puffs.append({"p": spot(e), "t": 0.0})
+			if BOSSES.has(e.kind):
+				if e.hp <= 0.0:
+					_boss_falls(e)
+				else:
+					_boss_leaves(e)
 			if e.hp <= 0.0:
 				main.sound.at_cell("puff", at(e.s))
 				loot += roundi(Elf.KINDS[e.kind]["loot"] * e.strength)
@@ -603,6 +654,50 @@ func _run_wave(dt: float) -> void:
 		main.wave_over(gold)
 		if won:
 			main.mountain_won()
+
+
+# --- bosses
+
+## Where the elf is. The eagle takes the shortest way over ledges and dips.
+func spot(e: Elf) -> Vector2:
+	if e.high <= 0.0:
+		return at(e.s)
+	var way := (at(maxf(e.s - 3.0, 0.0)) + at(e.s) + at(minf(e.s + 3.0, length))) / 3.0
+	return at(e.s).lerp(way, minf(e.high, 1.0)) - Vector2(0, e.high)
+
+
+## Flies for a while, rests for a while, and comes down for good at the gate.
+func _fly(e: Elf, dt: float) -> void:
+	e.turn_t -= dt
+	if e.resting and e.turn_t <= 0.0:
+		e.resting = false
+		e.turn_t = FLY_TIME
+	elif not e.resting and e.turn_t <= 0.0 and e.s < length - GUARD_REACH and not on_wall(e.s) and absf(at(e.s + 0.7).y - at(e.s - 0.7).y) < 1.0 and _under_sky(e.s):
+		e.resting = true
+		e.turn_t = REST_TIME
+		main.sound.at_cell("leap", at(e.s))
+		main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-20, -70), "It lands!", Color(1.0, 0.85, 0.3), 2.0)
+	var goal := FLY_HIGH if _under_sky(e.s) else FLY_LOW
+	if e.resting or e.s >= length - 1.5:
+		goal = 0.0
+	e.high = move_toward(e.high, goal, dt * 4.0)
+
+
+func _grow_roots(e: Elf, dt: float) -> void:
+	e.cast = maxf(e.cast - dt, 0.0)
+	e.turn_t -= dt
+	if e.turn_t > 0.0 or e.held:
+		return
+	var best: Building = null
+	for b: Building in world.buildings:
+		if b.built and b.vines == null and b.exit_s > e.s - 1.0 and b.exit_s < e.s + ROOT_REACH and (best == null or b.exit_s < best.exit_s):
+			best = b
+	if best:
+		best.overgrow()
+		e.cast = ROOT_CAST
+		e.turn_t = ROOT_EVERY
+		main.sound.at_cell("hatch", at(best.exit_s))
+		main.overlay.add_pop(best.exit * World.CELL + Vector2(-24, -24), "Overgrown!", Color(0.92, 0.6, 1.0), 2.5)
 
 
 # --- humans of the keep
@@ -635,10 +730,10 @@ func _run_archers(dt: float) -> void:
 		var from := _keep_foot() + Vector2(ARCHER_X[k], ARCHER_Y - 13.0) / World.CELL
 		var best: Elf = null
 		for e in elves:
-			if e.hp > 0.0 and (best == null or e.s > best.s) and from.distance_to(at(e.s)) < ARCHER_RANGE and not shielded(e):
+			if e.hp > 0.0 and (best == null or e.s > best.s) and from.distance_to(spot(e)) < ARCHER_RANGE and not shielded(e):
 				best = e
 		if best:
-			a["aim"] = (at(best.s) - Vector2(0, 0.7) - from).angle()
+			a["aim"] = (spot(best) - Vector2(0, 0.7) - from).angle()
 			if a["t"] <= 0.0:
 				a["t"] = ARCHER_TIME * randf_range(0.9, 1.1)
 				bolts.append({"p": from, "at": best, "pic": "arrow", "damage": ARROW_DAMAGE * might(), "speed": ARROW_SPEED})
@@ -667,7 +762,7 @@ func _move_guards(dt: float) -> void:
 				g.resting = g.hp < Guard.HP
 		else:
 			for e in elves:
-				if e.hp > 0.0 and e.s > length - GUARD_REACH and not taken.has(e) and (g.foe == null or e.s > g.foe.s):
+				if e.hp > 0.0 and not e.aloft() and e.s > length - GUARD_REACH and not taken.has(e) and (g.foe == null or e.s > g.foe.s):
 					g.foe = e
 			if g.foe:
 				taken[g.foe] = true
@@ -698,6 +793,24 @@ func _duel(g: Guard, dt: float) -> void:
 		g.hp = 0.0
 		g.resting = true
 		g.fighting = false
+
+
+## Saved games from before the picks had to be won: what the clan can do already counts as won.
+## Who has every pick still meets the two new bosses first.
+func bosses_from(depth: int) -> void:
+	bosses = depth if depth < BOSSES.size() else depth + 1
+	boss_due = (wave / ASSAULT_EVERY + 1) * ASSAULT_EVERY
+	next_for = 0
+
+
+## In front of everything: the plans of a beaten boss.
+func draw_drops(on: CanvasItem) -> void:
+	for p in drops:
+		var u: float = p["t"]
+		var a := clampf(7.0 - u, 0.0, 1.0)
+		var q: Vector2 = p["p"] * World.CELL + Vector2(0, -14.0 - 26.0 * (1.0 - exp(-u * 1.5)) + sin(u * 3.0) * 2.0)
+		Art.put_glow(on, q, 46.0 + 4.0 * sin(u * 5.0), Color(1.0, 0.8, 0.4, 0.7 * a))
+		Art.put(on, "plan", q, Color(1, 1, 1, a), 1.8)
 
 
 ## Called by the overlay, which draws the keep.
@@ -784,7 +897,7 @@ func set_exit(b: Building) -> void:
 
 ## `any`: even one whose shield would stop it.
 func _elf_below(b: Building, way: float, any := false) -> bool:
-	return elves.any(func(e: Elf): return e.s < b.exit_s and e.s > b.exit_s - way and (any or not shielded(e, b.exit_s)))
+	return elves.any(func(e: Elf): return not e.aloft() and e.s < b.exit_s and e.s > b.exit_s - way and (any or not shielded(e, b.exit_s)))
 
 
 ## Opens under the first elf who steps on it. Others may follow while it is open.
@@ -793,7 +906,7 @@ func _run_trapdoor(b: Building) -> void:
 	if b.ammo == 0 and b.reload <= 0.0:
 		return
 	for e in elves:
-		if e.pit <= 0.0 and e.hp > 0.0 and absf(e.s - b.exit_s) < PIT_REACH:
+		if e.pit <= 0.0 and e.hp > 0.0 and not e.aloft() and absf(e.s - b.exit_s) < PIT_REACH:
 			if Elf.KINDS[e.kind].has("leaps"):
 				_jump(e)
 				continue
@@ -850,7 +963,7 @@ func _run_pitch(dt: float) -> void:
 		p["t"] -= dt
 		if p["fire"]:
 			for e in elves:
-				if e.s <= p["from"] and e.s >= p["to"]:
+				if not e.aloft() and e.s <= p["from"] and e.s >= p["to"]:
 					_burn(e, FIRE_DAMAGE * p.get("power", 1.0) * dt, "fire", p.get("by"))
 	pools = pools.filter(func(p): return p["t"] > 0.0)
 
@@ -864,7 +977,7 @@ func _blow_up(b: Building) -> void:
 	main.spawn_chips(c * World.CELL + Vector2(0, -8), World.MANTLE, 14)
 	for e in elves:
 		var way := at(e.s).distance_to(c)
-		if way < BLAST_REACH:
+		if way < BLAST_REACH and not e.aloft():
 			_hit(e, BLAST_DAMAGE * b.power() * clampf(remap(way, 1.5, BLAST_REACH, 1.0, 0.4), 0.4, 1.0), "blast", b)
 	_light(c, BLAST_REACH)
 
@@ -875,13 +988,13 @@ func steaming(b: Building) -> bool:
 
 func _run_steam(b: Building, dt: float) -> void:
 	b.reload -= dt
-	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT and not shielded(e, b.exit_s)):
+	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT and not shielded(e, b.exit_s)):
 		b.ammo -= b.shot()
 		b.reload = STEAM_RELOAD
 	if steaming(b):
 		var c := at(b.exit_s)
 		for e in elves:
-			if at(e.s).distance_to(c) < STEAM_REACH:
+			if not e.aloft() and at(e.s).distance_to(c) < STEAM_REACH:
 				_burn(e, STEAM_DAMAGE * b.power() * dt, "steam", b)
 
 
@@ -895,7 +1008,7 @@ func _shine(b: Building, dt: float) -> void:
 		b.reload = PRISM_TIME
 	b.reload -= dt
 	_burn(b.beam_at, PRISM_DAMAGE * b.power() * dt, "beam", b)
-	_light(at(b.beam_at.s), 1.0)
+	_light(spot(b.beam_at), 1.0)
 
 
 func _roll(b: Building) -> void:
@@ -939,7 +1052,7 @@ func _move_rocks(dt: float) -> void:
 		r["s"] -= r["v"] * dt
 		r["spin"] -= r["v"] * dt * (1.3 if big else 2.5)
 		for e in elves:
-			if e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and (big or r["hits"].size() < 2) and not r["hits"].has(e):
+			if not e.aloft() and e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and (big or r["hits"].size() < 2) and not r["hits"].has(e):
 				if Elf.KINDS[e.kind].has("leaps"):
 					_jump(e)
 					continue
@@ -978,7 +1091,7 @@ func _tell_damage(e: Elf, dt: float) -> void:
 	e.tell_t -= dt
 	if e.untold >= 0.5 and e.tell_t <= 0.0:
 		e.tell_t = 0.45
-		main.show_damage(at(e.s) * World.CELL + Vector2(randf_range(-9.0, 5.0), -30.0), e.untold)
+		main.show_damage(spot(e) * World.CELL + Vector2(randf_range(-9.0, 5.0), -30.0), e.untold)
 		e.untold = 0.0
 
 
@@ -990,8 +1103,8 @@ func _hit(e: Elf, n: float, how := "", by: Building = null) -> bool:
 			e.tell_t = 1.2
 			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-14, -64), "Blocked", Color(0.75, 0.92, 1.0))
 		return false
-	main.sound.at_cell("hit", at(e.s))
-	main.spawn_chips(at(e.s) * World.CELL + Vector2(0, -10), World.LIME, 4)
+	main.sound.at_cell("hit", spot(e))
+	main.spawn_chips(spot(e) * World.CELL + Vector2(0, -10), World.LIME, 4)
 	return true
 
 
@@ -1000,7 +1113,7 @@ func target(b: Building, reach := BOLT_RANGE) -> Elf:
 	var eye := at(b.exit_s) - Vector2(0, 1.6)  # in front of the opening, clear of the slope
 	var best: Elf = null
 	for e in elves:
-		if e.hp > 0.0 and (best == null or e.s > best.s) and not shielded(e, b.exit_s) and _sees(eye, at(e.s) - Vector2(0, 1.1), reach):
+		if e.hp > 0.0 and (best == null or e.s > best.s) and not shielded(e, b.exit_s) and _sees(eye, spot(e) - Vector2(0, 1.1), reach):
 			best = e
 	return best
 
@@ -1020,7 +1133,7 @@ func _sees(from: Vector2, to: Vector2, reach: float) -> bool:
 
 func shoot(b: Building) -> void:
 	var e := target(b)
-	if e and b.ammo >= b.shot():
+	if e and b.ammo >= b.shot() and b.vines == null:
 		b.ammo -= b.shot()
 		bolts.append({"p": b.exit, "at": e, "pic": "bolt", "damage": BOLT_DAMAGE * b.power(), "by": b, "speed": BOLT_SPEED})
 		main.sound.at_cell("bolt", b.exit)
@@ -1029,7 +1142,7 @@ func shoot(b: Building) -> void:
 func _move_bolts(dt: float) -> void:
 	var left := []
 	for b in bolts:
-		var goal := at(b["at"].s) - Vector2(0, 0.7)
+		var goal := spot(b["at"]) - Vector2(0, 0.7)
 		b["dir"] = (goal - b["p"]).angle()
 		b["p"] = b["p"].move_toward(goal, b["speed"] * dt)
 		if b["p"].distance_to(goal) < 0.05:
@@ -1049,11 +1162,19 @@ func _draw() -> void:
 			draw_hatch(self, b.exit_s, b.reload > 0.0, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
 		elif b.exit_s >= 0.0:
 			Art.put(self, "embrasure", b.exit * cs, Color.WHITE if b.built else Color(1, 1, 1, 0.5))
+		if b.vines:
+			draw_set_transform(at(b.exit_s) * cs if b.type == "trapdoor" else b.exit * cs, 0.0, Vector2(1.5, 0.7) if b.type == "trapdoor" else Vector2.ONE)
+			Art.put(self, "roots", Vector2.ZERO, Color.WHITE, b.vines.grown)
+			draw_set_transform(Vector2.ZERO)
 	for p in pools:
 		_draw_pitch(p)
 	for e in elves:
 		var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else -15.0 * sin(e.leap / LEAP * PI)
-		e.draw(self, at(e.s) * cs + Vector2(0, deep), on_wall(e.s) or (e.pit > 0.0 and e.pit < 1.0))
+		if e.high > 0.3:  # shadow on the path
+			draw_set_transform(at(e.s) * cs, 0.0, Vector2(1.0, 0.25))
+			draw_circle(Vector2.ZERO, 13.0, Color(0.1, 0.06, 0.12, 0.35))
+			draw_set_transform(Vector2.ZERO)
+		e.draw(self, spot(e) * cs + Vector2(0, deep), on_wall(e.s) or (e.pit > 0.0 and e.pit < 1.0))
 	# all lights, then all flames: changing the picture for each flame is slow
 	for p in pools:
 		_draw_fire(p, true)
@@ -1126,7 +1247,7 @@ func _draw_pitch(p: Dictionary) -> void:
 
 func _draw_beam(b: Building) -> void:
 	var from := b.exit * World.CELL
-	var to := (at(b.beam_at.s) - Vector2(0, 0.8)) * World.CELL
+	var to := (spot(b.beam_at) - Vector2(0, 0.8)) * World.CELL
 	var w := 1.0 + 0.2 * sin(anim * 31.0)
 	draw_line(from, to, Color(0.3, 0.85, 1.0, 0.25), 9.0 * w)
 	draw_line(from, to, Color(0.5, 0.95, 1.0, 0.65), 4.0 * w)
@@ -1162,12 +1283,12 @@ func to_save() -> Dictionary:
 		var q := p.duplicate()
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
-	return {"smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
-		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit])}
+	return {"bosses": bosses, "boss_due": boss_due, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
+		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast])}
 
 
 func restore(d: Dictionary) -> void:
-	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand", "rank", "smites"]:
+	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand", "rank", "smites", "bosses", "boss_due"]:
 		set(k, d.get(k, get(k)))
 	wave = d["wave"]
 	timer = d["timer"]
@@ -1192,4 +1313,9 @@ func restore(d: Dictionary) -> void:
 		e.strength = e.max_hp / Elf.KINDS[e.kind]["hp"]
 		e.siege = a[4]
 		e.pit = a[5] if a.size() > 5 else 0.0
+		if a.size() > 9:
+			e.high = a[6]
+			e.resting = a[7]
+			e.turn_t = a[8]
+			e.cast = a[9]
 		elves.append(e)

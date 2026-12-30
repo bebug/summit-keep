@@ -13,8 +13,12 @@ const KINDS := {
 		"hint": "Ironclads shrug off bolts and rocks. Use powder, fire, steam or crystal"},
 	"captain": {"name": "Captain", "hp": 260.0, "speed": 1.5, "power": 40.0, "loot": 24, "first": 10, "stage": 3, "armour": 0.7, "size": 1.3,
 		"hint": "Captains are armoured and hit the gate hard. Keep powder and fire ready"},
-	"bulwark": {"name": "Bulwark", "hp": 240.0, "speed": 1.2, "power": 70.0, "loot": 40, "boss": true, "shield": true, "size": 1.75,
+	"bulwark": {"name": "Bulwark", "hp": 100.0, "speed": 1.2, "power": 45.0, "loot": 40, "boss": true, "shield": true, "size": 1.75,
 		"hint": "Nothing gets through the Bulwark's shield. Strike from behind, or while they climb a wall"},
+	"rider": {"name": "Eagle rider", "hp": 130.0, "speed": 1.9, "power": 50.0, "loot": 60, "boss": true, "wings": true, "size": 1.6,
+		"hint": "The eagle flies above rocks, fire and trapdoors. Bolts, crystal, arrows and lightning reach it.\nNow and then it rests on the ground, and then everything does"},
+	"witch": {"name": "Root witch", "hp": 170.0, "speed": 1.3, "power": 50.0, "loot": 80, "boss": true, "roots": true, "size": 1.5,
+		"hint": "The root witch overgrows one trap after another. Dwarves have to chop them free.\nKeep some without work, and traps in several places"},
 }
 const PRICE := {"scout": 1.0, "warrior": 2.5, "druid": 2.0, "dancer": 2.0, "ironclad": 4.5, "captain": 14.0}  ## of the strength of a wave
 const SIZE := 0.78  ## elves are drawn this much smaller than painted
@@ -32,6 +36,10 @@ var leap := 0.0  ## seconds left in the air
 var strength := 1.0  ## factor on health and loot
 var untold := 0.0  ## damage not shown yet
 var tell_t := 0.0
+var high := 0.0  ## cells above the path
+var resting := false  ## the eagle sits on the ground
+var turn_t := 0.0  ## seconds until the eagle lands or takes off, or until the witch casts again
+var cast := 0.0  ## seconds the witch still stands and lets roots grow
 var held := false  ## a guard of the keep stands in the way
 
 
@@ -42,6 +50,20 @@ func _init(k: String, strong := 1.0) -> void:
 	hp = max_hp
 	pace = randf_range(0.92, 1.08)
 	anim = randf() * 10.0
+	if KINDS[k].has("wings"):
+		high = Raid.FLY_HIGH
+		turn_t = Raid.FLY_TIME
+
+
+## Out of reach of everything on the path.
+func aloft() -> bool:
+	return high > 0.8
+
+
+## "a Bulwark", "an Eagle rider"
+static func a(k: String) -> String:
+	var name_: String = KINDS[k]["name"]
+	return ("an " if name_[0] in "AEIOU" else "a ") + name_
 
 
 func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
@@ -50,15 +72,22 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 	var boss: bool = KINDS[kind].has("boss")
 	var pace_of_steps := 0.6 if boss else 1.0  # long legs
 	var frame := int(anim * 11.5 * pace_of_steps) % 8
-	if climbing:
+	if KINDS[kind].has("wings"):
+		if held or siege > 0.0:
+			frame = 8 + int(anim * 7.0) % 6
+		else:
+			frame = int(anim * 9.0) % 8 if high > 0.15 else 14 + int(anim * 5.0) % 4
+	elif climbing:
 		frame = 14 + int(anim * 7.0 * pace_of_steps) % 4
-	elif siege > 0.0 or held:
+	elif siege > 0.0 or held or cast > 0.0:
 		frame = 8 + int(anim * 11.5 * pace_of_steps) % 6
 	on.draw_set_transform_matrix(Transform2D(0.0, Vector2(size, size), 0.0, pos))
 	Art.put_folk(on, "elf/" + kind, frame, flash)
 	on.draw_set_transform(Vector2.ZERO)
 	if kind == "druid":
 		Art.put_glow(on, pos + Vector2(5, -21), 15.0 + 3.0 * sin(anim * 4.0), Color(0.5, 1.0, 0.5, 0.4))
+	if cast > 0.0:
+		Art.put_glow(on, pos + Vector2(8, -34), 26.0 + 4.0 * sin(anim * 9.0), Color(0.85, 0.4, 1.0, 0.7))
 	if boss:
 		pos.y -= 36.0 * (size - SIZE)
 		on.draw_rect(Rect2(pos + Vector2(-18, -31), Vector2(36, 5.6)), Color(0.90, 0.68, 0.26))

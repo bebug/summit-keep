@@ -22,6 +22,9 @@ static func run(world: World, game: Node, dwarves: Array, res: Dictionary) -> vo
 		if not b.built and b.builder == null:
 			tasks.get_or_add(b.work_spot(), []).append(b)
 			sites += 1
+		elif b.vines and b.vines.builder == null and not game.flooded(b):
+			tasks.get_or_add(b.work_spot(), []).append(b.vines)
+			sites += 1
 		elif b.built and b.works and b.works.builder == null and not game.flooded(b):
 			tasks.get_or_add(b.work_spot(), []).append(b.works)
 			sites += 1

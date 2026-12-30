@@ -246,5 +246,31 @@ def ore(rng):
     return full
 
 
-ALL = {"mushroom_red": mushroom_red, "mushroom_blue": mushroom_blue, "giant": giant, "crates": crates, "ladder": ladder, "plank": plank, "beam": beam,
+def roots(rng):
+    """Thorny vines of the witch over the opening of a trap."""
+    t = Model(640)
+    bark, leaf, bloom = tinted("4a3020", "8a6440", 0.1), tinted("4c8a28", "a0dc50", 0.2), tinted("b030e0", "f49cff", 0.3, 16, 0.4)
+    for j, (a, off) in enumerate([(0.2, -3.6), (1.3, 3.2), (2.3, -2.6), (0.7, 4.4), (1.9, -4.8), (2.9, 0.8)]):
+        way, side = np.array([np.cos(a), np.sin(a), 0]), np.array([-np.sin(a), np.cos(a), 0])
+        half = np.sqrt(max(10.2 ** 2 - off * off, 4))
+        pts = [way * u * half + side * (off + 1.5 * np.sin(u * 4.0 + j * 1.7)) + [0, 0, 1.5 + 1.6 * np.cos(u * 5 + j * 2.1) * (1 - u * u)] for u in np.linspace(-1, 1, 9)]
+        for n in range(8):
+            r = 1.35 - 0.5 * abs(n - 3.5) / 3.5
+            t.rod(pts[n], pts[n + 1], r, bark, r, tone=1.15)
+            t.ball(pts[n + 1], r * 0.97, bark, 1.15)
+            if n in (1, 4, 6):
+                k = side * (1 if (n + j) % 2 else -1)
+                t.rod(pts[n], pts[n] + k * 2.6 + [0, 0, 0.8], 0.55, chalk, 0.1)
+            if n in (2, 5):
+                k = side * (-1 if (n + j) % 2 else 1)
+                t.ball(pts[n] + k * 1.5 + [0, 0, 0.9], 1.15, leaf, 1.1)
+    for x, y in ((-3.4, 2.6), (3.6, 3.8), (1.0, -4.2)):
+        for n in range(5):
+            w = n * 2 * np.pi / 5
+            t.ball((x + np.cos(w) * 1.15, y + np.sin(w) * 1.15, 4.8), 0.95, bloom, 1.2)
+        t.ball((x, y, 5.6), 0.7, gold, 1.2)
+    return t.picture(rng, (-12, -12, 24, 24), 16, 2, 8, 8, 0.7, bright=1.2)
+
+
+ALL = {"roots": roots, "mushroom_red": mushroom_red, "mushroom_blue": mushroom_blue, "giant": giant, "crates": crates, "ladder": ladder, "plank": plank, "beam": beam,
        "brace": brace, "lamp": lamp, "footing": footing, "footing_end": footing_end, "rubble": rubble, "flag": flag, "plan": plan}

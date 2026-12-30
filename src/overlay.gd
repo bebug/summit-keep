@@ -125,7 +125,7 @@ func _draw_aim() -> void:
 	var locked: bool = main.smite_elf != null
 	var e: Elf = main.smite_elf if locked else raid.smite_target(p)
 	var col := Color(0.65, 0.88, 1.0) if e and main.res["gold"] >= raid.smite_price() else Color(1.0, 0.45, 0.35)
-	var mid: Vector2 = (raid.at(e.s) - Vector2(0, 0.8) if e else p) * World.CELL
+	var mid: Vector2 = (raid.spot(e) - Vector2(0, 0.8) if e else p) * World.CELL
 	var r := Raid.SMITE_REACH * World.CELL
 	Art.put_glow(self, mid, r * 1.5, Color(col, 0.35 + 0.1 * sin(t * 6.0)))
 	if locked:

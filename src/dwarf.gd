@@ -351,6 +351,10 @@ func _tend_home() -> void:
 	elif cellp != home.work_spot():
 		if _go(home.work_spot()):
 			site = home
+	elif home.vines and home.vines.builder == null and not game.flooded(home):
+		site = home.vines
+		site.builder = self
+		_start_work()
 	elif home.works and home.works.builder == null and not game.flooded(home):
 		site = home.works
 		site.builder = self

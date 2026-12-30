@@ -272,7 +272,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 		var b := _build_button(row, part)
 		b.custom_minimum_size = Vector2(170, 46)
 		b.add_theme_font_size_override("font_size", 19)
-		b.pressed.connect(_jump.bind(BuildTree.PARTS[part]))
+		b.pressed.connect(func(): _jump(tree.part_y(part)))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -552,9 +552,12 @@ func _refresh_defence() -> void:
 		var what: Dictionary = Raid.THEMES[raid.next_theme]
 		wave_label.text = "%s\nWave %d in %d:%02d" % [what["name"], raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]
 		wave_label.tooltip_text = "%s\n%s" % [Raid.crowd_text(raid.next_wave), what["hint"]]
-		var boss := Raid.boss_of(raid.wave + 1, raid.next_theme)
+		var boss := raid.boss_of(raid.wave + 1)
 		if boss != "":
 			wave_label.tooltip_text += "\n%s." % Elf.KINDS[boss]["hint"]
+		else:
+			var name_: String = Elf.KINDS[raid.next_boss()]["name"]
+			wave_label.tooltip_text += "\nThe %s comes with wave %d%s." % [name_, raid.boss_due, ", and has the plans for the %s" % World.PICK_NAME[raid.bosses + 1].to_lower() if raid.bosses < Raid.BOSSES.size() else ""]
 		var ahead := Raid.ASSAULT_EVERY - raid.wave % Raid.ASSAULT_EVERY
 		if ahead > 1:
 			wave_label.tooltip_text += "\nThe next great assault is wave %d." % (raid.wave + ahead)
@@ -718,6 +721,7 @@ func _build_button(row: Container, text: String) -> PriceButton:
 
 
 func _refresh_build_row() -> void:
+	tree.arrange(main.depth())
 	for type: String in build_btns:
 		if type == "floor":
 			build_btns[type].price("Wood floor", {"beams": 1}, main.res, " per cell")
@@ -737,6 +741,12 @@ func _refresh_build_row() -> void:
 		build_btns[type].price(def["name"] + ("  (%d)" % n if n > 0 else ""), def["cost"], main.res)
 		build_btns[type].modulate.a = 1.0 if main.can_afford(def["cost"]) else 0.8
 	for k in 3:
+		pick_btns[k].visible = k <= main.depth()  # the next one shows who has its plans
+		if k == main.depth():
+			pick_btns[k].plain("Beat the " + main.plans_with(k + 1))
+			pick_btns[k].tooltip_text = "%s: the %s has the plans and comes with wave %d.\nIt digs harder rock, and shows what can be built with the treasures in there." % [World.PICK_NAME[k + 1], main.plans_with(k + 1), main.raid.boss_due]
+			pick_btns[k].disabled = true
+			continue
 		var have: int = main.dwarves.filter(func(d: Dwarf): return d.tier >= k + 1).size()
 		pick_btns[k].price("%s  %d/%d" % [World.PICK_NAME[k + 1], have, main.dwarves.size()], Building.PICK_COST[k + 1], main.res)
 		var on_way: int = main.dwarves.size() - have - main.picks_missing(k + 1)

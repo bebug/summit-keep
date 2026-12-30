@@ -170,6 +170,7 @@ FOLK = {
     "ironclad": {"cloth": rgb("6a62a4"), "dark": rgb("3a3a58"), "hair": BLOND, "head": "visor", "weapon": "spear", "shield": "tower", "plate": rgb("8f9ab8"), "bulk": 1.18},
     "captain": {"cloth": rgb("b8342e"), "dark": rgb("5a2a24"), "cape": rgb("a82c34"), "hair": BLOND, "head": "crest", "weapon": "spear", "shield": "tower", "plate": rgb("e0ac44"), "bulk": 1.15},
     "bulwark": {"cloth": rgb("2f8f92"), "dark": rgb("2c4a5c"), "cape": rgb("1f6c78"), "hair": BLOND, "head": "wings", "weapon": "mace", "shield": "wall", "plate": rgb("dfe6ee"), "bulk": 1.45},
+    "witch": {"cloth": rgb("74439a"), "dark": rgb("2e2238"), "cape": rgb("4a6a2c"), "hair": rgb("f0e6f4"), "head": "thorns", "weapon": "root", "robe": True, "bulk": 1.08},
     "guard": {"human": True, "cloth": rgb("c04034"), "dark": rgb("5a4a40"), "hair": rgb("7a4a2a"), "head": "kettle", "weapon": "sword", "bulk": 1.42},
     "archer": {"human": True, "cloth": rgb("c04034"), "dark": rgb("5a4a40"), "hair": rgb("7a4a2a"), "head": "kettle", "weapon": "bow", "bulk": 1.42},
 }
@@ -194,6 +195,16 @@ def weapon(s, kind, x, y, ang, dim=1.0):
         for a, b in [((-0.4, -9), (-2.6, -11.6)), ((-2.6, -11.6), (-1.6, -14.4)), ((0.4, -9), (2.4, -11.4)), ((2.4, -11.4), (1.9, -13.6))]:
             s.put(s.line(*at(*a), *at(*b), 0.6), rgb("8a6238"), r=0.6, lift=6, dim=dim)
         s.put(s.circle(*at(0, -12), 1.7), rgb("8cf08a"), r=1.4, lift=7, glow=0.5)
+    elif kind == "root":  # a living root that glows where it splits
+        way = [(0.4, 12), (-0.6, 7), (0.5, 2), (-0.5, -3), (0.6, -8)]
+        for a, b in zip(way, way[1:]):
+            s.put(s.line(*at(*a), *at(*b), 0.95, 0.85), rgb("6e4a34"), r=0.8, lift=6, **how)
+        for arm in ([(0.6, -8), (-2.6, -10.4), (-3.2, -13.6), (-1.0, -15.6)], [(0.6, -8), (3.4, -10.0), (3.8, -13.2), (1.8, -15.0)]):
+            for a, b in zip(arm, arm[1:]):
+                s.put(s.line(*at(*a), *at(*b), 0.75, 0.5), rgb("6e4a34"), r=0.6, lift=6.4, dim=dim)
+        s.put(s.circle(*at(0.3, -12), 2.0), rgb("e070ff"), r=1.6, lift=7, glow=0.55)
+        for a in ((-1.6, 4), (1.6, -1), (-1.6, -5)):
+            s.put(blob([(a[0] * 0.2, a[1]), (a[0], a[1] - 1.4), (a[0] * 1.3, a[1] - 0.2)]), rgb("7cc044"), r=0.5, lift=7, dim=dim)
     elif kind == "blade":
         s.put(blob([(-0.6, -1.2), (-1.0, -5.0), (0.2, -9.4), (3.0, -12.4), (2.4, -8.4), (1.2, -4.4), (0.8, -1.2)]), STEEL * 1.25, r=0.8, lift=6, **how)
         s.put(s.line(*at(-1.4, -1.2), *at(1.6, -1.2), 0.5), GOLD, r=0.5, lift=7, dim=dim)
@@ -267,6 +278,12 @@ def headgear(s, kind, h, look):
                 s.put(s.line(*h(*a), *h(*b), 0.5, 0.36), rgb("d0b080"), r=0.5, lift=6)
         s.put(hs([(-2.0, 3.6), (-4.6, 3.2), (-4.8, -1.6), (-2.8, -4.6), (0.6, -5.2), (3.4, -3.2), (3.4, -1.8), (0.8, -2.8), (-1.2, -1.0), (-1.4, 1.6)]), look["cape"] * 1.15, r=1.8, lift=8, shadow=0.6)
         s.put(hs([(-1.8, -3.6), (0.2, -5.6), (1.0, -3.2), (-0.4, -2.4)]), rgb("8abf54"), r=0.7, lift=9, shadow=0.3)
+    elif kind == "thorns":
+        for a, b in [((-2.8, -2.4), (-5.6, -6.6)), ((-1.4, -3.4), (-2.4, -8.6)), ((0.4, -3.6), (1.0, -8.0)), ((2.0, -3.0), (4.4, -6.0))]:
+            s.put(s.line(*h(*a), *h(*b), 0.8, 0.25), rgb("4c3040"), r=0.6, lift=8.4, shadow=0.3)
+        s.put(hs([(-3.4, -1.6), (-1.6, -3.8), (0.6, -4.2), (3.2, -2.8), (3.3, -1.7), (0.8, -2.8), (-1.4, -2.4), (-3.0, -0.6)]), rgb("5c3c4c"), r=0.8, lift=9, shadow=0.5)
+        for x, y in ((-1.8, -3.0), (0.6, -3.5), (2.6, -2.5)):
+            s.put(s.circle(*h(x, y), 0.6), rgb("ea6cff"), r=0.5, lift=10, glow=0.35)
     elif kind in ("visor", "crest"):
         metal = look["plate"]
         s.put(hs([(-0.4, -4.4), (-3.4, -6.8), (-6.4, -5.6), (-7.0, -1.4), (-5.6, 1.4), (-4.4, -1.6), (-2.6, -3.4)]), look["cloth"] * 1.15, r=1.3, lift=7, shadow=0.4)
@@ -414,7 +431,7 @@ def slim_poses(kind):
     thrust = [(-0.4, (1.6, 3.2), 1.05), (-1.0, (-0.2, 2.6), 1.30), (0.8, (5.0, 2.4), 1.46), (1.8, (7.0, 2.2), 1.50), (1.4, (6.0, 2.6), 1.46), (0.4, (3.4, 3.2), 1.25)]
     slash = [(-0.4, (3.0, 0.6), 0.10), (-1.2, (0.6, -3.0), -0.70), (-0.4, (3.2, -2.6), 0.20), (1.6, (6.6, 1.0), 1.25), (2.0, (6.6, 3.4), 1.85), (0.8, (4.8, 3.0), 0.95)]
     beat = [(0.0, (4.6, 2.6), 0.10), (-0.6, (4.2, 0.6), -0.10), (-0.6, (4.4, 0.2), -0.05), (0.6, (5.4, 2.0), 0.35), (1.0, (5.8, 3.2), 0.50), (0.4, (5.0, 3.0), 0.25)]
-    for k, (lean, g, ang) in enumerate({"spear": thrust, "staff": beat}.get(look["weapon"], slash)):
+    for k, (lean, g, ang) in enumerate({"spear": thrust, "staff": beat, "root": beat}.get(look["weapon"], slash)):
         o = {"spear": thrust}.get(look["weapon"], slash)[(k + 3) % 6]
         near = (g[0] + lean * 0.3, cy + g[1])
         out.append({"hip": (lean * 0.3, hy + 0.3), "chest": (0.8 + lean, cy + 0.3), "head": (1.6 + lean * 1.3, ny + 0.4), "tilt": lean * 0.06, "lfar": (3.6, 0, 0), "lnear": (-3.2, 0, 0), "blow": 0.4 - lean * 0.4, "flap": lean * 0.3,
@@ -427,12 +444,90 @@ def slim_poses(kind):
     return out
 
 
+# --- the eagle and its rider
+
+PLUME, PLUME_D, CREAM = rgb("b0662c"), rgb("6c3a20"), rgb("fff0d4")
+
+
+def wing(s, root, up, dim, lift, long=1.0):
+    """up: angle of the arm above the level."""
+    root = np.array(root, float)
+    arm = np.array([-0.50 * np.cos(up) - 0.12, -np.sin(up)]) * 17.0 * (0.4 + 0.6 * long)
+    for row, (reach, wide, col) in enumerate(((10.0, 1.7, PLUME_D), (6.4, 1.6, PLUME), (3.4, 1.5, rgb("e09a4c")))):
+        for j in range(8):
+            u = 0.12 + 0.88 * j / 7
+            way = np.array([-0.82 - 0.1 * u, 0.62 - 0.75 * u * np.clip(up, -0.4, 1.0)])
+            end = root + arm * u + way / np.hypot(*way) * reach * long * (1.0 - 0.25 * abs(u - 0.6))
+            s.put(s.line(*(root + arm * u), *end, wide, wide * 0.5), CREAM * 0.95 if row == 0 and j > 5 else col, r=1.2, lift=lift + row * 0.7, dim=dim, melt=0.2, shadow=0.35)
+    s.put(s.line(*root, *(root + arm), 1.9, 0.9), PLUME * 1.1, r=1.5, lift=lift + 2.6, dim=dim, shadow=0.3)
+
+
+def rider(k):
+    """8 beats of the wings, 6 pictures of a fight on the ground, 4 of a rest there."""
+    s = Cast(TALL_W, TALL_H, TX, TY, 12)
+    peck, near, far = 0.0, 0.0, 0.0
+    if k < 8:
+        p = k / 8 * 2 * np.pi
+        b = np.array([0.0, -13.0 + 1.3 * np.cos(p)])
+        near = far = 0.25 + 0.95 * np.sin(p)
+    elif k < 14:
+        q = (k - 8) / 6 * 2 * np.pi
+        b, peck = np.array([0.6 * np.sin(q), -10.5]), 0.5 - 0.5 * np.cos(q)
+        near = far = 0.75 + 0.35 * np.sin(q)
+    else:
+        q = (k - 14) / 4 * 2 * np.pi
+        b = np.array([0.0, -10.5 + 0.3 * np.sin(q)])
+        near = far = -0.30 + 0.06 * np.sin(q)
+    at = lambda x, y: tuple(b + (x, y))
+    blob = lambda pts: s.blob([at(*q) for q in pts])
+    fold = 1.0 if k < 14 else 0.62
+    wing(s, at(4.6, -3.6), far + 0.12, 0.6, 0, fold)
+    for j in range(4):
+        s.put(s.line(*at(-6, 0.4), *at(-15.0 + abs(j - 1.5) * 1.2, 0.2 + j * 1.5), 1.5, 1.0), CREAM * 0.95 if j % 2 else PLUME_D, r=1.1, lift=1, shadow=0.4)
+    for x, dim in ((2.8, 0.7), (-0.6, 1.0)):  # talons
+        foot = (at(x, 0)[0] + 1.0, -0.6) if k >= 8 else at(x - 3.0, 7.4)
+        s.put(s.line(*at(x, 2.6), *foot, 1.5, 0.8), rgb("e8b038"), r=1.0, lift=1, dim=dim)
+        for a in (-1.6, 1.2, 2.8):
+            s.put(s.line(*foot, foot[0] + a, foot[1] + (0.6 if k >= 8 else 1.6), 0.55, 0.3), rgb("d89c2c"), r=0.5, lift=2, dim=dim)
+    s.put(blob([(-8.4, 0.2), (-4, -3.6), (2, -4.8), (7.4, -4.6), (9.4, -0.8), (6.0, 3.6), (0, 4.6), (-5.6, 3.0)]), PLUME, r=4.4, lift=2, shadow=0.7)
+    for x, y in ((6.6, 0.4), (4.4, 2.2), (2.0, 3.0), (6.4, -1.8), (4.0, 0.0)):
+        s.put(s.line(*at(x, y - 0.8), *at(x - 1.8, y + 0.6), 0.6, 0.3), rgb("e8b070"), r=0.5, melt=0.6, lift=6)
+    n = np.array([1.5, 4.6]) * peck
+    head = lambda pts: s.blob([at(x + n[0] * w, y + n[1] * w) for x, y, w in pts])
+    s.put(head([(4.6, -3.0, 0), (7.0, -7.6, 0.6), (10.0, -10.4, 1), (13.2, -10.0, 1), (14.0, -7.4, 1), (11.6, -4.6, 0.8), (9.6, -0.4, 0.1), (6.4, 0.2, 0)]), CREAM, r=2.8, lift=5, shadow=0.6)
+    s.put(head([(12.6, -9.2, 1), (15.4, -9.0, 1), (17.4, -7.0, 1), (17.0, -4.8, 1), (15.8, -6.2, 1), (12.8, -6.6, 1)]), rgb("f4b428"), r=1.2, lift=7, shadow=0.4)
+    s.put(s.circle(*at(12.0 + n[0], -8.6 + n[1]), 0.75), rgb("2a1a20"), r=0.4, lift=8, melt=0.12, full=0.2)
+    s.put(s.line(*at(10.6 + n[0], -9.9 + n[1]), *at(13.2 + n[0], -9.2 + n[1]), 0.4), PLUME_D, r=0.3, lift=9)
+    # the rider, in white and sky blue
+    hip, chest = np.array(at(-0.6, -5.4)), np.array(at(0.4, -11.4))
+    top = chest + (1.0, -5.0)
+    sky, white = rgb("3c8ee0"), rgb("f0f4fa")
+    s.put(s.blob([chest + (0.6, -1.2), chest + (-1.8, -1.2), chest + (-6.6, 3.0), chest + (-10.0, 5.6), chest + (-6.6, 6.8), hip + (-1.6, 0.6), chest + (1.0, 3.0)]), sky, r=2.4, lift=5, shadow=0.5)
+    s.put(s.blob([chest + (-2.0, -1.4), chest + (1.9, -1.4), chest + (2.4, 1.2), hip + (2.2, 0.8), hip + (-2.4, 0.8), chest + (-2.2, 1.4)]), white, r=2.4, lift=7, shadow=0.6)
+    s.put(s.line(*(hip + (-1.9, -0.8)), *(hip + (2.0, -0.8)), 0.6), GOLD, r=0.5, lift=9)
+    limb(s, hip + (0.4, 0.4), hip + (3.4, 5.6), 1.6, 1.35, 1.1, -1, rgb("44546e"), 3.4, 3.4, lift=8, shadow=0.4)
+    s.put(s.blob([hip + (2.6, 4.6), hip + (4.4, 4.6), hip + (6.8, 6.6), hip + (2.6, 6.8)]), rgb("6e4a2c"), r=0.9, lift=9)
+    s.put(s.blob([top + (0.8, -2.8), top + (-2.2, -2.2), top + (-3.2, 0.8), top + (-3.6, 4.4), top + (-5.2, 8.0), top + (-2.2, 7.4), top + (-0.8, 3.2)]), rgb("b8442a"), r=1.4, lift=7, shadow=0.4)
+    s.put(s.circle(*(top + (0.5, 0)), 2.35), ELF_SKIN, r=2.0, lift=8, shadow=0.4)
+    s.put(s.blob([top + (-0.4, 0.4), top + (-1.4, -0.9), top + (-4.0, -2.4), top + (-2.2, 0.6)]), ELF_SKIN, r=0.7, lift=10)
+    s.put(s.circle(*(top + (1.7, -0.2)), 0.42), rgb("20405a"), r=0.3, lift=10, melt=0.12, full=0.2)
+    s.put(s.blob([top + (-2.0, -0.8), top + (-1.2, -2.8), top + (1.0, -3.2), top + (3.0, -1.4), top + (1.0, -1.7)]), STEEL * 1.2, r=1.0, lift=10, shadow=0.3)
+    s.put(s.blob([top + (-0.4, -2.2), top + (-3.4, -5.4), top + (-1.6, -5.0), top + (0.6, -2.6)]), white, r=0.6, lift=11)
+    hand_ = chest + (5.2, 3.0 + peck)
+    weapon(s, "spear", *hand_, 1.25 + 0.25 * peck)
+    limb(s, chest + (0.2, -0.4), hand_, 1.25, 1.1, 0.9, 1, sky, 3.3, 3.3, lift=9, shadow=0.5)
+    s.put(s.circle(*hand_, 1.1), ELF_SKIN, r=0.9, lift=11)
+    wing(s, at(2.0, -2.8), near, 1.0, 9) if k < 14 else wing(s, at(-1.8, -2.4), near, 1.0, 4, fold)
+    return s
+
+
 ARCHER_AIM = [-0.70, -0.45, -0.20, 0.05, 0.30]
 
 # --- sheets: 8 pictures in a row
 
 SHEETS = {"sprites/dwarf/body.png": ("dwarf", False), "sprites/dwarf/body_apron.png": ("dwarf", True)}
 SHEETS.update({"sprites/%s/%s.png" % ("human" if FOLK[k].get("human") else "elf", k): ("slim", k) for k in FOLK})
+SHEETS["sprites/elf/rider.png"] = ("rider", None)
 ROWS = [("walk",), ("swing",), ("stand", "climb"), ("stir", "drink")]  # of the dwarves, each once per layer
 
 
@@ -440,6 +535,8 @@ def jobs(rel):
     kind, what = SHEETS[rel]
     if kind == "slim":
         return [(kind, what, None, k) for k in range(len(slim_poses(what)))]
+    if kind == "rider":
+        return [(kind, what, None, k) for k in range(18)]
     return [(kind, what, action, k) for row in ROWS for action in row for k in range(len(dwarf_poses()[action]))]
 
 
@@ -449,6 +546,8 @@ def paint_frame(job):
     rng = np.random.default_rng(21)
     if kind == "slim":
         return [small(slim(slim_poses(what)[k], what).oil(rng, 0.36, rough=0.12), 2)]
+    if kind == "rider":
+        return [small(rider(k).oil(rng, 0.36, rough=0.12), 2)]
     s = dwarf(dwarf_poses()[action][k], what)
     pic = s.oil(rng, 0.36, rough=0.12)
     out = [small(pic, 2)]

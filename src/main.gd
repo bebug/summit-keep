@@ -60,6 +60,7 @@ var autosave_t := 0.0
 var pan_dist := 0.0
 var fuses := []  ## gas that is about to blow up: number of the pocket, seconds left
 var met := []  ## kinds of elves that came before
+var news := ""  ## what happened to a boss, told again when the wave is over
 var plans := []  ## traps from Building.PLANS that the clan can build
 var pick_queue := []  ## tiers of the picks that are paid for and wait for a forge
 var dwarf_layer: Node2D
@@ -269,6 +270,20 @@ func _restore_colony(d: Dictionary) -> void:
 		o.fare = s.get("fare", 1)
 		o.meal_t = s.get("meal_t", o.meal_t)
 		o.tier = s.get("tier", d.get("pick_tier", 0))
+	if d.has("raid") and not d["raid"].has("bosses"):
+		raid.bosses_from(_depth_used())
+
+
+## How deep the clan of an older saved game has got: by its picks and its buildings.
+func _depth_used() -> int:
+	var best := pick_tier
+	for t: int in pick_queue:
+		best = maxi(best, t)
+	for b in world.buildings:
+		best = maxi(best, maxi(Building.DEPTH.get(b.type, 0), b.pick))
+		for t: int in b.picks:
+			best = maxi(best, t)
+	return mini(best, World.PICK_NAME.size() - 1)
 
 
 func save_game(path := SaveGame.MANUAL) -> bool:
@@ -404,6 +419,8 @@ func ghost_rect() -> Rect2i:
 
 
 func build_error(r: Rect2i) -> String:
+	if Building.DEPTH.get(build_type, 0) > depth():
+		return "Nobody knows how to build this yet"
 	if not knows(build_type):
 		return "The plan is missing. Search the old halls"
 	var err := world.place_error(r, build_type)
@@ -412,6 +429,16 @@ func build_error(r: Rect2i) -> String:
 	if err == "" and not can_afford(Building.TYPES[build_type]["cost"]):
 		err = "Needs " + cost_text(Building.TYPES[build_type]["cost"])
 	return err
+
+
+## The best pick the clan has the plans for. Every boss drops those for the next one.
+func depth() -> int:
+	return mini(raid.bosses, World.PICK_NAME.size() - 1)
+
+
+## Who has the plans for this pick, or "" if the clan knows them.
+func plans_with(tier: int) -> String:
+	return Elf.KINDS[Raid.BOSSES[tier - 1]]["name"] if tier > depth() else ""
 
 
 ## False for a trap whose plan still lies in some old hall.
@@ -527,7 +554,7 @@ func flooded(b: Building) -> bool:
 func site_ready(b: Building) -> bool:
 	if not b.built:
 		return true
-	if flooded(b):
+	if flooded(b) or b.vines:
 		return false
 	if b.type == "forge":
 		return b.stock > 0 or b.pick > 0 or not pick_queue.is_empty() or _wants_bolts(b)
@@ -759,7 +786,7 @@ func _loot_hall(p: Dictionary, at: Vector2, plan: String) -> void:
 		# somebody has lived here all alone, with a good pick
 		var c: Vector2i = p["cells"][-4]
 		var d := _add_dwarf(c, dwarves.size())
-		d.tier = maxi(p.get("tier", 1), 1)
+		d.tier = mini(maxi(p.get("tier", 1), 1), depth())
 		hud.flash("%s has lived alone in this old hall\nand joins the clan with a %s%s" % [d.dname, World.PICK_NAME[d.tier].to_lower(), found], 8.0)
 		overlay.add_pop(at, d.dname + " joins the clan", Color(1.0, 0.9, 0.6), 4.0)
 		return
@@ -832,6 +859,11 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		sound.ui("level", 1.4)
 		if keep_level == Building.KEEP.size():
 			raid.call_last_assault()
+		return
+	if b.type == "roots":
+		b.target.vines = null
+		overlay.add_pop(pos, b.target.title() + " is free again", Color(1.0, 0.9, 0.6))
+		sound.at("chop", pos)
 		return
 	if b.type == "upgrade":
 		var up := b.target
@@ -958,9 +990,31 @@ func wave_over(gold: int) -> void:
 		text += "\nA thunderstorm draws near and comes with wave %d. Lightning strikes elves,\nbut rain will run in through the openings of the traps. A drain helps." % (raid.wave + 1)
 	if _hear_of_hall():
 		text += "\nThe guards tell of an old hall in the rock.\nA scroll marks it on the map."
-	hud.flash(text, 8.0)
+	if news != "":
+		text = news + "\n" + text
+		news = ""
+	hud.flash(text, 12.0 if text.count("\n") > 3 else 8.0)
 	sound.ui("wave_over")
 	Music.want(get_tree().root, "calm")
+
+
+## The plans for the next pick lie where the boss fell.
+func boss_beaten(e: Elf) -> void:
+	news = "The %s is beaten!" % Elf.KINDS[e.kind]["name"]
+	if raid.bosses <= Raid.BOSSES.size():
+		var fresh := Building.DEPTH.keys().filter(func(t: String): return Building.DEPTH[t] == raid.bosses).map(func(t: String): return Building.TYPES[t]["name"].to_lower())
+		var pick: String = World.PICK_NAME[raid.bosses].to_lower()
+		news += "\nPlans for the %s lay in the dust. Order it at the forge and dig deeper." % pick
+		if not fresh.is_empty():
+			news += "\nNew to build: %s" % ", ".join(fresh)
+		overlay.add_pop(raid.spot(e) * World.CELL + Vector2(-50, -70), "Plans for the " + pick, Color(1.0, 0.8, 0.4), 6.0)
+		sound.ui("level", 1.4)
+	hud.flash(news, 10.0)
+
+
+func boss_away(e: Elf) -> void:
+	news = "The %s got away%s and comes back with wave %d." % [Elf.KINDS[e.kind]["name"], " with the plans" if raid.bosses < Raid.BOSSES.size() else "", raid.boss_due]
+	hud.flash(news, 8.0)
 
 
 func storm_begins() -> void:
@@ -1015,7 +1069,7 @@ func _smite_click() -> void:
 	if err == "":
 		var factor := Raid.smite_factor(smite_ring())
 		if factor > 1.0:
-			overlay.add_pop(raid.at(e.s) * World.CELL + Vector2(-60, -96), "Perfect! x2" if factor == 2.0 else "Good! x1.5", Color(1.0, 0.85, 0.3) if factor == 2.0 else Color(0.75, 0.92, 1.0))
+			overlay.add_pop(raid.spot(e) * World.CELL + Vector2(-60, -96), "Perfect! x2" if factor == 2.0 else "Good! x1.5", Color(1.0, 0.85, 0.3) if factor == 2.0 else Color(0.75, 0.92, 1.0))
 		_lock_smite(null)
 		raid.smite(e, factor)
 	else:
@@ -1030,7 +1084,7 @@ func horn_or_look() -> void:
 		raid.sound_horn()
 	elif not raid.elves.is_empty():
 		var first: Elf = raid.elves.reduce(func(a: Elf, b: Elf): return b if b.s > a.s else a)
-		var at := raid.at(first.s) * World.CELL
+		var at := raid.spot(first) * World.CELL
 		cam.position = at
 		_keep_view_inside()
 		if not view_rect().has_point(at):
@@ -1063,7 +1117,7 @@ func order_pick(tier: int) -> void:
 
 
 func can_order_pick(tier: int) -> bool:
-	return pick_tier >= tier - 1 and count_built("forge") > 0 and picks_missing(tier) > 0 and can_afford(Building.PICK_COST[tier])
+	return tier <= depth() and pick_tier >= tier - 1 and count_built("forge") > 0 and picks_missing(tier) > 0 and can_afford(Building.PICK_COST[tier])
 
 
 ## Tells dwarves about finished picks: diggers first, then miners, then everybody else.
@@ -1353,6 +1407,8 @@ func _building_info(b: Building) -> String:
 	var s := "Ready"
 	if flooded(b):
 		return b.title() + "\nFlooded. Dig a drain, or wait until the water seeps away"
+	if b.vines:
+		return b.title() + "\nOvergrown by the root witch. A dwarf has to chop it free"
 	if b.needs_worker() and b.worker == null:
 		return b.title() + "\nStands still: click it and assign a dwarf"
 	if Building.RECIPES.has(b.type):
@@ -1453,7 +1509,7 @@ func _cell_info(c: Vector2i) -> String:
 		if sign > 0:
 			return "%s, %s\n%s" % [World.POCKET_SIGN[sign], s.to_lower(), "Click this cell to break through" if world.pocket_at(c) >= 0 else World.POCKET_TIP[sign]]
 		var need: int = World.PICK_TIER[t]
-		var ok := "" if need <= pick_tier else "  (nobody has it)"
+		var ok := "" if need <= pick_tier else ("  (nobody has it)" if need <= depth() else "\nThe %s has the plans for it. Beat it in a great assault" % plans_with(need))
 		return s + "\nDig %.1f s  -  needs %s%s" % [World.DIG_TIME[t] / (1.0 + Dwarf.PICK_BONUS * pick_tier), World.PICK_NAME[need], ok]
 	if t == World.TUNNEL and world.vein[i] > 0:
 		return "%s vein\nBuild a mine on it, it never runs out" % World.ORE_NAME[world.vein[i]]

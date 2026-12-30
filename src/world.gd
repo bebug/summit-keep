@@ -1094,7 +1094,7 @@ func place(type: String, r: Rect2i) -> Building:
 
 ## True if a dwarf may still work on this: a building, the keep, or an upgrade.
 func has_site(b: Building) -> bool:
-	return buildings.has(b) or b == keep_site or (b.target != null and b.target.works == b and buildings.has(b.target))
+	return buildings.has(b) or b == keep_site or (b.target != null and b in [b.target.works, b.target.vines] and buildings.has(b.target))
 
 
 func remove_building(b: Building) -> void:

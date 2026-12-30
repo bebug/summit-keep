@@ -57,18 +57,22 @@ const TYPES := {
 		"tip": "Burns the first elf in sight, up to 12 cells away, armour or not. Lights pitch. Works on its own.\nMust touch the outer crust beside the path. One crystal lasts 6 seconds."},
 	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
 	"upgrade": {"name": "Upgrade", "size": Vector2i(1, 1), "cost": {}, "time": 6.0, "tip": ""},
+	"roots": {"name": "Roots", "size": Vector2i(1, 1), "cost": {}, "time": 5.0, "tip": ""},
 	"reinforce": {"name": "Stronger walls", "size": Vector2i(1, 1), "cost": {"blocks": 40, "steel": 20, "gold": 60}, "time": 20.0, "tip": ""},
 	"keep": {"name": "Keep", "size": Vector2i(1, 1), "cost": {}, "time": 30.0, "tip": ""},
 }
 ## Upgrades have no end. Every level costs this much more than the one before.
 const DEARER := 1.5
-const NO_UPGRADE := ["house", "repair", "keep", "upgrade", "reinforce"]
+const NO_UPGRADE := ["house", "repair", "keep", "upgrade", "reinforce", "roots"]
 const POWER := 1.4  ## damage of a trap per level
 const HUNGRIER := 1.2  ## ammunition per shot and level
 const ROOMIER := 1.6  ## storage per level; more than DEARER, so that the next level always fits in
 const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor", "spout", "steam", "blast", "prism"]
 ## Traps the clan has to find the plans for, in old halls: tier of the pick for the rock where they turn up.
 const PLANS := {"roller": 0, "trapdoor": 0, "steam": 1, "spout": 1, "blast": 2, "prism": 2}
+## Buildings whose goods lie deeper: how many bosses have to be beaten before anybody thinks of them.
+## Each boss drops the plans for the next pick, and with it the clan gets one kind of rock deeper.
+const DEPTH := {"copper_smelter": 1, "steelworks": 1, "coppersmith": 1, "pitch": 1, "spout": 1, "steam": 1, "powder": 2, "blast": 2, "prism": 2}
 ## What a trap shoots with: goods, room for how many, use per shot.
 const AMMO := {"rockfall": {"res": "stone", "cap": 16, "shot": 2}, "thrower": {"res": "bolts", "cap": 24, "shot": 1}, "roller": {"res": "boulders", "cap": 4, "shot": 1},
 	"spout": {"res": "pitch", "cap": 12, "shot": 3}, "steam": {"res": "coal", "cap": 12, "shot": 2}, "blast": {"res": "powder", "cap": 8, "shot": 2}, "prism": {"res": "crystal", "cap": 6, "shot": 1}}
@@ -117,7 +121,7 @@ const KEEP := [
 	{"name": "Stone keep", "cost": {}},
 	{"name": "Guarded keep", "cost": {"stone": 40, "gold": 10, "meals": 10}, "wave": 3, "draws": "Druids and blade dancers have heard of it."},
 	{"name": "Golden keep", "cost": {"blocks": 20, "steel": 8, "gold": 40, "beer": 10}, "wave": 7, "draws": "Ironclads and captains want its gold."},
-	{"name": "Summit Keep", "cost": {"blocks": 40, "steel": 20, "gold": 80, "crystal": 15}, "wave": 11, "draws": "The elves gather for a last assault."}]
+	{"name": "Summit Keep", "cost": {"blocks": 40, "steel": 20, "gold": 80, "crystal": 15}, "wave": 15, "draws": "The elves gather for a last assault."}]
 
 var type := ""
 var rect := Rect2i()
@@ -141,7 +145,9 @@ var bolts_on := false  ## forge: make bolts while no pick is ordered
 var level := 1
 var ordered := 0  ## levels that are paid for
 var works: Building  ## the upgrade in progress
-var target: Building  ## upgrade: what gets better
+var vines: Building  ## trap: roots of the witch over its opening, until a dwarf has chopped them
+var grown := 0.0  ## roots: how far they have spread, 0 to 1
+var target: Building  ## upgrade: what gets better; roots: the trap below
 var dealt := 0.0  ## trap: damage done in all
 var dealt_wave := 0.0  ## and in this wave
 var beam_at: Elf  ## crystal beam: who it burns right now
@@ -266,8 +272,13 @@ func start_works() -> void:
 	works.target = self
 
 
+func overgrow() -> void:
+	vines = Building.new("roots", Rect2i(work_spot(), Vector2i.ONE))
+	vines.target = self
+
+
 func to_save() -> Dictionary:
-	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "level": level, "ordered": ordered, "dealt": dealt, "dealt_wave": dealt_wave, "works": works.progress if works else -1.0, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
+	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "level": level, "ordered": ordered, "dealt": dealt, "dealt_wave": dealt_wave, "works": works.progress if works else -1.0, "vines": vines.progress if vines else -1.0, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
 
 
 ## Older saved games had one smelter for both metals.
@@ -287,6 +298,10 @@ static func from_save(d: Dictionary) -> Building:
 		b.set(k, d.get(k, b.get(k)))
 	if b.type == "smelter":
 		b._split_smelter()
+	if d.get("vines", -1.0) >= 0.0:
+		b.overgrow()
+		b.vines.progress = d["vines"]
+		b.vines.grown = 1.0
 	if b.ordered > 0:
 		b.start_works()
 		b.works.progress = maxf(d["works"], 0.0)

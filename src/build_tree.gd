@@ -16,8 +16,7 @@ const SHELF := 98.0  ## step between rows of boxes that no lines join
 const LIVING := 0.0
 const PRODUCTION := LIVING + TITLE + SHELF * 2.0 + 18.0
 const TOP := PRODUCTION + TITLE + 32.0  ## first row of the tree
-const TRAPS := TOP + ROW_H * 6.0 + 14.0
-const PARTS := {"Living": LIVING, "Production": PRODUCTION, "Traps": TRAPS}
+const PARTS := ["Living", "Production", "Traps"]
 const HINT := {"Living": "Beds, food and room for goods", "Production": "At the lower right of each box: what it makes. Numbers at the lines: suppliers for one workplace", "Traps": "At the lower right of each box: its ammunition"}
 const HEAD := ["Raw goods", "First step", "Second step", "Third step"]
 ## Place of each building in the tree: column and row.
@@ -37,6 +36,8 @@ const SHORT := Color(0.78, 0.16, 0.10)
 var main: Node
 var boxes := {}  ## type -> Button
 var links := []  ## each: from, to, good, need (0 for ammunition and price)
+var depth := -1  ## what lies deeper is not shown, see Building.DEPTH
+var traps_y := 0.0  ## top of the part with the traps
 var hovered := ""
 var t := 0.0
 var drawn_t := -1.0
@@ -79,7 +80,7 @@ func setup(m: Node, hud: Hud) -> void:
 	for type: String in PLACE:
 		_add_box(type, hud.type_button(type), Vector2(PLACE[type].x * COL_W, TOP + PLACE[type].y * ROW_H))
 	for k in TRAP_ROW.size():
-		_add_box(TRAP_ROW[k], hud.type_button(TRAP_ROW[k]), Vector2(k % 4 * COL_W, TRAPS + TITLE + k / 4 * SHELF))
+		_add_box(TRAP_ROW[k], hud.type_button(TRAP_ROW[k]), Vector2(k % 4 * COL_W, 0))
 	for to: String in PLACE.keys() + TRAP_ROW:
 		for from: String in PLACE:
 			for good: String in Hud.RES_ORDER:
@@ -91,7 +92,36 @@ func setup(m: Node, hud: Hud) -> void:
 					links.append({"from": from, "to": to, "good": good, "need": 0})
 				elif TRAP_ROW.has(to) and (Building.AMMO.has(to) and Building.AMMO[to]["res"] == good or Building.TYPES[to]["cost"].has(good)):
 					links.append({"from": from, "to": to, "good": good, "need": 0, "trap": true})
-	custom_minimum_size = Vector2(WIDTH, TRAPS + TITLE + SHELF * 2.0)
+	arrange(0)
+
+
+func part_y(part: String) -> float:
+	return {"Living": LIVING, "Production": PRODUCTION, "Traps": traps_y}[part]
+
+
+## Shows only what the clan can know of. The part with the traps moves up below the tree.
+func arrange(to: int) -> void:
+	if to == depth:
+		return
+	depth = to
+	var rows := 0.0
+	for type: String in PLACE:
+		boxes[type].visible = _shown(type)
+		if _shown(type):
+			rows = maxf(rows, PLACE[type].y + 1.0)
+	traps_y = TOP + ROW_H * rows + 14.0
+	var n := 0
+	for type: String in TRAP_ROW:
+		boxes[type].visible = _shown(type)
+		if _shown(type):
+			boxes[type].position = Vector2(EDGE + n % 4 * COL_W, traps_y + TITLE + n / 4 * SHELF)
+			n += 1
+	custom_minimum_size = Vector2(WIDTH, traps_y + TITLE + SHELF * ceilf(n / 4.0))
+	queue_redraw()
+
+
+func _shown(type: String) -> bool:
+	return Building.DEPTH.get(type, 0) <= depth
 
 
 ## Puts a building outside the chains into the first part.
@@ -201,7 +231,7 @@ func _route(p: Vector2, q: Vector2, from: int, to: int, n: int) -> PackedVector2
 func _draw() -> void:
 	var font := get_theme_font("font", "Label")
 	for part: String in PARTS:
-		var y: float = PARTS[part]
+		var y := part_y(part)
 		if y > 0.0:
 			draw_line(Vector2(EDGE, y - 8), Vector2(WIDTH, y - 8), Color(INK, 0.35), 2.0)
 		draw_string(font, Vector2(EDGE, y + 32), part, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, INK)
@@ -209,10 +239,11 @@ func _draw() -> void:
 		draw_string(font, Vector2(EDGE + past, y + 31), HINT[part], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(INK, 0.75))
 	for k in HEAD.size():
 		draw_string(font, Vector2(EDGE + k * COL_W, TOP - 12), HEAD[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(INK, 0.9))
+	var known := links.filter(func(l: Dictionary): return _shown(l["from"]) and _shown(l["to"]))
 	# frames around everything that belongs to the box under the mouse
 	if hovered != "":
 		var kin := {hovered: true}
-		for l: Dictionary in links:
+		for l: Dictionary in known:
 			if hovered in [l["from"], l["to"]]:
 				kin[l["from"]] = true
 				kin[l["to"]] = true
@@ -222,7 +253,7 @@ func _draw() -> void:
 	lit_ways.clear()
 	var slot := {}  # links already drawn into a box
 	var count := {}
-	var shown := links.filter(func(l: Dictionary): return not l.has("trap"))  # frames are enough for traps
+	var shown := known.filter(func(l: Dictionary): return not l.has("trap"))  # frames are enough for traps
 	for l: Dictionary in shown:
 		count[l["to"]] = count.get(l["to"], 0) + 1
 	for l: Dictionary in shown:
