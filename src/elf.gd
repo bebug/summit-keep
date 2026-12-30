@@ -16,7 +16,7 @@ const KINDS := {
 	"bulwark": {"name": "Bulwark", "hp": 100.0, "speed": 1.2, "power": 45.0, "loot": 40, "boss": true, "shield": true, "size": 1.75,
 		"hint": "Nothing gets through the Bulwark's shield. Strike from behind, while they climb a wall, or when they put it aside to fight at the gate"},
 	"rider": {"name": "Eagle rider", "hp": 130.0, "speed": 1.9, "power": 50.0, "loot": 60, "boss": true, "wings": true, "size": 1.6,
-		"hint": "The eagle flies above rocks, fire and trapdoors. Bolts, crystal, arrows and lightning reach it.\nNow and then it rests on the ground, and then everything does"},
+		"hint": "The eagle flies above rocks, fire and trapdoors. Bolts, crystal, arrows and lightning reach it.\nNow and then it rests on the ground, and then everything does.\nFrom halfway up it swoops at the keep after every rest"},
 	"witch": {"name": "Root witch", "hp": 170.0, "speed": 1.3, "power": 50.0, "loot": 80, "boss": true, "roots": true, "size": 1.5,
 		"hint": "The root witch overgrows one trap after another. Dwarves have to chop them free.\nKeep some without work, and traps in several places"},
 	"king": {"name": "Fallen king", "hp": 280.0, "speed": 1.1, "power": 60.0, "loot": 150, "armour": 0.8, "storm": 0.5, "boss": true, "hammer": true, "size": 2.4,
@@ -42,6 +42,7 @@ var untold := 0.0  ## damage not shown yet
 var tell_t := 0.0
 var high := 0.0  ## cells above the path
 var resting := false  ## the eagle sits on the ground
+var dive := 0.0  ## the eagle swoops at the keep: 0 to 1 on its way there, then to 2 on its way back
 var turn_t := 0.0  ## seconds until the eagle lands or takes off, until the witch casts again or the king lifts his hammer
 var cast := 0.0  ## seconds the witch still stands and lets roots grow, or the king swings his hammer
 var fury := 0  ## the king: 1 on his knee after his first defeat, 2 up again
@@ -82,7 +83,7 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 	var pace_of_steps := 0.6 if boss else 1.0  # long legs
 	var frame := int(anim * 11.5 * pace_of_steps) % 8
 	if KINDS[kind].has("wings"):
-		if held or siege > 0.0:
+		if held or siege > 0.0 or (dive > 0.85 and dive < 1.12):
 			frame = 8 + int(anim * 7.0) % 6
 		else:
 			frame = int(anim * 9.0) % 8 if high > 0.15 else 14 + int(anim * 5.0) % 4
@@ -98,7 +99,7 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 		Art.put_glow(on, pos + Vector2(0, -28), 70.0 * rise / Raid.KNEE_RISE, Color(0.7, 0.85, 1.0, 0.6))
 	if fury == 2 and frame < 8:
 		frame = 24 + int(anim * 10.0) % 8  # he runs
-	on.draw_set_transform_matrix(Transform2D(0.0, Vector2(size, size), 0.0, pos))
+	on.draw_set_transform_matrix(Transform2D(0.0, Vector2(-size if dive >= 1.12 else size, size), 0.0, pos))
 	Art.put_folk(on, "elf/" + kind, frame, flash)
 	on.draw_set_transform(Vector2.ZERO)
 	if kind == "druid":

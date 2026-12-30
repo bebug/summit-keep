@@ -56,6 +56,9 @@ const BOSSES := ["bulwark", "rider", "witch"]  ## in this order. Each drops the 
 const FLY_HIGH := 3.4  ## cells the eagle flies above the path
 const FLY_LOW := 1.2  ## where rock hangs over the path
 const FLY_TIME := 8.0
+const DIVE_FROM := 0.45  ## from this part of the way on the eagle swoops at the keep whenever it takes off
+const DIVE_PACE := 14.0  ## cells per second
+const DIVE_HARM := 0.24  ## of what the rider does at the gate, with every swoop
 const REST_TIME := 5.0  ## with the way down
 const ROOT_REACH := 13.0  ## the witch lets roots grow over traps this far ahead of her
 const ROOT_EVERY := 6.0
@@ -667,7 +670,7 @@ func _run_wave(dt: float) -> void:
 			_grow_roots(e, dt)
 		elif Elf.KINDS[e.kind].has("hammer"):
 			_swing(e, dt)
-		if e.held or e.resting or e.cast > 0.0:
+		if e.held or e.resting or e.dive > 0.0 or e.cast > 0.0:
 			continue
 		if e.s < length:
 			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
@@ -738,15 +741,29 @@ func spot(e: Elf) -> Vector2:
 	if e.high <= 0.0:
 		return at(e.s - e.back)
 	var way := (at(maxf(e.s - 3.0, 0.0)) + at(e.s) + at(minf(e.s + 3.0, length))) / 3.0
-	return at(e.s).lerp(way, minf(e.high, 1.0)) - Vector2(0, e.high)
+	var p := at(e.s).lerp(way, minf(e.high, 1.0)) - Vector2(0, e.high)
+	if e.dive <= 0.0:
+		return p
+	# in a high bow to the towers and back
+	var goal := _keep_foot() + Vector2(-2.2, -2.6)
+	var top := Vector2(lerpf(p.x, goal.x, 0.55), minf(p.y, goal.y) - 7.0)
+	var u := smoothstep(0.0, 1.0, e.dive if e.dive < 1.0 else 2.0 - e.dive)
+	return p.lerp(top, u).lerp(top.lerp(goal, u), u)
 
 
 ## Flies for a while, rests for a while, and comes down for good at the gate.
 func _fly(e: Elf, dt: float) -> void:
+	if e.dive > 0.0:
+		_dive(e, dt)
+		return
 	e.turn_t -= dt
 	if e.resting and e.turn_t <= 0.0:
 		e.resting = false
 		e.turn_t = FLY_TIME
+		if e.s > length * DIVE_FROM:
+			e.dive = 0.001
+			main.sound.at_cell("leap", at(e.s))
+			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-40, -70), "It swoops at the keep!", Color(1.0, 0.55, 0.45), 2.0)
 	elif not e.resting and e.turn_t <= 0.0 and e.s < length - GUARD_REACH and not on_wall(e.s) and absf(at(e.s + 0.7).y - at(e.s - 0.7).y) < 1.0 and _under_sky(e.s):
 		e.resting = true
 		e.turn_t = REST_TIME
@@ -756,6 +773,24 @@ func _fly(e: Elf, dt: float) -> void:
 	if e.resting or e.s >= length - 1.5:
 		goal = 0.0
 	e.high = move_toward(e.high, goal, dt * 4.0)
+
+
+## To the keep, a blow with the claws, and back to the path. Only bolts, arrows and lightning can stop it.
+func _dive(e: Elf, dt: float) -> void:
+	e.high = move_toward(e.high, FLY_HIGH, dt * 4.0)
+	var before := e.dive
+	e.dive += dt * DIVE_PACE / maxf(at(e.s).distance_to(_keep_foot()) + 6.0, 20.0)
+	if before < 1.0 and e.dive >= 1.0:
+		var harm: float = Elf.KINDS[e.kind]["power"] * DIVE_HARM * menace()
+		var p := spot(e)
+		main.overlay.add_pop(p * World.CELL + Vector2(-10, -40), "-%s keep" % Num.short(ceilf(harm)), Color(1.0, 0.45, 0.35), 2.5)
+		main.sound.at_cell("siege", p, 1.2)
+		main.dust.dust(p, 1.4)
+		main.spawn_chips(p * World.CELL, World.LIME, 12)
+		main.shake = maxf(main.shake, 0.4)
+		hurt_keep(harm)
+	elif e.dive >= 2.0:
+		e.dive = 0.0
 
 
 func _grow_roots(e: Elf, dt: float) -> void:
@@ -984,7 +1019,7 @@ func draw_archers(on: CanvasItem) -> void:
 ## Those at the gate, or the keep would hide them.
 func draw_front(on: CanvasItem) -> void:
 	for e in elves:
-		if _in_front(e.s):
+		if (e.dive > 0.0 or _in_front(e.s)):
 			_draw_elf(on, e)
 
 
@@ -1339,7 +1374,7 @@ func _draw() -> void:
 	for p in pools:
 		_draw_pitch(p)
 	for e in elves:
-		if not _in_front(e.s):
+		if not (e.dive > 0.0 or _in_front(e.s)):
 			_draw_elf(self, e)
 	for p in pools:
 		_draw_fire_light(p)
@@ -1370,7 +1405,7 @@ func _in_front(s: float) -> bool:
 func _draw_elf(on: CanvasItem, e: Elf) -> void:
 	var cs := float(World.CELL)
 	var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else -15.0 * sin(e.leap / LEAP * PI)
-	if e.high > 0.3:  # shadow on the path
+	if e.high > 0.3 and e.dive <= 0.0:  # shadow on the path
 		on.draw_set_transform(at(e.s) * cs, 0.0, Vector2(1.0, 0.25))
 		on.draw_circle(Vector2.ZERO, 13.0, Color(0.1, 0.06, 0.12, 0.35))
 		on.draw_set_transform(Vector2.ZERO)
@@ -1462,7 +1497,7 @@ func to_save() -> Dictionary:
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
 	return {"bosses": bosses, "boss_due": boss_due, "boss_back": boss_back, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
-		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise])}
+		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise, e.dive])}
 
 
 func restore(d: Dictionary) -> void:
@@ -1505,4 +1540,6 @@ func restore(d: Dictionary) -> void:
 			e.fury = a[10]
 			e.down = a[11]
 			e.rise = a[12]
+		if a.size() > 13:
+			e.dive = a[13]
 		elves.append(e)
