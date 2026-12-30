@@ -29,6 +29,7 @@ var hp := 20.0
 var max_hp := 20.0
 var pace := 1.0
 var siege := 0.0  ## seconds spent hacking at the gate
+var back := 0.0  ## cells behind the gate, so that they do not all stand in one spot
 var hurt := 0.0  ## flashes after a hit
 var anim := 0.0
 var pit := 0.0  ## seconds until they climb out of a trapdoor

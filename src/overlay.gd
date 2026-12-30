@@ -86,9 +86,10 @@ func _draw_keep() -> void:
 		strips.append(Rect2(-36.8 + k * 14.22, top, 8.6, -92.0 - top))
 	for strip in strips:
 		draw_texture_rect_region(ktex, Rect2(at + strip.position, strip.size), Rect2((strip.position - kr.position) * px, strip.size * px))
-	main.raid.draw_guards(self)
 	for w: Vector2 in [Vector2(-24, -51), Vector2(8, -51), Vector2(-8, -71), Vector2(31, -41)]:
 		Art.put_glow(self, at + w, 15.0, Color(1.0, 0.75, 0.35, 0.22 + 0.06 * sin(t * 2.3 + w.x)))
+	main.raid.draw_front(self)
+	main.raid.draw_guards(self)
 
 
 func _draw() -> void:

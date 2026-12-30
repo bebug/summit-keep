@@ -72,6 +72,8 @@ const ARCHER_TIME := 2.2
 const ARROW_DAMAGE := 3.0
 const ARROW_SPEED := 20.0
 const GUARD_REACH := 7.0  ## guards meet elves this close to the gate
+const FRONT := 6.0  ## elves this close to the gate stand in front of the keep
+const QUEUE_GAP := 1.15  ## between two elves at the gate, times their size
 const DOOR := 2.75  ## way from the gate to the door
 
 const CRUST := 4  ## longest way from a trap through the crust, in cells
@@ -641,6 +643,7 @@ func _run_wave(dt: float) -> void:
 		else:
 			left.append(e)
 	elves = left
+	_line_up(dt)
 	if calm() and keep_hp > 0.0:
 		timer = CALM + _way_spared()
 		var gold := loot / LOOT_GOLD
@@ -656,12 +659,27 @@ func _run_wave(dt: float) -> void:
 			main.mountain_won()
 
 
+## They hack at the gate one behind the other, in front the one the guards pick. When it falls, the others
+## move up. Only where they stand changes, not how they fight.
+func _line_up(dt: float) -> void:
+	var room := 0.0
+	var before := 0.0  # half the room of the one in front
+	for e in elves:
+		if e.s < length:
+			continue
+		var half: float = QUEUE_GAP * Elf.KINDS[e.kind].get("size", 1.0) / 2.0
+		if before > 0.0:
+			room += before + half
+		before = half
+		e.back = move_toward(e.back, minf(room, FRONT - 1.0), dt * 2.0)
+
+
 # --- bosses
 
 ## Where the elf is. The eagle takes the shortest way over ledges and dips.
 func spot(e: Elf) -> Vector2:
 	if e.high <= 0.0:
-		return at(e.s)
+		return at(e.s - e.back)
 	var way := (at(maxf(e.s - 3.0, 0.0)) + at(e.s) + at(minf(e.s + 3.0, length))) / 3.0
 	return at(e.s).lerp(way, minf(e.high, 1.0)) - Vector2(0, e.high)
 
@@ -818,6 +836,16 @@ func draw_archers(on: CanvasItem) -> void:
 	var foot := _keep_foot() * World.CELL
 	for k in archers.size():
 		Guard.draw_archer(on, foot + Vector2(ARCHER_X[k], ARCHER_Y), archers[k]["aim"] if not elves.is_empty() else 2.6, anim + k)
+
+
+## Those at the gate, or the keep would hide them.
+func draw_front(on: CanvasItem) -> void:
+	for e in elves:
+		if _in_front(e.s):
+			_draw_elf(on, e)
+	for p in puffs:
+		if p["p"].x >= at(length - FRONT).x:
+			_draw_puff(on, p)
 
 
 func draw_guards(on: CanvasItem) -> void:
@@ -1169,12 +1197,8 @@ func _draw() -> void:
 	for p in pools:
 		_draw_pitch(p)
 	for e in elves:
-		var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else -15.0 * sin(e.leap / LEAP * PI)
-		if e.high > 0.3:  # shadow on the path
-			draw_set_transform(at(e.s) * cs, 0.0, Vector2(1.0, 0.25))
-			draw_circle(Vector2.ZERO, 13.0, Color(0.1, 0.06, 0.12, 0.35))
-			draw_set_transform(Vector2.ZERO)
-		e.draw(self, spot(e) * cs + Vector2(0, deep), on_wall(e.s) or (e.pit > 0.0 and e.pit < 1.0))
+		if not _in_front(e.s):
+			_draw_elf(self, e)
 	# all lights, then all flames: changing the picture for each flame is slow
 	for p in pools:
 		_draw_fire(p, true)
@@ -1199,9 +1223,28 @@ func _draw() -> void:
 			Art.put(self, b["pic"])
 	draw_set_transform(Vector2.ZERO)
 	for p in puffs:
-		var u: float = p["t"] / 0.8
-		for k in 3:
-			Art.put(self, "smoke", p["p"] * cs + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
+		if p["p"].x < at(length - FRONT).x:
+			_draw_puff(self, p)
+
+
+func _in_front(s: float) -> bool:
+	return s > length - FRONT
+
+
+func _draw_elf(on: CanvasItem, e: Elf) -> void:
+	var cs := float(World.CELL)
+	var deep := 13.0 * clampf(minf((PIT_TIME - e.pit) * 5.0, e.pit * 2.0), 0.0, 1.0) if e.pit > 0.0 else -15.0 * sin(e.leap / LEAP * PI)
+	if e.high > 0.3:  # shadow on the path
+		on.draw_set_transform(at(e.s) * cs, 0.0, Vector2(1.0, 0.25))
+		on.draw_circle(Vector2.ZERO, 13.0, Color(0.1, 0.06, 0.12, 0.35))
+		on.draw_set_transform(Vector2.ZERO)
+	e.draw(on, spot(e) * cs + Vector2(0, deep), on_wall(e.s - e.back) or (e.pit > 0.0 and e.pit < 1.0))
+
+
+func _draw_puff(on: CanvasItem, p: Dictionary) -> void:
+	var u: float = p["t"] / 0.8
+	for k in 3:
+		Art.put(on, "smoke", p["p"] * World.CELL + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
 
 
 ## Lower end of a pool: fresh pitch still runs down.
