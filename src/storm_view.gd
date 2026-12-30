@@ -4,9 +4,11 @@ extends Node2D
 
 const GATHERS := 0.35  ## how dark it is already while the storm is only on its way
 const DARKER := 8.0  ## seconds
+const SUDDEN := 1.6  ## when the king falls to his knees
 const BRIGHTER := 14.0
 const LASTS := 0.45  ## of a stroke of lightning
 const FADE := 3.2  ## of its light, per second
+const CALM_EYES := 400  ## ms by the clock on the wall between two flashes of the whole sky, however fast the game runs
 const STEP := 13.0  ## length of one piece of it, in game units
 
 var main: Node
@@ -15,6 +17,7 @@ var dark := 0.0
 var strong := 0.0  ## of the rain
 var flash := 0.0
 var last_tick := Time.get_ticks_usec()
+var lit_at := -9999  ## when the sky last lit up
 var strokes := []  ## each: lines (the first one is the main one), seconds since
 
 
@@ -45,8 +48,8 @@ func _process(dt: float) -> void:
 	var pours := 1.0 if main.raid.storming() else 0.0
 	if dark == goal and strong == pours and flash == 0.0 and strokes.is_empty():
 		return
-	dark = move_toward(dark, goal, dt / (DARKER if goal > dark else BRIGHTER))
-	strong = move_toward(strong, pours, dt / 5.0)
+	dark = move_toward(dark, goal, dt / ((SUDDEN if main.raid.wrath() else DARKER) if goal > dark else BRIGHTER))
+	strong = move_toward(strong, pours, dt / (SUDDEN if main.raid.wrath() else 5.0))
 	flash = maxf(flash - FADE * real, 0.0)
 	for s in strokes:
 		s["t"] += real
@@ -66,7 +69,10 @@ func _show() -> void:
 
 ## Lightning strikes this place, in game units.
 func strike(to: Vector2) -> void:
-	flash = 1.0
+	var now := Time.get_ticks_msec()
+	if now - lit_at >= CALM_EYES:
+		lit_at = now
+		flash = 1.0
 	var from := Vector2(to.x + randf_range(-90.0, 90.0), -main.SKY_ABOVE - 60.0)
 	var trunk := _crooked(from, to)
 	var lines := [trunk]

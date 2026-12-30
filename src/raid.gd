@@ -66,6 +66,12 @@ const HAMMER_WAY := 2.2  ## cells ahead of him
 const CRUSH_REACH := 2.6
 const QUAKE_REACH := 9.0  ## dwarves this close to the blow run away
 const FEAR_TIME := 14.0
+const KNEE_WAIT := 1.8  ## from the fall of the king to the first lightning
+const KNEE_GAP := 0.5  ## between two strokes. More often would flicker
+const KNEE_STROKES := 8  ## about so many are enough for all elves, several fall at once if need be
+const KNEE_REST := 1.2  ## after the last one
+const KNEE_RISE := 1.8
+const KNEE_HP := 0.5  ## share of his health when he is up again
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 1.10  ## health of the elves, per wave
 const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
@@ -258,17 +264,22 @@ func storm_near() -> bool:
 	return storms_at(wave + 1 if calm() else wave)
 
 
+## The king has been brought to his knees, and the sky has turned on the elves.
+func wrath() -> bool:
+	return elves.any(func(e: Elf): return e.fury > 0)
+
+
 func storming() -> bool:
-	return storm_near() and (not calm() or timer < STORM_LEAD)
+	return wrath() or storm_near() and (not calm() or timer < STORM_LEAD)
 
 
 func _run_storm(dt: float) -> void:
 	if storming() != stormed:
 		stormed = not stormed
 		strike_t = 3.0
-		if stormed:
+		if stormed and not wrath():
 			main.storm_begins()
-	if not stormed:
+	if not stormed or not storm_near():
 		return
 	_rain_in(dt)
 	strike_t -= dt
@@ -338,6 +349,8 @@ func smite_target(p: Vector2) -> Elf:
 func smite_error(e: Elf) -> String:
 	if e == null or not elves.has(e) or e.hp <= 0.0 or e.pit > 0.0 or not _under_sky(e.s):
 		return "No elf under the open sky here"
+	if e.fury == 1:
+		return "He is on his knees, and the sky has other plans"
 	if shielded(e):
 		return "The shield turns it away. Wait until they climb"
 	var cost := {"gold": smite_price()}
@@ -620,6 +633,9 @@ func _run_wave(dt: float) -> void:
 		e.leap = maxf(e.leap - dt, 0.0)
 		if e.kind == "druid" and e.hp > 0.0 and e.pit <= 0.0:
 			_heal_others(e, dt)
+		if e.fury == 1:
+			_on_knees(e, dt)
+			continue
 		if e.pit > 0.0:
 			e.pit -= dt
 			if e.pit <= 0.0:
@@ -641,6 +657,8 @@ func _run_wave(dt: float) -> void:
 			main.sound.at_cell("siege", at(e.s))
 	var left: Array[Elf] = []
 	for e in elves:
+		if e.kind == "king" and e.hp <= 0.0 and e.fury == 0:
+			_to_knees(e)
 		if e.hp <= 0.0 or e.siege >= SIEGE_TIME:
 			puffs.append({"p": spot(e), "t": 0.0})
 			if BOSSES.has(e.kind):
@@ -760,6 +778,48 @@ func _quake(king: Elf) -> void:
 	main.quake(p)
 
 
+## The first defeat of the king. Nobody follows him any more.
+func _to_knees(e: Elf) -> void:
+	e.fury = 1
+	e.hp = e.max_hp * 0.01
+	e.cast = 0.0
+	e.turn_t = KNEE_WAIT
+	if e.pit > 0.0:
+		e.pit = 0.0
+		e.s = minf(e.s + PIT_REACH + 0.2, length)
+	while on_wall(e.s) and e.s < length:  # on the ledge above
+		e.s = minf(e.s + 0.25, length)
+	queue = []
+	main.king_kneels()
+
+
+## Lightning fells all other elves. Then he gets up.
+func _on_knees(e: Elf, dt: float) -> void:
+	e.down += dt
+	e.turn_t -= dt
+	if e.rise > 0.0:
+		e.rise += dt
+		e.hp = e.max_hp * lerpf(0.01, KNEE_HP, clampf(e.rise / KNEE_RISE, 0.0, 1.0))
+		if e.rise >= KNEE_RISE:
+			e.fury = 2
+			e.turn_t = HAMMER_FIRST
+			main.king_rises(e)
+		return
+	if e.turn_t > 0.0:
+		return
+	var others := elves.filter(func(o: Elf): return o != e and o.hp > 0.0)
+	if others.is_empty():
+		e.rise = dt
+		return
+	others.shuffle()
+	var left := maxi(KNEE_STROKES - roundi((e.down - KNEE_WAIT) / KNEE_GAP), 1)
+	for o: Elf in others.slice(0, ceili(others.size() / float(left))):
+		main.storm.strike((spot(o) - Vector2(0, 1.0)) * World.CELL)
+		o.hp = 0.0
+	main.sound.at_cell("thunder", spot(others[0]))
+	e.turn_t = KNEE_GAP if elves.any(func(o: Elf): return o != e and o.hp > 0.0) else KNEE_REST
+
+
 # --- humans of the keep
 
 func archer_count() -> int:
@@ -822,7 +882,7 @@ func _move_guards(dt: float) -> void:
 				g.resting = g.hp < Guard.HP
 		else:
 			for e in elves:
-				if e.hp > 0.0 and not e.aloft() and e.s > length - GUARD_REACH and not taken.has(e) and (g.foe == null or e.s > g.foe.s):
+				if e.hp > 0.0 and e.fury != 1 and not e.aloft() and e.s > length - GUARD_REACH and not taken.has(e) and (g.foe == null or e.s > g.foe.s):
 					g.foe = e
 			if g.foe:
 				taken[g.foe] = true
@@ -967,7 +1027,7 @@ func set_exit(b: Building) -> void:
 
 ## `any`: even one whose shield would stop it.
 func _elf_below(b: Building, way: float, any := false) -> bool:
-	return elves.any(func(e: Elf): return not e.aloft() and e.s < b.exit_s and e.s > b.exit_s - way and (any or not shielded(e, b.exit_s)))
+	return elves.any(func(e: Elf): return not e.aloft() and e.fury != 1 and e.s < b.exit_s and e.s > b.exit_s - way and (any or not shielded(e, b.exit_s)))
 
 
 ## Opens under the first elf who steps on it. Others may follow while it is open.
@@ -976,7 +1036,7 @@ func _run_trapdoor(b: Building) -> void:
 	if b.ammo == 0 and b.reload <= 0.0:
 		return
 	for e in elves:
-		if e.pit <= 0.0 and e.hp > 0.0 and not e.aloft() and absf(e.s - b.exit_s) < PIT_REACH:
+		if e.pit <= 0.0 and e.hp > 0.0 and e.fury != 1 and not e.aloft() and absf(e.s - b.exit_s) < PIT_REACH:
 			if Elf.KINDS[e.kind].has("leaps"):
 				_jump(e)
 				continue
@@ -1138,7 +1198,7 @@ func _move_rocks(dt: float) -> void:
 ## Whether the great shield of a boss stops what comes from this place on the way. Without one it comes from the keep or the sky.
 ## Who climbs a wall or out of a trapdoor has no hand free for it, and the back is always bare.
 func shielded(e: Elf, from := INF) -> bool:
-	return Elf.KINDS[e.kind].has("shield") and from > e.s and e.pit <= 0.0 and not on_wall(e.s)
+	return e.fury == 1 or (Elf.KINDS[e.kind].has("shield") and from > e.s and e.pit <= 0.0 and not on_wall(e.s))
 
 
 ## Traps keep count of the health they take. `by` is null for the humans of the keep. False if a shield stops it.
@@ -1166,6 +1226,8 @@ func _tell_damage(e: Elf, dt: float) -> void:
 
 
 func _hit(e: Elf, n: float, how := "", by: Building = null) -> bool:
+	if e.fury == 1:
+		return false
 	if not _burn(e, n, how, by):
 		main.sound.at_cell("clash", at(e.s))
 		main.spawn_chips(at(e.s) * World.CELL + Vector2(12, -18), World.LIME, 5)
@@ -1371,7 +1433,7 @@ func to_save() -> Dictionary:
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
 	return {"bosses": bosses, "boss_due": boss_due, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
-		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast])}
+		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise])}
 
 
 func restore(d: Dictionary) -> void:
@@ -1407,4 +1469,8 @@ func restore(d: Dictionary) -> void:
 			e.resting = a[7]
 			e.turn_t = a[8]
 			e.cast = a[9]
+		if a.size() > 12:
+			e.fury = a[10]
+			e.down = a[11]
+			e.rise = a[12]
 		elves.append(e)

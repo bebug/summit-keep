@@ -1021,6 +1021,17 @@ func boss_away(e: Elf) -> void:
 	hud.flash(news, 8.0)
 
 
+func king_kneels() -> void:
+	sound.ui("thunder_far")
+	hud.flash("The %s is on his knees!\nThe sky turns on his own elves." % Elf.KINDS["king"]["name"], 6.0)
+
+
+func king_rises(e: Elf) -> void:
+	storm.strike((raid.spot(e) - Vector2(0, 2.4)) * World.CELL)
+	sound.at_cell("thunder", raid.spot(e), 1.3)
+	hud.flash("He gets up once more, alone and wounded. Finish him!", 6.0)
+
+
 func king_beaten() -> void:
 	news = "The %s is beaten!" % Elf.KINDS["king"]["name"]
 	hud.flash(news, 8.0)

@@ -44,6 +44,9 @@ var high := 0.0  ## cells above the path
 var resting := false  ## the eagle sits on the ground
 var turn_t := 0.0  ## seconds until the eagle lands or takes off, until the witch casts again or the king lifts his hammer
 var cast := 0.0  ## seconds the witch still stands and lets roots grow, or the king swings his hammer
+var fury := 0  ## the king: 1 on his knee after his first defeat, 2 up again
+var down := 0.0  ## seconds on his knee
+var rise := 0.0  ## seconds since he began to get up
 var held := false  ## a guard of the keep stands in the way
 
 
@@ -83,12 +86,16 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 			frame = 8 + int(anim * 7.0) % 6
 		else:
 			frame = int(anim * 9.0) % 8 if high > 0.15 else 14 + int(anim * 5.0) % 4
+	elif fury == 1:
+		frame = (22 if rise < Raid.KNEE_RISE * 0.5 else 23) if rise > 0.0 else 18 if down < 0.35 else 19 if down < 0.8 else 20 + int(down * 1.2) % 2
 	elif KINDS[kind].has("hammer") and cast > 0.0:
 		frame = 8 + HAMMER_STEPS.bsearch(1.0 - cast / Raid.HAMMER_TIME, false) - 1
 	elif climbing:
 		frame = 14 + int(anim * 7.0 * pace_of_steps) % 4
 	elif siege > 0.0 or held or cast > 0.0:
 		frame = 8 + int(anim * 11.5 * pace_of_steps) % 6
+	if rise > 0.0 and fury == 1:
+		Art.put_glow(on, pos + Vector2(0, -28), 70.0 * rise / Raid.KNEE_RISE, Color(0.7, 0.85, 1.0, 0.6))
 	on.draw_set_transform_matrix(Transform2D(0.0, Vector2(size, size), 0.0, pos))
 	Art.put_folk(on, "elf/" + kind, frame, flash)
 	on.draw_set_transform(Vector2.ZERO)
