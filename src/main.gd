@@ -20,6 +20,7 @@ const FAR_SIGHT := 20  ## cells beyond the tunnels that can be seen to the left,
 const FUSE := 3.0
 const SHAKE := 11.0  ## pixels the picture jumps when the earth shakes
 const SHAKE_TIME := 0.9
+const WIN_WAIT := 3.0
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
 const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met"]
@@ -62,6 +63,8 @@ var autosave_t := 0.0
 var pan_dist := 0.0
 var shake := 0.0  ## 1 right after a quake
 var relieve_t := 0.0
+var win_t := 0.0  ## until the menu tells that the mountain is won
+var won := false
 var fuses := []  ## gas that is about to blow up: number of the pocket, seconds left
 var met := []  ## kinds of elves that came before
 var news := ""  ## what happened to a boss, told again when the wave is over
@@ -1029,10 +1032,24 @@ func king_kneels() -> void:
 func king_rises(e: Elf) -> void:
 	storm.strike((raid.spot(e) - Vector2(0, 2.4)) * World.CELL)
 	sound.at_cell("thunder", raid.spot(e), 1.3)
-	hud.flash("He gets up once more, alone and wounded. Finish him!", 6.0)
+	hud.flash("He gets up once more and storms the keep, alone and wounded!\nWith every blow of his hammer lightning destroys a trap.", 7.0)
+
+
+## Lightning has struck it. Nothing is left, not even the ammunition.
+func trap_lost(b: Building) -> void:
+	var at := Vector2(b.rect.position) * World.CELL
+	release_worker(b)
+	if b == selected:
+		selected = null
+	world.remove_building(b)
+	for c in b.rect.size.x * b.rect.size.y:
+		spawn_chips(at + Vector2(c % b.rect.size.x + 0.5, c / b.rect.size.x + 0.5) * World.CELL, World.LIME, 5)
+	overlay.add_pop(at + Vector2(-20, -16), b.title() + " destroyed", Color(1.0, 0.55, 0.45), 4.0)
+	hud.flash("Lightning has destroyed a trap: %s" % b.title(), 4.0)
 
 
 func king_beaten() -> void:
+	win_t = WIN_WAIT
 	news = "The %s is beaten!" % Elf.KINDS["king"]["name"]
 	hud.flash(news, 8.0)
 
@@ -1075,6 +1092,9 @@ func _relieve_crews() -> void:
 func _run_quake(dt: float, rdt: float) -> void:
 	shake = maxf(shake - rdt / SHAKE_TIME, 0.0)
 	cam.offset = Vector2(sin(clock * 61.0), cos(clock * 47.0)) * SHAKE * shake * shake / cam.zoom.x
+	win_t = maxf(win_t - rdt, 0.0)
+	if won and win_t == 0.0 and not menu.visible:
+		mountain_won()
 	relieve_t -= dt
 	if relieve_t <= 0.0:
 		relieve_t = 1.0
@@ -1086,7 +1106,12 @@ func storm_begins() -> void:
 	hud.flash("The storm is here!" + ("\nRain runs in through the openings of the traps." if world.buildings.any(func(b: Building): return b.built and b.exit_s >= 0.0) else ""), 6.0)
 
 
+## With the king gone, there is a moment to see him fall.
 func mountain_won() -> void:
+	if win_t > 0.0:
+		won = true
+		return
+	won = false
 	sound.ui("victory")
 	Music.want(get_tree().root, "victory")
 	menu.show_win()

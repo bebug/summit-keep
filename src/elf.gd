@@ -20,7 +20,7 @@ const KINDS := {
 	"witch": {"name": "Root witch", "hp": 170.0, "speed": 1.3, "power": 50.0, "loot": 80, "boss": true, "roots": true, "size": 1.5,
 		"hint": "The root witch overgrows one trap after another. Dwarves have to chop them free.\nKeep some without work, and traps in several places"},
 	"king": {"name": "Fallen king", "hp": 400.0, "speed": 1.1, "power": 60.0, "loot": 150, "armour": 0.8, "boss": true, "hammer": true, "size": 2.4,
-		"hint": "Where his hammer comes down the earth shakes. Dwarves close by run in fear, and others have to take over their bolt throwers.\nHe crushes his own elves if they are in his way. He never turns back at the gate"},
+		"hint": "Where his hammer comes down the earth shakes. Dwarves close by run in fear, and others have to take over their bolt throwers.\nHe crushes his own elves if they are in his way. He never turns back at the gate.\nBeaten once, he gets up again and runs at the keep, and every blow costs you a trap"},
 }
 const PRICE := {"scout": 1.0, "warrior": 2.5, "druid": 2.0, "dancer": 2.0, "ironclad": 4.5, "captain": 14.0}  ## of the strength of a wave
 const HAMMER_STEPS := [0.0, 0.14, 0.32, 0.54, 0.60, 0.82]  ## when each picture of the blow begins, as a share of it
@@ -96,6 +96,8 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 		frame = 8 + int(anim * 11.5 * pace_of_steps) % 6
 	if rise > 0.0 and fury == 1:
 		Art.put_glow(on, pos + Vector2(0, -28), 70.0 * rise / Raid.KNEE_RISE, Color(0.7, 0.85, 1.0, 0.6))
+	if fury == 2 and frame < 8:
+		frame = 24 + int(anim * 10.0) % 8  # he runs
 	on.draw_set_transform_matrix(Transform2D(0.0, Vector2(size, size), 0.0, pos))
 	Art.put_folk(on, "elf/" + kind, frame, flash)
 	on.draw_set_transform(Vector2.ZERO)

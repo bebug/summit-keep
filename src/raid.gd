@@ -72,6 +72,9 @@ const KNEE_STROKES := 8  ## about so many are enough for all elves, several fall
 const KNEE_REST := 1.2  ## after the last one
 const KNEE_RISE := 1.8
 const KNEE_HP := 0.5  ## share of his health when he is up again
+const FURY_SPEED := 2.2  ## times as fast as before: he runs
+const FURY_FIRST := 3.0
+const FURY_EVERY := 7.0  ## seconds between two blows, each of them costs a trap
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 1.10  ## health of the elves, per wave
 const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
@@ -650,7 +653,7 @@ func _run_wave(dt: float) -> void:
 		if e.held or e.resting or e.cast > 0.0:
 			continue
 		if e.s < length:
-			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
+			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
 			e.siege = 0.1 if e.kind == "king" else e.siege + dt  # the guards cannot throw him out
@@ -667,6 +670,9 @@ func _run_wave(dt: float) -> void:
 				else:
 					_boss_leaves(e)
 			elif e.kind == "king":
+				booms.append({"p": spot(e) - Vector2(0, 1.0), "t": 0.0})
+				main.storm.strike((spot(e) - Vector2(0, 1.4)) * World.CELL)
+				main.sound.at_cell("thunder", spot(e), 1.3)
 				main.king_beaten()
 			if e.hp <= 0.0:
 				main.sound.at_cell("puff", at(e.s))
@@ -762,7 +768,7 @@ func _swing(e: Elf, dt: float) -> void:
 	e.turn_t -= dt
 	if e.turn_t <= 0.0 and not on_wall(e.s):
 		e.cast = HAMMER_TIME
-		e.turn_t = HAMMER_EVERY
+		e.turn_t = FURY_EVERY if e.fury == 2 else HAMMER_EVERY
 
 
 ## Crushes the elves in front of him, and the mountain trembles.
@@ -776,6 +782,21 @@ func _quake(king: Elf) -> void:
 	for k in range(-4, 5):
 		puffs.append({"p": ground(s + k * 0.8), "t": -0.05 * absi(k)})
 	main.quake(p)
+	if king.fury == 2:
+		_strike_trap(p)
+
+
+## The storm obeys him now: lightning destroys the trap closest to the blow.
+func _strike_trap(p: Vector2) -> void:
+	var best: Building = null
+	for b: Building in world.buildings:
+		if b.built and b.exit_s >= 0.0 and (best == null or b.exit.distance_to(p) < best.exit.distance_to(p)):
+			best = b
+	if best:
+		main.storm.strike(best.exit * World.CELL)
+		main.sound.at_cell("thunder", best.exit)
+		booms.append({"p": best.exit, "t": 0.0})
+		main.trap_lost(best)
 
 
 ## The first defeat of the king. Nobody follows him any more.
@@ -802,7 +823,7 @@ func _on_knees(e: Elf, dt: float) -> void:
 		e.hp = e.max_hp * lerpf(0.01, KNEE_HP, clampf(e.rise / KNEE_RISE, 0.0, 1.0))
 		if e.rise >= KNEE_RISE:
 			e.fury = 2
-			e.turn_t = HAMMER_FIRST
+			e.turn_t = FURY_FIRST
 			main.king_rises(e)
 		return
 	if e.turn_t > 0.0:

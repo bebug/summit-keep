@@ -130,7 +130,7 @@ func _ask_new() -> void:
 
 
 func show_win() -> void:
-	_open("The Summit Keep stands!", "The last assault is broken, and golden roofs shine over the valley.\nYour clan has completed its mountain.")
+	_open("The Summit Keep stands!", "The Fallen king is beaten, the last assault is broken, and golden roofs shine over the valley.\nYour clan has completed its mountain.")
 	_button("Keep playing", close)
 	_button("New mountain", _ask_new)
 
