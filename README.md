@@ -82,7 +82,7 @@ Each mission caps the tech level.
 - Cancel tool: removes sites (full refund); a direct click also removes finished buildings (half refund).
 
 ### What M2b contains
-- **Veins.** Up to 67 large deposits (coal, iron, gold, crystal, sulphur, copper, wolfram) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it.
+- **Veins.** Up to 67 large deposits (coal, iron, gold, crystal, sulphur, copper, wolfram) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it. For coal and iron this is checked at the end (`_ensure_veins`), also when a game is loaded: without them nobody can get ready for the first boss, who has the plans for the iron pick.
 - **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It never runs out and gives 2 coal, iron ore, copper ore or sulphur, or 1 gold, crystal or wolfram ore, every 10 seconds. Better picks make the miner faster.
 - **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
 - **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered.

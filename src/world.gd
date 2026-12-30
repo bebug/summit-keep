@@ -415,6 +415,8 @@ func generate(seed_: int) -> void:
 	_ensure_ore(1, GRANITE, ORE_IRON, 25, seed_)
 	_ensure_ore(2, BASALT, ORE_CRYSTAL, 8, seed_)
 	_place_veins(seed_)
+	near_pocket.resize(W * H)
+	_ensure_veins(seed_)
 	_place_pockets(seed_)
 	keep_cell = Vector2i(peak_x, floor_row[peak_x] - 1)
 	for y in range(hall.position.y - 1, hall.end.y + 1):
@@ -505,6 +507,52 @@ func _scatter(kind: int, rng: RandomNumberGenerator, centres: Array[Vector2i]) -
 		if _vein_fits(c, kind, centres):
 			_add_vein(c, kind, rng, centres)
 			left -= 1
+
+
+## Coal and iron must be there for the first pick: without them the clan cannot get ready for the first
+## boss, who has the plans for the next one. The hard blocks may have taken all the room for them.
+func _ensure_veins(seed_: int) -> void:
+	for kind: int in [ORE_COAL, ORE_IRON]:
+		var reach := _diggable(VEIN_TIER[kind])
+		if reach.any(func(c: Vector2i): return _vein_open(c, kind)):
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_ * 31 + kind
+		for gap: int in [6, 3, 0]:
+			var near := reach.filter(func(c: Vector2i): return _core_fits(c, kind, gap))
+			if not near.is_empty():
+				var none: Array[Vector2i] = []
+				_add_vein(near[rng.randi_range(0, near.size() / 6)], kind, rng, none)
+				break
+
+
+## True if a mine with its corner here would stand on a vein that the first pick for it can uncover.
+func _vein_open(c: Vector2i, kind: int) -> bool:
+	var n := 0
+	for y in range(c.y, c.y + 2):
+		for x in range(c.x, c.x + 3):
+			if PICK_TIER[get_c(x, y)] > VEIN_TIER[kind]:
+				return false
+			n += int(vein[idx(x, y)] == kind)
+	return n >= MINE_CELLS
+
+
+## Room for the core of a vein in rock for the first pick, on solid ground, `gap` cells from other veins.
+func _core_fits(c: Vector2i, kind: int, gap: int) -> bool:
+	if hall.grow(4).has_point(c):
+		return false
+	for y in range(c.y, c.y + 3):
+		for x in range(c.x - 1, c.x + 2):
+			var t := get_c(x, y)
+			if not is_solid(t) or near_pocket[idx(x, y)] > 0:
+				return false
+			if y < c.y + 2 and (not VEIN_ROCK[kind].has(t) or PICK_TIER[t] > VEIN_TIER[kind]):
+				return false
+	for y in range(c.y - gap, c.y + 2 + gap):
+		for x in range(c.x - 1 - gap, c.x + 2 + gap):
+			if inb(x, y) and vein[idx(x, y)] > 0:
+				return false
+	return true
 
 
 func _vein_fits(c: Vector2i, kind: int, centres: Array[Vector2i]) -> bool:
@@ -1272,6 +1320,7 @@ func restore(d: Dictionary) -> void:
 	for k in pockets.size():
 		if not pockets[k]["open"]:
 			_sign_pocket(k)
+	_ensure_veins(hash(floor_row))
 	_build_backdrop()
 	_build_astar()
 	_build_image()
