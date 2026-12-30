@@ -427,7 +427,7 @@ func _add_wave_box(col: Container) -> void:
 	smite_btn.toggle_mode = true
 	smite_btn.icon = icon("lightning")
 	smite_btn.custom_minimum_size = Vector2(166, 52)
-	Keys.bind(smite_btn, "tooltip_text", "Lightning for gold  {smite}\n{Clickon} an elf under the open sky, then once more when the ring meets it: up to twice the damage.\nIt fells all but captains and hits those around with half its might.\nEvery wave raises the price, and so does every further stroke in the same wave.")
+	Keys.bind(smite_btn, "tooltip_text", "Lightning for gold  {smite}\n{Clickon} an elf under the open sky, then once more when the ring meets it: up to twice the damage.\nIt fells all but captains and bosses, and hits those around with half its might.\nA boss loses a third of its health at most, and only if the moment is perfect.\nEvery wave raises the price, and so does every further stroke in the same wave.")
 	smite_btn.pressed.connect(main.aim_smite)
 	row.add_child(smite_btn)
 

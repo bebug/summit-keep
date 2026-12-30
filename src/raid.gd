@@ -20,7 +20,8 @@ const STORM_LEAD := 75.0  ## the rain sets in this long before the wave
 const STRIKE_GAP := [6.0, 12.0]  ## seconds between two strokes of lightning
 const STRIKE_DAMAGE := 34.0  ## for elves of the first wave, it grows like their health
 const STRIKE_REACH := 1.8  ## cells around that get half of it
-const SMITE_DAMAGE := 104.0  ## lightning the player buys: fells everybody but a captain, and warriors around
+const SMITE_DAMAGE := 104.0  ## lightning the player buys: fells everybody but captains and bosses, and warriors around
+const SMITE_BOSS := 1.0 / 6.0  ## share of its health a boss loses to a stroke at most, twice that if it is perfect
 const SMITE_REACH := 3.0
 const SMITE_PRICE := 0.35  ## gold for the first one, per strength of the wave: about half of its loot
 const SMITE_LEAST := 5.0
@@ -321,15 +322,19 @@ func _strike() -> void:
 	_lightning(hat.pick_random(), STRIKE_DAMAGE, STRIKE_REACH)
 
 
-## Hits this elf with all of it and those around with half.
-func _lightning(struck: Elf, damage: float, reach: float) -> void:
+## Hits this elf with all of it and those around with half. `factor` tells how well the player has aimed.
+func _lightning(struck: Elf, damage: float, reach: float, factor := 1.0) -> void:
 	var p := spot(struck)
 	main.storm.strike((p - Vector2(0, 1.4)) * World.CELL)
 	main.sound.at_cell("thunder", p)
 	for e in elves:
 		var way := spot(e).distance_to(p)
 		if e.pit <= 0.0 and (e == struck or way < reach):
-			var n := damage * toughness(wave) * (1.0 if e == struck else 0.5)
+			var n := damage * factor * toughness(wave)
+			var kind: Dictionary = Elf.KINDS[e.kind]
+			if kind.has("boss"):
+				n = minf(n, e.max_hp * SMITE_BOSS * factor / kind.get("storm", 1.0))
+			n *= 1.0 if e == struck else 0.5
 			if _hit(e, n, "storm"):
 				e.untold += n
 
@@ -379,7 +384,7 @@ static func smite_factor(ring: float) -> float:
 func smite(e: Elf, factor := 1.0) -> void:
 	main._pay({"gold": smite_price()})
 	smites += 1
-	_lightning(e, SMITE_DAMAGE * factor, SMITE_REACH)
+	_lightning(e, SMITE_DAMAGE, SMITE_REACH, factor)
 
 
 func _under_sky(s: float) -> bool:
