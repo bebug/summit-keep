@@ -52,7 +52,7 @@ func _process(_dt: float) -> void:
 
 func _show() -> void:
 	var size := back.size
-	var wide := minf(size.x * 0.62, 1200.0)
+	var wide := minf(size.x * 0.40, 780.0)
 	var box := Rect2(Vector2((size.x - wide) * 0.5 + wide * 0.015, size.y * 0.5 - wide * 0.12), Vector2(wide, wide * 0.24))
 	var way := 1.0 - minf(t / MEET, 1.0)
 	way = way * way * way  # they brake

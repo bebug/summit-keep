@@ -4,7 +4,8 @@ extends CanvasLayer
 
 const PAGES := "res://art/pages/"
 const PICTURE := 460.0  ## side of the picture of a boss
-const TITLE_WAY := 0.42  ## the menu of the title stands in this left part of the screen
+const TITLE_WAY := 0.40  ## the menu of the title stands in this left part of the screen
+const TITLE_DOWN := 0.34  ## and below this, under the name carved in the picture
 const CAREFUL := 0.5  ## seconds before a page that opened by itself can be closed
 
 var main: Node
@@ -69,6 +70,8 @@ func _open(head: String, text: String) -> void:
 	scene.visible = on_title
 	shade.visible = not on_title
 	mid.anchor_right = TITLE_WAY if on_title else 1.0
+	mid.anchor_top = TITLE_DOWN if on_title else 0.0
+	title.visible = true
 	title.text = head
 	note.text = text
 	note.visible = text != ""
@@ -106,6 +109,7 @@ func _load_buttons() -> void:
 func show_start() -> void:
 	on_title = true
 	_open("Summit Keep", "")
+	title.visible = not ResourceLoader.exists(PAGES + "title.png")  # the placeholder does not show the name
 	if SaveGame.newest() != "":
 		_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
 	_button("New mountain", main.new_mountain)
