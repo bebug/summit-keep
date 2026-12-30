@@ -157,7 +157,7 @@ LAYERS = ["body", "cloth", "beard", "hand", "apron"]
 
 SHEETS = {"sprites/dwarf/body.png": ("dwarf", False), "sprites/dwarf/body_apron.png": ("dwarf", True)}
 SHEETS.update({"sprites/human/%s.png" % k: ("human", k) for k in ("guard", "archer")})
-ELVES = ("scout", "warrior", "druid", "dancer", "ironclad", "captain", "bulwark", "rider", "witch")
+ELVES = ("scout", "warrior", "druid", "dancer", "ironclad", "captain", "bulwark", "rider", "witch", "king")
 SHEETS.update({"sprites/elf/%s.png" % k: ("elf", k) for k in ELVES})  # built in three dimensions, see elves.py
 ROWS = [("walk",), ("swing",), ("stand", "climb"), ("stir", "drink")]  # of the dwarves, each once per layer
 
@@ -165,7 +165,7 @@ ROWS = [("walk",), ("swing",), ("stand", "climb"), ("stir", "drink")]  # of the 
 def jobs(rel):
     kind, what = SHEETS[rel]
     if kind in ("elf", "human"):
-        return [(kind, what, None, k) for k in range(18 if kind == "elf" else {"guard": 14, "archer": 5}[what])]
+        return [(kind, what, None, k) for k in range({"guard": 14, "archer": 5, "king": 32}.get(what, 18))]
     return [(kind, what, action, k) for row in ROWS for action in row for k in range(len(dwarf_poses()[action]))]
 
 

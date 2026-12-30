@@ -795,6 +795,9 @@ def eagle(p):
 
 
 def paint_elf(kind, k, fine=3):
+    if kind == "king":
+        import king  # built from the parts in here
+        return king.paint_king(k, fine)
     if kind == "rider":
         return eagle(eagle_poses()[k]).picture(np.random.default_rng(21), BOX, 6, fine, YAW, PITCH, 0.6, 0.5, bright=1.12)
     look = LOOKS[kind]
