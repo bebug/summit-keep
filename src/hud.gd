@@ -552,6 +552,9 @@ func _refresh_defence() -> void:
 		var what: Dictionary = Raid.THEMES[raid.next_theme]
 		wave_label.text = "%s\nWave %d in %d:%02d" % [what["name"], raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]
 		wave_label.tooltip_text = "%s\n%s" % [Raid.crowd_text(raid.next_wave), what["hint"]]
+		var boss := Raid.boss_of(raid.wave + 1, raid.next_theme)
+		if boss != "":
+			wave_label.tooltip_text += "\n%s." % Elf.KINDS[boss]["hint"]
 		var ahead := Raid.ASSAULT_EVERY - raid.wave % Raid.ASSAULT_EVERY
 		if ahead > 1:
 			wave_label.tooltip_text += "\nThe next great assault is wave %d." % (raid.wave + ahead)

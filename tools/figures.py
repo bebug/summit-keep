@@ -169,6 +169,7 @@ FOLK = {
     "dancer": {"cloth": rgb("c8485e"), "dark": rgb("5a2438"), "hair": rgb("3a2430"), "head": "band", "weapon": "blade", "pair": True},
     "ironclad": {"cloth": rgb("6a62a4"), "dark": rgb("3a3a58"), "hair": BLOND, "head": "visor", "weapon": "spear", "shield": "tower", "plate": rgb("8f9ab8"), "bulk": 1.18},
     "captain": {"cloth": rgb("b8342e"), "dark": rgb("5a2a24"), "cape": rgb("a82c34"), "hair": BLOND, "head": "crest", "weapon": "spear", "shield": "tower", "plate": rgb("e0ac44"), "bulk": 1.15},
+    "bulwark": {"cloth": rgb("2f8f92"), "dark": rgb("2c4a5c"), "cape": rgb("1f6c78"), "hair": BLOND, "head": "wings", "weapon": "mace", "shield": "wall", "plate": rgb("dfe6ee"), "bulk": 1.45},
     "guard": {"human": True, "cloth": rgb("c04034"), "dark": rgb("5a4a40"), "hair": rgb("7a4a2a"), "head": "kettle", "weapon": "sword", "bulk": 1.42},
     "archer": {"human": True, "cloth": rgb("c04034"), "dark": rgb("5a4a40"), "hair": rgb("7a4a2a"), "head": "kettle", "weapon": "bow", "bulk": 1.42},
 }
@@ -203,12 +204,39 @@ def weapon(s, kind, x, y, ang, dim=1.0):
         s.put(s.line(*at(-2.3, -1.5), *at(2.3, -1.5), 0.65), GOLD, r=0.6, lift=7, dim=dim)
         s.put(s.line(*at(0, -1), *at(0, 2.0), 0.6), rgb("5a3420"), r=0.5, lift=6, dim=dim)
         s.put(s.circle(*at(0, 2.5), 0.8), GOLD, r=0.7, lift=7, dim=dim)
+    elif kind == "mace":
+        s.put(s.line(*at(0, 3.5), *at(0, -8.0), 0.7), rgb("7a4a2a"), r=0.6, lift=6, **how)
+        for a in (-1, 1):
+            s.put(blob([(a * 1.4, -8.0), (a * 3.6, -9.6), (a * 1.4, -11.2)]), GOLD, r=0.6, lift=6.6, dim=dim)
+        s.put(blob([(-1.6, -7.4), (-2.2, -9.6), (-1.4, -11.8), (0, -13.6), (1.4, -11.8), (2.2, -9.6), (1.6, -7.4)]), STEEL * 1.15, r=1.8, lift=7, **how)
+        s.put(s.line(*at(-1.6, -7.6), *at(1.6, -7.6), 0.55), GOLD, r=0.5, lift=8, dim=dim)
     elif kind == "bow":  # the string is drawn back to (-draw, 0)
         way = curve([(-3.2, -9.0), (-0.8, -7.2), (0.5, -3.4), (0.3, 0), (0.5, 3.4), (-0.8, 7.2), (-3.2, 9.0), (-0.9, 7.1), (0.3, 3.4), (0.1, 0), (0.3, -3.4), (-0.9, -7.1)])
         s.put(s.poly([at(*p) for p in way]) - 0.5, rgb("9a6434"), r=0.6, lift=6, **how)
 
 
+def wall_shield(s, x, y, ang, look, lift=7.0):
+    """As high as a grown elf. A golden tree on it, spikes at the rim."""
+    at = local(x, y, ang)
+    blob = lambda pts: s.blob([at(*p) for p in pts])
+    for a, b in ((-3.2, -10.6), (3.2, -10.6), (0, -12.0)):
+        s.put(blob([(a - 0.9, b + 1.2), (a, b - 2.2), (a + 0.9, b + 1.2)]), STEEL * 1.2, r=0.7, lift=lift - 0.4)
+    whole = blob([(-4.6, -9.8), (-2.4, -11.0), (0, -11.4), (2.4, -11.0), (4.6, -9.8), (5.0, 0), (4.6, 9.4), (2.4, 10.8), (0, 11.4), (-2.4, 10.8), (-4.6, 9.4), (-5.0, 0)])
+    s.put(whole, GOLD, r=1.1, lift=lift, shadow=1.0)
+    s.put(whole + 1.15, look["cloth"] * 0.92, r=4.2, lift=lift + 0.3, melt=0.25)
+    for a, b, r in [((0, 7.6), (0, -1.0), 0.75), ((0, 3.4), (-2.3, 0.6), 0.5), ((0, 2.4), (2.3, -0.4), 0.5), ((0, -0.4), (-2.1, -3.6), 0.5), ((0, -0.8), (2.0, -4.4), 0.5), ((0, -1.0), (0, -6.2), 0.55)]:
+        s.put(s.line(*at(*a), *at(*b), r, r * 0.7), GOLD * 1.05, r=0.6, lift=lift + 1.6, shadow=0.2)
+    for a, b in [(-2.4, 0.2), (2.5, -0.8), (-2.2, -4.0), (2.1, -4.8), (0, -7.0)]:
+        s.put(s.circle(*at(a, b), 0.95), rgb("fff0b8"), r=0.8, lift=lift + 2.0, shadow=0.2)
+    for a in (-1, 1):
+        for b in (-8.6, 0, 8.4):
+            s.put(s.circle(*at(a * (4.2 if b == 0 else 3.7), b), 0.55), rgb("fff0c0"), r=0.5, lift=lift + 1.4)
+
+
 def shield(s, kind, x, y, look):
+    if kind == "wall":
+        wall_shield(s, x + 2.0, y + 1.6, 0.03, look)
+        return
     if kind == "leaf":
         pts, col = [(-3.8, -4.6), (0, -6.2), (3.8, -4.6), (3.6, 1.6), (0, 6.6), (-3.6, 1.6)], rgb("4f8a5a")
     else:
@@ -247,6 +275,14 @@ def headgear(s, kind, h, look):
         for k in range(3):
             s.put(s.line(*h(1.9 + k * 0.7, 1.0), *h(1.8 + k * 0.6, 2.3), 0.18), rgb("1c1420"), r=0.3, lift=9.6, full=0.1)
         s.put(hs([(-0.4, -4.9), (1.2, -5.2), (1.9, -3.0), (1.2, -1.4), (0.3, -3.0)]), GOLD, r=0.6, lift=10, melt=0.3)
+    elif kind == "wings":
+        for back, dim in (((-1.2, 0.0), 0.7), ((0.0, 0.0), 1.0)):
+            s.put(hs([(a + back[0], b) for a, b in [(-0.8, -2.0), (-3.0, -4.6), (-7.6, -9.6), (-6.4, -5.4), (-6.8, -5.0), (-5.0, -2.8), (-2.4, -0.4)]]), GOLD * 1.05, r=0.9, lift=7 + dim * 3, shadow=0.4, dim=dim)
+        s.put(hs([(-3.7, 2.8), (-3.9, -1.6), (-2.2, -4.6), (1.0, -5.2), (3.5, -2.8), (4.4, 0.4), (3.2, 4.2), (-0.4, 4.2)]), look["plate"], r=3.2, lift=8, shadow=0.6)
+        s.put(hs([(0.4, -1.5), (4.2, -1.0), (4.4, -0.1), (0.8, -0.5)]), rgb("122a34"), r=0.5, lift=9, full=-0.4)
+        s.put(s.circle(*h(2.6, -0.8), 0.42), rgb("8ff4ff"), r=0.3, lift=9.6, glow=0.6)
+        s.put(hs([(-0.2, -5.0), (1.4, -5.4), (2.4, -2.8), (3.0, 2.8), (2.2, 3.0), (1.2, -1.6)]), GOLD, r=0.6, lift=9.4, melt=0.3)
+        s.put(hs([(-0.6, -4.6), (0.0, -6.8), (1.0, -5.0)]), GOLD, r=0.5, lift=10)
     elif kind == "kettle":
         s.put(hs([(-3.4, -1.8), (-2.8, -4.2), (0.3, -5.6), (3.4, -4.0), (4.0, -1.8), (0.4, -2.4)]), STEEL, r=2.8, lift=8, shadow=0.4)
         s.put(hs([(-5.4, -0.7), (-3.4, -2.4), (0.4, -3.0), (4.2, -2.4), (6.2, -0.8), (3.6, -1.1), (0.4, -1.7), (-3.0, -1.0)]), STEEL * 0.86, r=0.9, lift=9, shadow=0.6)
@@ -261,6 +297,8 @@ def slim(pose, kind, scale=12):
     cloth, dark, blow = look["cloth"], look["dark"], pose.get("blow", 0.0)
     skin = SKIN if human else ELF_SKIN
     held = pose.get("tool")
+    if not held and look.get("shield") == "wall":  # climbs: it hangs from the belt and leaves the back bare
+        wall_shield(s, *(hip + (-5.6, 2.6)), 0.98, look, -2)
     if "cape" in look:
         s.put(s.blob([chest + (1.4, -1.6), chest + (-2.6, -1.4), chest + (-4.2, 2.6), hip + (-5.4 - blow, 1.6), hip + (-7.0 - blow * 2, 6.4), hip + (-3.4 - blow, 7.2), hip + (0.4, 5.6), chest + (2.4, 3)]), look["cape"], r=3.2, lift=0)
         for d in (0.0, 1.9):
@@ -296,7 +334,7 @@ def slim(pose, kind, scale=12):
         return tuple(head + big * np.array([x * np.cos(t) - y * np.sin(t), x * np.sin(t) + y * np.cos(t)]))
     hs = lambda pts: s.blob([h(*p) for p in pts])
     s.put(s.line(*(chest + (0.4, -1.2)), *h(0, 2), 1.1), skin * 0.86, r=1.1, lift=3)
-    closed = look["head"] in ("visor", "crest")
+    closed = look["head"] in ("visor", "crest", "wings")
     if human:
         s.put(hs([(-3.1, 1.8), (-3.4, -1.4), (-1.6, -3.4), (1.2, -3.4), (2.6, -1.6), (1.4, 2.4), (-1.0, 3.2)]), look["hair"], r=2.4, lift=4, shadow=0.5)
         s.put(hs([(-1.2, 1.4), (-1.0, -1.8), (1.0, -2.6), (2.9, -1.8), (3.3, 0.2), (2.6, 2.2), (0.4, 2.6)]), skin, r=2.6, lift=5, melt=0.3)
@@ -368,9 +406,11 @@ def slim_poses(kind):
         near = (5.6 + 0.6 * swing, cy + 4.4 + bob)
         if look.get("pair"):
             near = (2.6 + 3.0 * swing, cy + 5.2 + bob)
+        if look["weapon"] == "mace":  # carried low behind the shield
+            near = (-3.0 + 1.2 * swing, cy + 6.4 + bob)
         out.append({"hip": (0, hy + bob * 0.6), "chest": (1.2, cy + bob * 0.8), "head": (2.2, ny + bob), "tilt": 0.05, "lnear": foot(p), "lfar": foot(p + np.pi), "blow": 1.2 + 0.7 * np.sin(2 * p), "flap": 0.6 * np.sin(2 * p),
                     "near": near, "nbend": 1, "far": (3.2 - 3.0 * swing, cy + 5.2 + bob), "fbend": 1,
-                    "tool": (*near, {"sword": 0.65, "blade": 1.0}.get(look["weapon"], 0.12) + 0.05 * swing), "tool2": 0.9})
+                    "tool": (*near, {"sword": 0.65, "blade": 1.0, "mace": -0.75}.get(look["weapon"], 0.12) + 0.05 * swing), "tool2": 0.9})
     thrust = [(-0.4, (1.6, 3.2), 1.05), (-1.0, (-0.2, 2.6), 1.30), (0.8, (5.0, 2.4), 1.46), (1.8, (7.0, 2.2), 1.50), (1.4, (6.0, 2.6), 1.46), (0.4, (3.4, 3.2), 1.25)]
     slash = [(-0.4, (3.0, 0.6), 0.10), (-1.2, (0.6, -3.0), -0.70), (-0.4, (3.2, -2.6), 0.20), (1.6, (6.6, 1.0), 1.25), (2.0, (6.6, 3.4), 1.85), (0.8, (4.8, 3.0), 0.95)]
     beat = [(0.0, (4.6, 2.6), 0.10), (-0.6, (4.2, 0.6), -0.10), (-0.6, (4.4, 0.2), -0.05), (0.6, (5.4, 2.0), 0.35), (1.0, (5.8, 3.2), 0.50), (0.4, (5.0, 3.0), 0.25)]

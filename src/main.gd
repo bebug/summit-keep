@@ -933,7 +933,7 @@ func order_repair() -> void:
 func wave_started() -> void:
 	if playing and args.is_empty():
 		save_game(SaveGame.AUTO)
-	var text := "The elves are coming! Wave %d: %s" % [raid.wave, Raid.THEMES[raid.theme]["name"]]
+	var text := "The elves are coming! Wave %d: %s" % [raid.wave, Raid.wave_name(raid.theme, raid.queue)]
 	for kind: String in Elf.KINDS:
 		if raid.queue.has(kind) and not met.has(kind) and Elf.KINDS[kind].has("hint"):
 			text += "\n" + Elf.KINDS[kind]["hint"]
@@ -949,7 +949,7 @@ func wave_over(gold: int) -> void:
 		set_mode("dig")
 	if gold > 0:
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
-	var text := "Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.THEMES[raid.next_theme]["name"]]
+	var text := "Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.wave_name(raid.next_theme, raid.next_wave)]
 	if raid.snowing():
 		text += "\nSnow is falling! Nobody works without a warm meal\nuntil wave %d is beaten. Cooks do not mind the cold." % (raid.wave + 1)
 	elif Raid.snows_at(raid.wave + 2):

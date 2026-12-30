@@ -45,6 +45,9 @@ const THEMES := {
 	"last": {"name": "Last assault", "first": 999, "force": 1.8, "mix": {"scout": 0.25, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.2, "captain": 0.3}, "hint": "Everything the elves have. Beat it, and the mountain is yours."},
 }
 const ASSAULT_EVERY := 5
+const BOSS_FROM := 10  ## the great assaults from this wave on are led by a boss
+const BOSS_FORCE := 0.8  ## of their other elves
+const BOSSES := ["bulwark"]  ## they take turns
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 1.10  ## health of the elves, per wave
 const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
@@ -286,8 +289,8 @@ func _lightning(struck: Elf, damage: float, reach: float) -> void:
 		var way := at(e.s).distance_to(p)
 		if e.pit <= 0.0 and (e == struck or way < reach):
 			var n := damage * toughness(wave) * (1.0 if e == struck else 0.5)
-			_hit(e, n, "storm")
-			e.untold += n
+			if _hit(e, n, "storm"):
+				e.untold += n
 
 
 ## Gold for the next stroke of lightning. Before a wave it is the price of the first one in it.
@@ -312,6 +315,8 @@ func smite_target(p: Vector2) -> Elf:
 func smite_error(e: Elf) -> String:
 	if e == null or not elves.has(e) or e.hp <= 0.0 or e.pit > 0.0 or not _under_sky(e.s):
 		return "No elf under the open sky here"
+	if shielded(e):
+		return "The shield turns it away. Wait until they climb"
 	var cost := {"gold": smite_price()}
 	return "" if main.can_afford(cost) else "Needs " + main.cost_text(cost)
 
@@ -356,16 +361,32 @@ static func strength(n: int) -> float:
 	return 2.0 + 1.5 * n + 0.36 * n * n
 
 
+## Kind of the boss of this wave, or "".
+static func boss_of(n: int, what: String) -> String:
+	return BOSSES[(n - BOSS_FROM) / ASSAULT_EVERY % BOSSES.size()] if what == "assault" and n >= BOSS_FROM else ""
+
+
+## "Great assault", with its boss.
+static func wave_name(what: String, kinds: Array) -> String:
+	for kind: String in Elf.KINDS:
+		if Elf.KINDS[kind].has("boss") and kinds.has(kind):
+			return "%s with a %s" % [THEMES[what]["name"], Elf.KINDS[kind]["name"]]
+	return THEMES[what]["name"]
+
+
 static func wave_kinds(n: int, what := "mixed", stage := 4) -> Array:
 	var mix: Dictionary = THEMES[what]["mix"]
 	var kinds := mix.keys().filter(func(k: String): return comes(k, n, stage))
 	var sum: float = kinds.reduce(func(a: float, k: String): return a + mix[k], 0.0)
-	var force: float = minf(strength(n), MOST_FORCE) * THEMES[what].get("force", 1.0)
+	var boss := boss_of(n, what)
+	var force: float = minf(strength(n), MOST_FORCE) * THEMES[what].get("force", 1.0) * (BOSS_FORCE if boss != "" else 1.0)
 	var out := []
 	for kind: String in kinds:
 		var count := maxi(1, roundi(force * mix[kind] / sum / Elf.PRICE[kind]))
 		for k in count:
 			out.insert((k + 1) * out.size() / (count + 1), kind)
+	if boss != "":
+		out.insert(out.size() * 2 / 3, boss)
 	return out
 
 
@@ -482,11 +503,11 @@ func _process(dt: float) -> void:
 			_run_trapdoor(b)
 		elif b.type == "spout" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, PITCH_WAIT):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, PITCH_WAIT, true):
 				_pour(b)
 		elif b.type == "blast" and b.built:
 			b.reload -= dt
-			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT and not shielded(e, b.exit_s)):
 				_blow_up(b)
 		elif b.type == "steam" and b.built:
 			_run_steam(b, dt)
@@ -614,7 +635,7 @@ func _run_archers(dt: float) -> void:
 		var from := _keep_foot() + Vector2(ARCHER_X[k], ARCHER_Y - 13.0) / World.CELL
 		var best: Elf = null
 		for e in elves:
-			if e.hp > 0.0 and (best == null or e.s > best.s) and from.distance_to(at(e.s)) < ARCHER_RANGE:
+			if e.hp > 0.0 and (best == null or e.s > best.s) and from.distance_to(at(e.s)) < ARCHER_RANGE and not shielded(e):
 				best = e
 		if best:
 			a["aim"] = (at(best.s) - Vector2(0, 0.7) - from).angle()
@@ -761,8 +782,9 @@ func set_exit(b: Building) -> void:
 		b.exit = Vector2(e["cell"]) + Vector2(0.5, 0.5)
 
 
-func _elf_below(b: Building, way: float) -> bool:
-	return elves.any(func(e: Elf): return e.s < b.exit_s and e.s > b.exit_s - way)
+## `any`: even one whose shield would stop it.
+func _elf_below(b: Building, way: float, any := false) -> bool:
+	return elves.any(func(e: Elf): return e.s < b.exit_s and e.s > b.exit_s - way and (any or not shielded(e, b.exit_s)))
 
 
 ## Opens under the first elf who steps on it. Others may follow while it is open.
@@ -853,7 +875,7 @@ func steaming(b: Building) -> bool:
 
 func _run_steam(b: Building, dt: float) -> void:
 	b.reload -= dt
-	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT):
+	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT and not shielded(e, b.exit_s)):
 		b.ammo -= b.shot()
 		b.reload = STEAM_RELOAD
 	if steaming(b):
@@ -922,14 +944,24 @@ func _move_rocks(dt: float) -> void:
 					_jump(e)
 					continue
 				r["hits"].append(e)
-				_hit(e, (ROLL_DAMAGE if big else ROCK_DAMAGE) * r["power"], "", r["by"])
+				var through := _hit(e, (ROLL_DAMAGE if big else ROCK_DAMAGE) * r["power"], "", r["by"])
 				if big:
-					r["v"] *= 0.8
+					r["v"] *= 0.8 if through else 0.0  # who walks behind the shield is safe
+					if not through:
+						break
 	rocks = rocks.filter(func(r): return r["wait"] > 0.0 or (r["v"] > 0.2 and r["s"] > 0.0 and r["from"] - r["s"] < (ROLL_REACH if r.has("big") else ROCK_REACH) and (r.has("big") or r["hits"].size() < 2)))
 
 
-## Traps keep count of the health they take. `by` is null for the humans of the keep.
-func _burn(e: Elf, n: float, how: String, by: Building = null) -> void:
+## Whether the great shield of a boss stops what comes from this place on the way. Without one it comes from the keep or the sky.
+## Who climbs a wall or out of a trapdoor has no hand free for it, and the back is always bare.
+func shielded(e: Elf, from := INF) -> bool:
+	return Elf.KINDS[e.kind].has("shield") and from > e.s and e.pit <= 0.0 and not on_wall(e.s)
+
+
+## Traps keep count of the health they take. `by` is null for the humans of the keep. False if a shield stops it.
+func _burn(e: Elf, n: float, how: String, by: Building = null) -> bool:
+	if shielded(e, by.exit_s if by else INF):
+		return false
 	n *= 1.0 if how in PIERCING else Elf.KINDS[e.kind].get("armour", 1.0)
 	if by:
 		var took := clampf(n, 0.0, maxf(e.hp, 0.0))
@@ -938,6 +970,7 @@ func _burn(e: Elf, n: float, how: String, by: Building = null) -> void:
 		e.untold += n
 	e.hp -= n
 	e.hurt = 0.25
+	return true
 
 
 ## Shows the damage of the last moments as one number above the elf.
@@ -949,10 +982,17 @@ func _tell_damage(e: Elf, dt: float) -> void:
 		e.untold = 0.0
 
 
-func _hit(e: Elf, n: float, how := "", by: Building = null) -> void:
-	_burn(e, n, how, by)
+func _hit(e: Elf, n: float, how := "", by: Building = null) -> bool:
+	if not _burn(e, n, how, by):
+		main.sound.at_cell("clash", at(e.s))
+		main.spawn_chips(at(e.s) * World.CELL + Vector2(12, -18), World.LIME, 5)
+		if e.tell_t <= 0.0:
+			e.tell_t = 1.2
+			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-14, -64), "Blocked", Color(0.75, 0.92, 1.0))
+		return false
 	main.sound.at_cell("hit", at(e.s))
 	main.spawn_chips(at(e.s) * World.CELL + Vector2(0, -10), World.LIME, 4)
+	return true
 
 
 ## The elf closest to the keep that the bolt thrower can see.
@@ -960,7 +1000,7 @@ func target(b: Building, reach := BOLT_RANGE) -> Elf:
 	var eye := at(b.exit_s) - Vector2(0, 1.6)  # in front of the opening, clear of the slope
 	var best: Elf = null
 	for e in elves:
-		if e.hp > 0.0 and (best == null or e.s > best.s) and _sees(eye, at(e.s) - Vector2(0, 1.1), reach):
+		if e.hp > 0.0 and (best == null or e.s > best.s) and not shielded(e, b.exit_s) and _sees(eye, at(e.s) - Vector2(0, 1.1), reach):
 			best = e
 	return best
 
