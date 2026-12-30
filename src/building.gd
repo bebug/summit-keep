@@ -6,7 +6,7 @@ const TYPES := {
 	"storage": {"name": "Storage", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 5.0,
 		"tip": "Raises the limit of every resource by 60, and by more with each level."},
 	"house": {"name": "House", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 8.0,
-		"tip": "Three beds. A new dwarf moves in for 8 food."},
+		"tip": "Three beds. A new dwarf moves in for 8 food.\nEvery house you have makes the next one dearer."},
 	"quarry": {"name": "Quarry", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 6.0,
 		"tip": "An assigned dwarf breaks 2 stone at a time and never runs out.\nMust stand on solid rock."},
 	"farm": {"name": "Mushroom farm", "size": Vector2i(4, 2), "cost": {"stone": 15}, "time": 6.0,
@@ -64,6 +64,7 @@ const TYPES := {
 ## Upgrades have no end. Every level costs this much more than the one before.
 const DEARER := 1.5
 const NO_UPGRADE := ["house", "repair", "keep", "upgrade", "reinforce", "roots"]
+const HOUSE_DEARER := 1.2  ## every house the clan has makes the next one so much dearer
 const POWER := 1.4  ## damage of a trap per level
 const HUNGRIER := 1.2  ## ammunition per shot and level
 const ROOMIER := 1.6  ## storage per level; more than DEARER, so that the next level always fits in
@@ -176,6 +177,15 @@ func work_need() -> float:
 
 func can_upgrade() -> bool:
 	return built and not NO_UPGRADE.has(type)
+
+
+## Price of a new one, if the clan has so many already.
+static func price(kind_: String, have: int) -> Dictionary:
+	var out: Dictionary = TYPES[kind_]["cost"].duplicate()
+	if kind_ == "house":
+		for k: String in out:
+			out[k] = ceili(out[k] * pow(HOUSE_DEARER, have))
+	return out
 
 
 ## Price of the step from this level to the next.

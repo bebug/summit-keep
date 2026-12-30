@@ -14,7 +14,7 @@ const KINDS := {
 	"captain": {"name": "Captain", "hp": 260.0, "speed": 1.5, "power": 40.0, "loot": 24, "first": 10, "stage": 3, "armour": 0.7, "size": 1.3,
 		"hint": "Captains are armoured and hit the gate hard. Keep powder and fire ready"},
 	"bulwark": {"name": "Bulwark", "hp": 100.0, "speed": 1.2, "power": 45.0, "loot": 40, "boss": true, "shield": true, "size": 1.75,
-		"hint": "Nothing gets through the Bulwark's shield. Strike from behind, or while they climb a wall"},
+		"hint": "Nothing gets through the Bulwark's shield. Strike from behind, while they climb a wall, or when they put it aside to fight at the gate"},
 	"rider": {"name": "Eagle rider", "hp": 130.0, "speed": 1.9, "power": 50.0, "loot": 60, "boss": true, "wings": true, "size": 1.6,
 		"hint": "The eagle flies above rocks, fire and trapdoors. Bolts, crystal, arrows and lightning reach it.\nNow and then it rests on the ground, and then everything does"},
 	"witch": {"name": "Root witch", "hp": 170.0, "speed": 1.3, "power": 50.0, "loot": 80, "boss": true, "roots": true, "size": 1.5,

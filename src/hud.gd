@@ -560,6 +560,8 @@ func _refresh_defence() -> void:
 		var boss := raid.boss_of(raid.wave + 1)
 		if boss != "":
 			wave_label.tooltip_text += "\n%s." % Elf.KINDS[boss]["hint"]
+			if raid.boss_back and boss != "king":
+				wave_label.tooltip_text += "\nThis time they stay at the gate until they are beaten, or the keep falls."
 		else:
 			var name_: String = Elf.KINDS[raid.next_boss()]["name"]
 			wave_label.tooltip_text += "\nThe %s comes with wave %d%s." % [name_, raid.boss_due, ", and has the plans for the %s" % World.PICK_NAME[raid.bosses + 1].to_lower() if raid.bosses < Raid.BOSSES.size() else ""]
@@ -743,8 +745,8 @@ func _refresh_build_row() -> void:
 			continue
 		build_btns[type].disabled = false
 		build_btns[type].tooltip_text = _type_tip(type)
-		build_btns[type].price(def["name"] + ("  (%d)" % n if n > 0 else ""), def["cost"], main.res)
-		build_btns[type].modulate.a = 1.0 if main.can_afford(def["cost"]) else 0.8
+		build_btns[type].price(def["name"] + ("  (%d)" % n if n > 0 else ""), main.price_of(type), main.res)
+		build_btns[type].modulate.a = 1.0 if main.can_afford(main.price_of(type)) else 0.8
 	for k in 3:
 		pick_btns[k].visible = k <= main.depth()  # the next one shows who has its plans
 		if k == main.depth():
@@ -793,7 +795,7 @@ func show_mode(m: String) -> void:
 			else "Lightning: click an elf under the open sky.\nRight mouse button or Esc to stop.")
 	elif place_bar.visible:
 		var type: String = main.build_type
-		place_label.text = "%s\nClick its place. Hold Shift to build several." % ("Wood floor: drag it" if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(Building.TYPES[type]["cost"]))
+		place_label.text = "%s\nClick its place. Hold Shift to build several." % ("Wood floor: drag it" if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(main.price_of(type)))
 	for k: String in tool_btns:
 		tool_btns[k].set_pressed_no_signal(k == m)
 

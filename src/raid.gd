@@ -14,6 +14,7 @@ const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards
 const KEEP_HP := 100.0
 const KEEP_HP_STAGE := 50.0
 const SNOW_EVERY := 4  ## snow falls before and during every fourth wave
+const SNOW_FROM := 12  ## the first of them. By then the clan has iron and coal for a kitchen
 const STORM_FROM := 6  ## first wave with a thunderstorm, then as often as snow and halfway between
 const STORM_LEAD := 75.0  ## the rain sets in this long before the wave
 const STRIKE_GAP := [6.0, 12.0]  ## seconds between two strokes of lightning
@@ -45,9 +46,9 @@ const THEMES := {
 	"last": {"name": "Last assault", "first": 999, "force": 1.8, "mix": {"scout": 0.25, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.2, "captain": 0.3}, "hint": "Everything the elves have. Beat it, and the mountain is yours."},
 }
 const ASSAULT_EVERY := 5
-const BOSS_FIRST := 5  ## wave of the first boss. The next one leads a great assault at least BOSS_PAUSE waves later
+const BOSS_FIRST := 10  ## wave of the first boss. The next one leads a great assault at least BOSS_PAUSE waves later
 const BOSS_PAUSE := 3
-const BOSS_BACK := 2  ## who gets away at the gate comes again so many waves later
+const BOSS_BACK := 3  ## who gets away at the gate comes again so many waves later, and then stays
 const BOSS_AGAIN := 2.0  ## health of the bosses once all of them were beaten
 const BOSS_FORCE := 0.8  ## of their other elves
 const BOSSES := ["bulwark", "rider", "witch"]  ## in this order. Each drops the plans for the next better pick
@@ -177,6 +178,7 @@ var strike_t := 0.0
 var gush_t := 0.0
 var bosses := 0  ## beaten so far
 var boss_due := BOSS_FIRST  ## wave of the next boss
+var boss_back := false  ## that boss got away once. This time nobody throws them out
 var drops := []  ## plans that a beaten boss leaves: place and age
 var smites := 0  ## bought in this wave
 var stormed := false  ## the rain has set in
@@ -257,7 +259,7 @@ func snowing() -> bool:
 
 
 static func snows_at(n: int) -> bool:
-	return n > 0 and n % SNOW_EVERY == 0
+	return n >= SNOW_FROM and n % SNOW_EVERY == 0
 
 
 static func storms_at(n: int) -> bool:
@@ -422,14 +424,21 @@ static func due_after(n: int) -> int:
 
 func _boss_falls(e: Elf) -> void:
 	bosses += 1
+	boss_back = false
 	boss_due = due_after(wave)
 	if bosses <= BOSSES.size():
 		drops.append({"p": spot(e), "t": 0.0})
 	main.boss_beaten(e)
 
 
+## The guards cannot throw this one out: beat them, or the keep falls.
+func stays(e: Elf) -> bool:
+	return e.kind == "king" or boss_back and BOSSES.has(e.kind)
+
+
 func _boss_leaves(e: Elf) -> void:
 	boss_due = wave + BOSS_BACK
+	boss_back = true
 	main.boss_away(e)
 
 
@@ -659,7 +668,9 @@ func _run_wave(dt: float) -> void:
 			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
-			e.siege = 0.1 if e.kind == "king" else e.siege + dt  # the guards cannot throw him out
+			if stays(e) and e.siege == 0.0 and e.kind != "king":
+				main.boss_stays(e)
+			e.siege = 0.1 if stays(e) else e.siege + dt
 			main.sound.at_cell("siege", at(e.s))
 	var left: Array[Elf] = []
 	for e in elves:
@@ -1218,9 +1229,9 @@ func _move_rocks(dt: float) -> void:
 
 
 ## Whether the great shield of a boss stops what comes from this place on the way. Without one it comes from the keep or the sky.
-## Who climbs a wall or out of a trapdoor has no hand free for it, and the back is always bare.
+## Who climbs a wall or out of a trapdoor has no hand free for it, nor who fights a guard or hacks at the gate. The back is always bare.
 func shielded(e: Elf, from := INF) -> bool:
-	return e.fury == 1 or e.rise > 0.0 or (Elf.KINDS[e.kind].has("shield") and from > e.s and e.pit <= 0.0 and not on_wall(e.s))
+	return e.fury == 1 or e.rise > 0.0 or (Elf.KINDS[e.kind].has("shield") and from > e.s and e.s < length and not e.held and e.pit <= 0.0 and not on_wall(e.s))
 
 
 ## Traps keep count of the health they take. `by` is null for the humans of the keep. False if a shield stops it.
@@ -1445,13 +1456,16 @@ func to_save() -> Dictionary:
 		var q := p.duplicate()
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
-	return {"bosses": bosses, "boss_due": boss_due, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
+	return {"bosses": bosses, "boss_due": boss_due, "boss_back": boss_back, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise])}
 
 
 func restore(d: Dictionary) -> void:
-	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand", "rank", "smites", "bosses", "boss_due"]:
+	for k in ["theme", "next_theme", "next_wave", "next_for", "fate", "last_stand", "rank", "smites", "bosses", "boss_due", "boss_back"]:
 		set(k, d.get(k, get(k)))
+	if bosses == 0 and not d.has("boss_back"):  # saved when the first boss still came with wave 5
+		boss_due = maxi(boss_due, BOSS_FIRST)
+		next_for = 0
 	wave = d["wave"]
 	timer = d["timer"]
 	keep_hp = d["keep_hp"]

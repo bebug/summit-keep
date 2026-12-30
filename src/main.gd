@@ -416,6 +416,11 @@ func beds() -> int:
 	return START_DWARVES + BEDS_PER_HOUSE * count_built("house") + KEEP_BEDS * (keep_level - 1)
 
 
+## What the next building of this kind costs, or what the last one did (less = 1). Sites count, too.
+func price_of(type: String, less := 0) -> Dictionary:
+	return Building.price(type, world.buildings.filter(func(b: Building): return b.type == type).size() - less)
+
+
 func can_afford(cost: Dictionary) -> bool:
 	for k in cost:
 		if res[k] < cost[k]:
@@ -448,8 +453,8 @@ func build_error(r: Rect2i) -> String:
 	var err := world.place_error(r, build_type)
 	if err == "" and Building.DEFENCE.has(build_type):
 		err = raid.trap_error(build_type, r)
-	if err == "" and not can_afford(Building.TYPES[build_type]["cost"]):
-		err = "Needs " + cost_text(Building.TYPES[build_type]["cost"])
+	if err == "" and not can_afford(price_of(build_type)):
+		err = "Needs " + cost_text(price_of(build_type))
 	return err
 
 
@@ -506,7 +511,7 @@ func try_build() -> bool:
 		overlay.add_pop(Vector2(r.position) * World.CELL, err, Color(1.0, 0.55, 0.45))
 		sound.ui("deny")
 		return false
-	_pay(Building.TYPES[build_type]["cost"])
+	_pay(price_of(build_type))
 	var b := world.place(build_type, r)
 	if Building.DEFENCE.has(build_type):
 		raid.set_exit(b)
@@ -521,8 +526,9 @@ func demolish(b: Building) -> void:
 	if b == selected:
 		selected = null
 	var back := {}
-	for k in Building.TYPES[b.type]["cost"]:
-		back[k] = int(Building.TYPES[b.type]["cost"][k] * (0.5 if b.built else 1.0))
+	var price := price_of(b.type, 1)
+	for k in price:
+		back[k] = int(price[k] * (0.5 if b.built else 1.0))
 	for n in range(1, b.level + b.ordered):
 		var paid := Building.upgrade_cost(b.type, n)
 		for k in paid:
@@ -998,7 +1004,7 @@ func wave_started() -> void:
 	Music.want(get_tree().root, "raid")
 	for kind: String in BossTalk.WORDS:
 		if pages and raid.queue.has(kind):
-			menu.show_boss(kind, "Wave %d: the %s" % [raid.wave, Elf.KINDS[kind]["name"]], BossTalk.comes(kind, raid.bosses >= Raid.BOSSES.size()), Elf.KINDS[kind]["hint"], "Let them come!")
+			menu.show_boss(kind, "Wave %d: the %s" % [raid.wave, Elf.KINDS[kind]["name"]], BossTalk.comes(kind, raid.bosses >= Raid.BOSSES.size(), raid.boss_back), Elf.KINDS[kind]["hint"] + (".\nThis time nobody throws them out at the gate. Beat them, or the keep falls" if raid.boss_back and kind != "king" else ""), "Let them come!")
 
 
 func wave_over(gold: int) -> void:
@@ -1031,7 +1037,7 @@ func _tell_tale() -> void:
 	var kind: String = tale[0]
 	var called: String = Elf.KINDS[kind]["name"]
 	if tale[1] == 0:
-		var facts := "The %s comes back with wave %d." % [called, raid.boss_due]
+		var facts := "The %s comes back with wave %d, and then stays at the gate until one of you falls." % [called, raid.boss_due]
 		if raid.bosses < Raid.BOSSES.size():
 			facts += "\nThe plans for the %s are still to be won." % World.PICK_NAME[raid.bosses + 1].to_lower()
 		menu.show_boss(kind, "The %s got away" % called, BossTalk.WORDS[kind]["away"], facts, "Next time!")
@@ -1065,9 +1071,15 @@ func boss_beaten(e: Elf) -> void:
 	hud.flash(news, 10.0)
 
 
+## Second visit: no guard can throw them out.
+func boss_stays(e: Elf) -> void:
+	hud.flash("The %s is at the gate and will not leave!\nBeat them before the keep falls. Lightning reaches them there." % Elf.KINDS[e.kind]["name"], 8.0)
+	sound.ui("horn_elves")
+
+
 func boss_away(e: Elf) -> void:
 	tale = [e.kind, 0]
-	news = "The %s got away%s and comes back with wave %d." % [Elf.KINDS[e.kind]["name"], " with the plans" if raid.bosses < Raid.BOSSES.size() else "", raid.boss_due]
+	news = "The %s got away%s and comes back with wave %d.\nNext time they stay until they are beaten, or the keep falls." % [Elf.KINDS[e.kind]["name"], " with the plans" if raid.bosses < Raid.BOSSES.size() else "", raid.boss_due]
 	hud.flash(news, 8.0)
 
 
@@ -1389,8 +1401,11 @@ func _build_click() -> void:
 		drag_to = hover
 	elif build_type == "" or world.get_c(hover.x, hover.y) != World.TUNNEL:
 		set_mode("dig")
-	elif try_build() and not Input.is_key_pressed(KEY_SHIFT):
-		set_mode("dig")
+	elif try_build():
+		if Input.is_key_pressed(KEY_SHIFT):
+			hud.show_mode(mode)  # the next one may cost more
+		else:
+			set_mode("dig")
 
 
 func _lay_floor() -> void:
