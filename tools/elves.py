@@ -225,7 +225,8 @@ class Elf:
     def arm(self, hand, side, tone):
         t, look = self.t, self.look
         root = self.body(0.6, 20.2, 2.3 * side * self.wide)
-        elbow = np.array([*joint(root[:2], hand[:2], 4.8, 5.0, -1), side * 3.9 * self.wide])
+        back = 1 if look["weapon"] == "mace" and self.pose["arm"] and side > 0 and hand[1] > 17 else -1  # not into the shield
+        elbow = np.array([*joint(root[:2], hand[:2], 4.8, 5.0, back), side * 3.9 * self.wide])
         wrist = hand + unit(elbow - hand) * 0.8
         tube(t, [root, (root + elbow) / 2 + [0, 0, 0.3 * side], elbow], np.array([1.1, 1.0, 0.86]) * self.wide ** 0.5, look["cloth"], tone=tone)
         tube(t, [elbow, (elbow + wrist) / 2, wrist], [0.88, 0.8, 0.6], look["cloth"], tone=tone)
@@ -519,7 +520,10 @@ class Elf:
             if climbs:
                 self.shield(look["form"], self.body(-3.6 - out, 14.5, 1.2), (-0.62, 0, 0.78), self.body(-0.6, 20) - self.body(0, 10))
             else:
-                self.shield(look["form"], far + [1.5, 0.4, 4.4 if look["form"] == "wall" else 2.6], (0.52, 0.05, 0.85), (0.04, 1, 0))
+                if look["form"] == "wall":  # held out ahead and turned to where they go, the arm with the mace stays behind it
+                    self.shield("wall", far + [4.4, 0.4, 1.4], (0.84, 0.03, 0.54), (0.03, 1, 0))
+                else:
+                    self.shield(look["form"], far + [1.5, 0.4, 2.6], (0.52, 0.05, 0.85), (0.04, 1, 0))
         if climbs:  # on the back, both hands are needed
             low, high = self.body(-3.0, 4.5, 3.3 + out), self.body(-3.4, 26.5, 3.3 + out)
             if kind == "spear" and not look.get("shield"):
@@ -579,6 +583,7 @@ def _step(q):
 
 THRUST = [(0.06, (6.0, 15.8), (0.95, 10.5)), (-0.08, (2.4, 16.0), (1.30, 11.5)), (0.16, (7.2, 16.0), (1.50, 10.0)), (0.28, (9.2, 15.6), (1.54, 9.0)), (0.20, (8.2, 15.8), (1.50, 9.5)), (0.10, (6.6, 15.8), (1.15, 10.0))]
 SLASH = [(0.05, (4.6, 19.0), 0.10), (-0.10, (1.6, 22.0), -0.70), (0.08, (4.8, 21.6), 0.25), (0.26, (8.4, 17.6), 1.25), (0.28, (8.0, 14.6), 1.90), (0.14, (6.2, 15.4), 1.00)]
+OVER = [(0.02, (0.6, 20.0), -0.35), (-0.10, (-1.2, 22.4), -0.80), (0.00, (0.8, 24.0), -0.10), (0.12, (3.4, 24.2), 0.75), (0.16, (4.0, 23.6), 1.05), (0.08, (2.4, 22.0), 0.30)]  # mace, over the rim of the shield
 CAST = [(0.02, (7.4, 17.0), (0.13, 8.8)), (-0.06, (7.2, 19.0), (0.08, 8.8)), (-0.08, (7.2, 19.8), (0.10, 8.8)), (0.04, (7.8, 18.6), (0.20, 8.8)), (0.08, (8.2, 17.2), (0.26, 8.8)), (0.05, (7.8, 16.6), (0.20, 8.8))]
 
 
@@ -599,7 +604,7 @@ def poses(look):
         out.append({"hip": (0, 11.6 + bob), "lean": 0.10, "nod": -0.05, "near_foot": _step(p), "far_foot": _step(p + np.pi), "blow": 0.9 + 0.1 * np.sin(2 * p), "sway": p,
                     "near": near, "far": far, "guard": (5.2, 14.0 + bob), "arm": arm})
     for k in range(6):
-        lean, near, arm = {"spear": THRUST, "staff": CAST}.get(kind, SLASH)[k]
+        lean, near, arm = {"spear": THRUST, "staff": CAST, "mace": OVER}.get(kind, SLASH)[k]
         far = (5.6 - lean * 8.0, 17.0 - lean * 6.0)
         if kind in ("sabre", "mace"):
             _, far, other = SLASH[(k + 3) % 6]
