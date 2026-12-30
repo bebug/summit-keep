@@ -85,9 +85,9 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 	Art.put_folk(on, "elf/" + kind, frame, flash)
 	on.draw_set_transform(Vector2.ZERO)
 	if kind == "druid":
-		Art.put_glow(on, pos + Vector2(5, -21), 15.0 + 3.0 * sin(anim * 4.0), Color(0.5, 1.0, 0.5, 0.4))
+		Art.put_glow(on, pos + Vector2(6.4, -20.5), 15.0 + 3.0 * sin(anim * 4.0), Color(0.5, 1.0, 0.5, 0.4))
 	if cast > 0.0:
-		Art.put_glow(on, pos + Vector2(8, -34), 26.0 + 4.0 * sin(anim * 9.0), Color(0.85, 0.4, 1.0, 0.7))
+		Art.put_glow(on, pos + Vector2(8.5, -34), 26.0 + 4.0 * sin(anim * 9.0), Color(0.85, 0.4, 1.0, 0.7))
 	if boss:
 		pos.y -= 36.0 * (size - SIZE)
 		on.draw_rect(Rect2(pos + Vector2(-18, -31), Vector2(36, 5.6)), Color(0.90, 0.68, 0.26))
