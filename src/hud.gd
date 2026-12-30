@@ -94,6 +94,14 @@ static func _knob() -> Texture2D:
 
 
 ## Painted board, stretched between its corners.
+## Picture of a pick without its handle.
+static func pick_head(tier: int) -> AtlasTexture:
+	var head := AtlasTexture.new()
+	head.atlas = Art.tex("dwarf/" + Dwarf.PICK_PIC[tier])
+	head.region = Rect2(Vector2(head.atlas.get_size()) * Vector2(0.04, 0.14), Vector2(head.atlas.get_size()) * Vector2(0.92, 0.5))
+	return head
+
+
 func _board(name: String, pad: float, tint := Color.WHITE) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	sb.texture = icon(name)
@@ -315,10 +323,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 		b.card = true
 		b.expand_icon = true
 		b.focus_mode = Control.FOCUS_NONE
-		var head := AtlasTexture.new()  # the head of the pick only
-		head.atlas = Art.tex("dwarf/" + Dwarf.PICK_PIC[n])
-		head.region = Rect2(Vector2(head.atlas.get_size()) * Vector2(0.04, 0.14), Vector2(head.atlas.get_size()) * Vector2(0.92, 0.5))
-		b.icon = head
+		b.icon = pick_head(n)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 17)
 		b.add_theme_constant_override("icon_max_width", 56)

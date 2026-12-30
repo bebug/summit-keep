@@ -23,7 +23,7 @@ const SHAKE_TIME := 0.9
 const WIN_WAIT := 3.0
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
-const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met"]
+const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met", "tale"]
 
 ## What the scene starts with after a reload: {"load": data} or {"seed": number}.
 static var next_start := {}
@@ -59,6 +59,8 @@ var build_type := ""  ## empty while the build tree is open
 var keep_level := 1  ## 1..Building.KEEP.size()
 var raid: Raid
 var menu: GameMenu
+var tale := []  ## boss of this wave once it is gone, and how many were beaten then, 0 if it got away
+var pages := false  ## bosses speak to the player, but not in scripted games
 var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
 var pan_dist := 0.0
@@ -217,12 +219,22 @@ func _ready() -> void:
 		set_speed(float(args["speed"]))
 	else:
 		set_speed(1.0)
-	if args.is_empty() and start.is_empty() and SaveGame.newest() != "":
+	pages = args.is_empty()
+	if args.is_empty() and start.is_empty():
 		menu.show_start()
-		Music.want(get_tree().root, "title")
+		if Intro.seen:
+			intro_over()
+		else:
+			var intro := Intro.new()
+			add_child(intro)
+			intro.setup(self)
 	else:
 		playing = true
 		Music.want(get_tree().root, "calm" if raid.calm() else "raid")
+
+
+func intro_over() -> void:
+	Music.want(get_tree().root, "title")
 
 
 func _add_buildings_view(ghost: bool) -> void:
@@ -984,6 +996,9 @@ func wave_started() -> void:
 	hud.flash(text)
 	sound.ui("horn_elves")
 	Music.want(get_tree().root, "raid")
+	for kind: String in BossTalk.WORDS:
+		if pages and raid.queue.has(kind):
+			menu.show_boss(kind, "Wave %d: the %s" % [raid.wave, Elf.KINDS[kind]["name"]], BossTalk.comes(kind, raid.bosses >= Raid.BOSSES.size()), Elf.KINDS[kind]["hint"], "Let them come!")
 
 
 func wave_over(gold: int) -> void:
@@ -1000,19 +1015,47 @@ func wave_over(gold: int) -> void:
 		text += "\nA thunderstorm draws near and comes with wave %d. Lightning strikes elves,\nbut rain will run in through the openings of the traps. A drain helps." % (raid.wave + 1)
 	if _hear_of_hall():
 		text += "\nThe guards tell of an old hall in the rock.\nA scroll marks it on the map."
-	if news != "":
+	if news != "" and not (pages and not tale.is_empty()):
 		text = news + "\n" + text
-		news = ""
+	news = ""
 	hud.flash(text, 12.0 if text.count("\n") > 3 else 8.0)
 	sound.ui("wave_over")
 	Music.want(get_tree().root, "calm")
+	if pages and not tale.is_empty():
+		_tell_tale()
+	tale = []
+
+
+## The last words of the boss, and what the clan has won.
+func _tell_tale() -> void:
+	var kind: String = tale[0]
+	var called: String = Elf.KINDS[kind]["name"]
+	if tale[1] == 0:
+		var facts := "The %s comes back with wave %d." % [called, raid.boss_due]
+		if raid.bosses < Raid.BOSSES.size():
+			facts += "\nThe plans for the %s are still to be won." % World.PICK_NAME[raid.bosses + 1].to_lower()
+		menu.show_boss(kind, "The %s got away" % called, BossTalk.WORDS[kind]["away"], facts, "Next time!")
+	elif tale[1] > Raid.BOSSES.size():
+		menu.show_boss(kind, "The %s is beaten again!" % called, BossTalk.WORDS[kind]["falls"], "", "Back to work!")
+	else:
+		var tier: int = tale[1]
+		var facts := "New: %s\nOrder it in the build menu, a forge makes it. It digs harder rock and digs faster." % World.PICK_NAME[tier]
+		var fresh := _fresh_buildings(tier)
+		if not fresh.is_empty():
+			facts += "\nNew to build: %s." % ", ".join(fresh)
+		menu.show_boss(kind, "The %s is beaten!" % called, BossTalk.WORDS[kind]["falls"], facts, "Dig deeper!", Hud.pick_head(tier))
+
+
+func _fresh_buildings(depth_: int) -> Array:
+	return Building.DEPTH.keys().filter(func(t: String): return Building.DEPTH[t] == depth_).map(func(t: String): return Building.TYPES[t]["name"].to_lower())
 
 
 ## The plans for the next pick lie where the boss fell.
 func boss_beaten(e: Elf) -> void:
+	tale = [e.kind, raid.bosses]
 	news = "The %s is beaten!" % Elf.KINDS[e.kind]["name"]
 	if raid.bosses <= Raid.BOSSES.size():
-		var fresh := Building.DEPTH.keys().filter(func(t: String): return Building.DEPTH[t] == raid.bosses).map(func(t: String): return Building.TYPES[t]["name"].to_lower())
+		var fresh := _fresh_buildings(raid.bosses)
 		var pick: String = World.PICK_NAME[raid.bosses].to_lower()
 		news += "\nPlans for the %s lay in the dust. Order it at the forge and dig deeper." % pick
 		if not fresh.is_empty():
@@ -1023,6 +1066,7 @@ func boss_beaten(e: Elf) -> void:
 
 
 func boss_away(e: Elf) -> void:
+	tale = [e.kind, 0]
 	news = "The %s got away%s and comes back with wave %d." % [Elf.KINDS[e.kind]["name"], " with the plans" if raid.bosses < Raid.BOSSES.size() else "", raid.boss_due]
 	hud.flash(news, 8.0)
 
@@ -1457,7 +1501,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				drag_to.y = drag_from.y  # floors are level
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if menu.visible:
-			if e.keycode == KEY_ESCAPE and playing:
+			if playing and (e.keycode == KEY_ESCAPE or (menu.ready_at > 0 and e.keycode in [KEY_ENTER, KEY_SPACE])):
 				menu.close()
 			return
 		match e.keycode:

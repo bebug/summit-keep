@@ -1,22 +1,38 @@
 class_name GameMenu
 extends CanvasLayer
-## Menu over the paused game: continue, save, load, new mountain, quit.
+## Menu over the paused game: title, continue, save, load, new mountain, quit, and the pages of the bosses.
+
+const PAGES := "res://art/pages/"
+const PICTURE := 460.0  ## side of the picture of a boss
+const TITLE_WAY := 0.42  ## the menu of the title stands in this left part of the screen
+const CAREFUL := 0.5  ## seconds before a page that opened by itself can be closed
 
 var main: Node
 var box: VBoxContainer
 var title: Label
 var note: Label
+var mid: CenterContainer
+var shade: ColorRect
+var scene: TextureRect  ## picture of the title
+var on_title := false
+var ready_at := 0  ## ms, no closing before
 
 
 func setup(m: Node, theme: Theme) -> void:
 	main = m
 	layer = 70
 	visible = false
-	var shade := ColorRect.new()
+	scene = TextureRect.new()
+	scene.texture = picture("title")
+	scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(scene)
+	shade = ColorRect.new()
 	shade.color = Color(0.08, 0.04, 0.08, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var mid := CenterContainer.new()
+	mid = CenterContainer.new()
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mid.theme = theme
 	add_child(mid)
@@ -38,9 +54,21 @@ func setup(m: Node, theme: Theme) -> void:
 	box.add_child(note)
 
 
+## A picture that is easy to replace: png, webp or jpg with this name in art/pages.
+static func picture(name: String) -> Texture2D:
+	for end in ["png", "webp", "jpg"]:
+		if ResourceLoader.exists(PAGES + name + "." + end):
+			return load(PAGES + name + "." + end)
+	return null
+
+
 func _open(head: String, text: String) -> void:
 	main.set_speed(0.0)
 	visible = true
+	ready_at = 0
+	scene.visible = on_title
+	shade.visible = not on_title
+	mid.anchor_right = TITLE_WAY if on_title else 1.0
 	title.text = head
 	note.text = text
 	note.visible = text != ""
@@ -51,17 +79,20 @@ func _open(head: String, text: String) -> void:
 
 
 func close() -> void:
+	if Time.get_ticks_msec() < ready_at:
+		return
 	visible = false
 	main.set_speed(main.last_speed)
 
 
-func _button(text: String, on_click: Callable) -> void:
+func _button(text: String, on_click: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(400, 52)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(on_click)
 	box.add_child(b)
+	return b
 
 
 func _load_buttons() -> void:
@@ -71,10 +102,12 @@ func _load_buttons() -> void:
 			_button("%s   (%s)" % [slot[1], t], _load.bind(slot[0]))
 
 
-## First screen when there is a saved game.
+## First screen of the game.
 func show_start() -> void:
+	on_title = true
 	_open("Summit Keep", "")
-	_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
+	if SaveGame.newest() != "":
+		_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
 	_button("New mountain", main.new_mountain)
 	_button("Sound", show_sound.bind(show_start))
 	_button("Quit", func(): main.get_tree().quit())
@@ -129,8 +162,67 @@ func _ask_new() -> void:
 	_button("Back", show_pause)
 
 
+## A boss speaks to the player. `facts` is for the player's own use, `icon` belongs to it.
+func show_boss(kind: String, head: String, words: String, facts: String, answer: String, icon: Texture2D = null) -> void:
+	_open(head, "")
+	ready_at = Time.get_ticks_msec() + int(CAREFUL * 1000)
+	_boss_row(kind, words, facts, icon)
+	_button(answer, close)
+
+
+func _boss_row(kind: String, words: String, facts: String, icon: Texture2D = null) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 26)
+	box.add_child(row)
+	var frame := PanelContainer.new()
+	var edge := StyleBoxFlat.new()
+	edge.bg_color = Color("3a2418")
+	edge.set_corner_radius_all(6)
+	edge.set_content_margin_all(7)
+	frame.add_theme_stylebox_override("panel", edge)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(frame)
+	var pic := TextureRect.new()
+	pic.texture = picture("boss_" + kind)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pic.custom_minimum_size = Vector2(PICTURE, PICTURE)
+	frame.add_child(pic)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 24)
+	row.add_child(col)
+	_text(col, "\u201c%s\u201d" % words.replace("\n", " "), 27)
+	if facts == "":
+		return
+	col.add_child(HSeparator.new())
+	var under := HBoxContainer.new()
+	under.add_theme_constant_override("separation", 16)
+	col.add_child(under)
+	if icon:
+		var i := TextureRect.new()
+		i.texture = icon
+		i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		i.custom_minimum_size = Vector2(110, 90)
+		under.add_child(i)
+	_text(under, facts, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _text(to: Control, words: String, size: int) -> Label:
+	var l := Label.new()
+	l.text = words
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 440.0 if to is HBoxContainer else 580.0
+	l.add_theme_font_size_override("font_size", size)
+	to.add_child(l)
+	return l
+
+
 func show_win() -> void:
 	_open("The Summit Keep stands!", "The Fallen king is beaten, the last assault is broken, and golden roofs shine over the valley.\nYour clan has completed its mountain.")
+	_boss_row("king", BossTalk.WORDS["king"]["falls"], "")
 	_button("Keep playing", close)
 	_button("New mountain", _ask_new)
 

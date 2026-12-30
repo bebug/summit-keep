@@ -226,6 +226,10 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - Fir trees (`tools/trees.py`) grow in three dimensions, trunk, whorls, twigs and needles. The light is worked out for every needle, then each is painted as one stroke, from back to front. A picture holds the tree twice: left green, right under snow. Where they stand follows from the outline of the mountain, so saved games get them too; they are only for the eye and wood still comes from the giant mushrooms.
 - `python tools/ai_sheet.py export` and `import` let a picture AI repaint every picture of the game, see `art/ai/PROMPTS.md`.
 
+#### Pictures of the pages
+
+The pictures in `art/pages` are placeholders to be painted over: `title` (16:9, 1920x1080 or larger; the menu covers the left 42%, the edges are cut on other screens) and `boss_bulwark`, `boss_rider`, `boss_witch`, `boss_king` (square, 768x768 or larger, shown at 460 pixels). The game takes png before webp before jpg, so a `boss_king.png` replaces the placeholder without any change to the code. When a wave with a boss begins, the game stops and the boss speaks to the player; after the wave come the last words with the new pick and buildings, or mockery if the boss got away. Games started with arguments (tests) skip these pages.
+
 ### Sound
 - `python tools/make_sound.py [--force] [name ...]` makes every effect from sine waves and noise, into `sound/<name>_<take>.wav`. Files replaced by hand are kept. More takes (`_4`, `_5`) are found on their own.
 - `src/sound.gd` plays them: louder when closer, from the side where it happens, with the echo of the tunnels. A few (blast, blows on the gate, water, gas) are heard from everywhere. Gaps in real time (`GAPS`) keep a busy colony at speed 4x from rattling. Everyday work (`LABOUR`) is much softer and only heard near the middle of the screen; every blow of a dwarf has its own pace, so that no beat arises.
@@ -280,7 +284,9 @@ src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
 src/fold.gd            Chip that opens into a box under the mouse
 src/build_tree.gd      Build menu: buildings as a tree of suppliers and consumers
-src/menu.gd            Start, pause, victory and defeat menu
+src/menu.gd            Title, pause, victory and defeat menu, pages of the bosses
+src/boss_talk.gd       What the bosses say before and after their wave
+src/intro.gd           Logo of the maker when the game starts, any key skips it
 src/save_game.gd       Reads and writes saved games
 shaders/terrain.gdshader  Blends the painted rock tiles, from the data texture (r=rock, g=ore, b=mark and pocket sign, a=seen)
 shaders/lit.gdshader   Light of lamps and fires on dwarves, buildings and fittings
@@ -295,7 +301,7 @@ shaders/fir.gdshader   Fir trees: wind, snow, storm light
 shaders/rock.gdshaderinc Outline and noise shared by rock and water
 shaders/sky.gdshader      Painted sky, clouds and ridges with parallax, fine strokes from a tile
 shaders/paper.gdshader    Varnish and vignette overlay
-art/                      All pictures (terrain, sky, sprites, ui)
+art/                      All pictures (terrain, sky, sprites, ui, pages, logo)
 tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py, elves.py, king.py, humans.py, trees.py, model.py, traps.py, halls.py, workshops.py, homes.py, castle.py, goods.py, hats.py, props.py
 sound/                    All effects
 music/                    Place for the music
