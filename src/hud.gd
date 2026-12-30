@@ -179,7 +179,7 @@ func setup(m: Node) -> void:
 	top.add_child(sp)
 	var mb := Button.new()
 	mb.icon = icon("menu")
-	mb.tooltip_text = "Menu: save, load, new mountain  [Esc]"
+	Keys.bind(mb, "tooltip_text", "Menu: save, load, new mountain  {menu}")
 	mb.focus_mode = Control.FOCUS_NONE
 	mb.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	mb.pressed.connect(func(): main.menu.show_pause())
@@ -227,9 +227,9 @@ func setup(m: Node) -> void:
 	th2.add_theme_constant_override("separation", 8)
 	tp.add_child(th2)
 	var grp := ButtonGroup.new()
-	for t in [["dig", "Dig  [E]"], ["build", "Build  [B]"], ["cancel", "Cancel  [X]"]]:
+	for t in [["dig", "Dig  {dig}"], ["build", "Build  {build}"], ["cancel", "Cancel  {cancel}"]]:
 		var b := Button.new()
-		b.text = t[1]
+		Keys.bind(b, "text", t[1])
 		b.toggle_mode = true
 		b.button_group = grp
 		b.icon = icon(t[0])
@@ -242,11 +242,11 @@ func setup(m: Node) -> void:
 	var sep := VSeparator.new()
 	th2.add_child(sep)
 	var sgrp := ButtonGroup.new()
-	for s in [[0.0, "pause", "Pause  [Space]"], [1.0, "play", "Normal speed  [1]"], [2.0, "fast", "Double speed  [2]"], [4.0, "fastest", "Four times the speed  [3]"]]:
+	for s in [[0.0, "pause", "Pause  {pause}"], [1.0, "play", "Normal speed  {speed1}"], [2.0, "fast", "Double speed  {speed2}"], [4.0, "fastest", "Four times the speed  {speed4}"]]:
 		var b := Button.new()
 		b.icon = icon(s[1])
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.tooltip_text = s[2]
+		Keys.bind(b, "tooltip_text", s[2])
 		b.toggle_mode = true
 		b.button_group = sgrp
 		b.custom_minimum_size = Vector2(62, 52)
@@ -285,7 +285,8 @@ func _add_build_row(col: VBoxContainer) -> void:
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
-	var shut := _build_button(row, "Close  [B]")
+	var shut := _build_button(row, "")
+	Keys.bind(shut, "text", "Close  {build}")
 	shut.custom_minimum_size = Vector2(130, 46)
 	shut.add_theme_font_size_override("font_size", 19)
 	shut.pressed.connect(func(): main.set_mode("dig"))
@@ -306,7 +307,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 	var fl := PriceButton.new()
 	fl.focus_mode = Control.FOCUS_NONE
 	fl.icon = Art.tex("beam")
-	fl.tooltip_text = "Drag it across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side."
+	Keys.bind(fl, "tooltip_text", "{drag} across a dug chamber. It carries buildings and dwarves.\nMust touch rock or another floor on one side.")
 	_add_type_button(fl, "floor")
 	tree.add_living("floor", fl, 0, 0)
 	var k := 1
@@ -341,7 +342,8 @@ func _add_build_row(col: VBoxContainer) -> void:
 	place_bar.add_child(bar)
 	place_label = Label.new()
 	bar.add_child(place_label)
-	var back := _build_button(bar, "Other building  [B]")
+	var back := _build_button(bar, "")
+	Keys.bind(back, "text", "Other building  {build}")
 	back.custom_minimum_size.y = 46
 	back.pressed.connect(main.set_mode.bind("build"))
 	place_back = back
@@ -425,7 +427,7 @@ func _add_wave_box(col: Container) -> void:
 	smite_btn.toggle_mode = true
 	smite_btn.icon = icon("lightning")
 	smite_btn.custom_minimum_size = Vector2(166, 52)
-	smite_btn.tooltip_text = "Lightning for gold  [L]\nClick an elf under the open sky, then once more when the ring meets it: up to twice the damage.\nIt fells all but captains and hits those around with half its might.\nEvery wave raises the price, and so does every further stroke in the same wave."
+	Keys.bind(smite_btn, "tooltip_text", "Lightning for gold  {smite}\n{Clickon} an elf under the open sky, then once more when the ring meets it: up to twice the damage.\nIt fells all but captains and hits those around with half its might.\nEvery wave raises the price, and so does every further stroke in the same wave.")
 	smite_btn.pressed.connect(main.aim_smite)
 	row.add_child(smite_btn)
 
@@ -640,12 +642,12 @@ func _add_work_panel(col: VBoxContainer) -> void:
 	work_btn = _build_button(box, "")
 	work_btn.pressed.connect(_on_work_btn)
 	up_btn = _build_button(box, "")
-	up_btn.pressed.connect(func(): main.order_levels(main.selected, 10 if Input.is_key_pressed(KEY_SHIFT) else 1))
+	up_btn.pressed.connect(func(): main.order_levels(main.selected, 10 if main.many() else 1))
 	refill_btn = _build_button(box, "")
 	refill_btn.tooltip_text = "Whether dwarves bring ammunition here or wind up the trapdoor.\nSwitch it off to save goods or work for something else."
 	refill_btn.pressed.connect(func(): main.selected.refill = not main.selected.refill)
 	make_btn = _build_button(box, "")
-	make_btn.tooltip_text = "Click to choose the product. With \"all\" the dwarf makes what is scarcest."
+	Keys.bind(make_btn, "tooltip_text", "{Click} to choose the product. With \"all\" the dwarf makes what is scarcest.")
 	make_btn.pressed.connect(_on_make_btn)
 	bolts_btn = _build_button(box, "")
 	bolts_btn.icon = icon("bolts")
@@ -698,7 +700,7 @@ func _refresh_work_panel() -> void:
 func _refresh_up_btn(b: Building) -> void:
 	var next := b.level + b.ordered + 1
 	var cost := Building.upgrade_cost(b.type, next - 1)
-	up_btn.price("Level %d  [U]" % next, cost, main.res)
+	up_btn.price(Keys.say("Level %d  {level}" % next), cost, main.res)
 	up_btn.disabled = not main.can_upgrade(b)
 	var tip := ""
 	if Building.DEFENCE.has(b.type):
@@ -714,7 +716,7 @@ func _refresh_up_btn(b: Building) -> void:
 			tip += "\nThe storages are too small for %s %s. Upgrade one." % [Num.short(cost[k]), RES_LABEL[k].to_lower()]
 	if b.ordered > 0:
 		tip += "\n%d ordered, a dwarf does the work." % b.ordered
-	up_btn.tooltip_text = tip + "\nHold Shift to order up to 10 levels."
+	up_btn.tooltip_text = tip + Keys.say("\n{more} to order up to 10 levels.")
 
 
 func _build_button(row: Container, text: String) -> PriceButton:
@@ -791,11 +793,11 @@ func show_mode(m: String) -> void:
 	place_bar.visible = m == "smite" or (m == "build" and main.build_type != "")
 	place_back.visible = m == "build"
 	if m == "smite":
-		place_label.text = ("Click again when the ring meets the elf:\nthe closer, the harder the stroke, up to twice." if main.smite_elf
-			else "Lightning: click an elf under the open sky.\nRight mouse button or Esc to stop.")
+		place_label.text = Keys.say("{again} when the ring meets the elf:\nthe closer, the harder the stroke, up to twice." if main.smite_elf
+			else "Lightning: {click} an elf under the open sky.\n{stop} to stop.")
 	elif place_bar.visible:
 		var type: String = main.build_type
-		place_label.text = "%s\nClick its place. Hold Shift to build several." % ("Wood floor: drag it" if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(main.price_of(type)))
+		place_label.text = Keys.say("%s\n{Clickon} its place. {more} to build several.") % ("Wood floor: " + Keys.say("{drag}").to_lower() if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(main.price_of(type)))
 	for k: String in tool_btns:
 		tool_btns[k].set_pressed_no_signal(k == m)
 

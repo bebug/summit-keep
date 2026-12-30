@@ -1,6 +1,6 @@
 class_name Intro
 extends CanvasLayer
-## The logo of the maker, once when the game starts. Any key or click skips it.
+## The logo of the maker, once when the game starts. Any key, button or click skips it.
 
 const PAPER := Color("f1ebdf")
 const MEET := 0.75  ## seconds until the two letters are together
@@ -71,7 +71,7 @@ func _put(k: String, box: Rect2, x: float, a: float) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if (e is InputEventKey or e is InputEventMouseButton) and e.is_pressed():
+	if (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed():
 		t = maxf(t, HOLD)
 	if not e is InputEventMouseMotion:
 		get_viewport().set_input_as_handled()

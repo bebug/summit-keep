@@ -31,7 +31,7 @@ func _init(name_: String, over: Control) -> void:
 	for p: PanelContainer in [chip, full]:
 		p.mouse_filter = MOUSE_FILTER_STOP
 		p.gui_input.connect(_on_input)
-	full.tooltip_text = "Click to keep this box open"
+	Keys.bind(full, "tooltip_text", "{Click} to keep this box open")
 	full.draw.connect(_draw_nail)
 	var f := ConfigFile.new()
 	f.load(Sound.SETTINGS)
@@ -93,7 +93,7 @@ func _on_input(e: InputEvent) -> void:
 
 func pin(on: bool) -> void:
 	pinned = on
-	full.tooltip_text = "Click to let this box fold up again" if on else "Click to keep this box open"
+	Keys.bind(full, "tooltip_text", "{Click} to let this box fold up again" if on else "{Click} to keep this box open")
 	if not open:
 		_open()
 	full.queue_redraw()

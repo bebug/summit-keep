@@ -59,6 +59,7 @@ var build_type := ""  ## empty while the build tree is open
 var keep_level := 1  ## 1..Building.KEEP.size()
 var raid: Raid
 var menu: GameMenu
+var pad: Pad
 var tale := []  ## boss of this wave once it is gone, and how many were beaten then, 0 if it got away
 var pages := false  ## bosses speak to the player, but not in scripted games
 var playing := false  ## false while the start menu is open
@@ -206,12 +207,16 @@ func _ready() -> void:
 	paper.material = pm
 	paper_layer.add_child(paper)
 
+	Keys.setup()
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
 	menu = GameMenu.new()
 	add_child(menu)
 	menu.setup(self, hud.theme)
+	pad = Pad.new()
+	add_child(pad)
+	pad.setup(self)
 
 	if args.has("auto"):
 		_auto_plan()
@@ -1392,6 +1397,11 @@ func _cancel_buildings(a: Vector2i, b: Vector2i) -> void:
 			demolish(o)
 
 
+## The player wants several of a thing: Shift, or a shoulder of the controller.
+func many() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT) or pad.more
+
+
 ## A click in build mode builds and returns to digging; Shift keeps building.
 ## A click on rock or sky just leaves the build menu.
 func _build_click() -> void:
@@ -1402,7 +1412,7 @@ func _build_click() -> void:
 	elif build_type == "" or world.get_c(hover.x, hover.y) != World.TUNNEL:
 		set_mode("dig")
 	elif try_build():
-		if Input.is_key_pressed(KEY_SHIFT):
+		if many():
 			hud.show_mode(mode)  # the next one may cost more
 		else:
 			set_mode("dig")
@@ -1421,7 +1431,7 @@ func _lay_floor() -> void:
 		sound.ui("place")
 	if cells.is_empty() and (drag_from != drag_to or world.get_c(drag_from.x, drag_from.y) == World.TUNNEL):
 		overlay.add_pop(Vector2(drag_from) * World.CELL, "A floor needs rock or floor beside it", Color(1.0, 0.55, 0.45))
-	elif not Input.is_key_pressed(KEY_SHIFT):
+	elif not many():
 		set_mode("dig")
 
 
@@ -1561,7 +1571,7 @@ func _building_info(b: Building) -> String:
 	if b.vines:
 		return b.title() + "\nOvergrown by the root witch. A dwarf has to chop it free"
 	if b.needs_worker() and b.worker == null:
-		return b.title() + "\nStands still: click it and assign a dwarf"
+		return b.title() + "\nStands still: %s it and assign a dwarf" % Keys.say("{click}")
 	if Building.RECIPES.has(b.type):
 		return b.title() + "\n" + _craft_info(b) + _fare_info(b)
 	match b.type:
@@ -1588,7 +1598,7 @@ func _building_info(b: Building) -> String:
 			elif b.bolts_on:
 				s = "Enough bolts in store" if res["bolts"] >= stock_limit("bolts") else "Bolts need " + cost_text(Building.BOLT_COST)
 			else:
-				s = "Order a pick, or click it and switch on bolts"
+				s = Keys.say("Order a pick, or {click} it and switch on bolts")
 	return b.title() + "\n" + s + _fare_info(b)
 
 
@@ -1658,7 +1668,7 @@ func _cell_info(c: Vector2i) -> String:
 			s += " with " + World.ORE_NAME[world.ore[i]]
 		var sign := world.pocket_sign(i)
 		if sign > 0:
-			return "%s, %s\n%s" % [World.POCKET_SIGN[sign], s.to_lower(), "Click this cell to break through" if world.pocket_at(c) >= 0 else World.POCKET_TIP[sign]]
+			return "%s, %s\n%s" % [World.POCKET_SIGN[sign], s.to_lower(), Keys.say("{Clickon} this cell to break through") if world.pocket_at(c) >= 0 else World.POCKET_TIP[sign]]
 		var need: int = World.PICK_TIER[t]
 		var ok := "" if need <= pick_tier else ("  (nobody has it)" if need <= depth() else "\nThe %s has the plans for it. Beat it in a great assault" % plans_with(need))
 		return s + "\nDig %.1f s  -  needs %s%s" % [World.DIG_TIME[t] / (1.0 + Dwarf.PICK_BONUS * pick_tier), World.PICK_NAME[need], ok]

@@ -6,7 +6,7 @@ mountain. The player digs into the mountain, builds production chains and places
 the inside. Focus: **building and exploration**, defense follows from where you dig.
 
 - Engine: **Godot 4.8**, GDScript, Compatibility renderer (OpenGL 3; on Windows through ANGLE, because the Mesa driver of Snapdragon PCs drops textures under load)
-- Input: **mouse** (+ keyboard shortcuts), landscape 1920x1080
+- Input: **mouse** (+ keyboard shortcuts) or **controller** (shown as Xbox), landscape 1920x1080
 - Style: oil painting. All pictures are PNG files in `art/`, made to be repainted by an artist: see [art/guide/ART_GUIDE.md](art/guide/ART_GUIDE.md)
 - Missions: 30+ minutes, saveable
 
@@ -254,12 +254,34 @@ The pictures in `art/pages` are placeholders to be painted over: `title` (16:9, 
 | Mouse wheel | Zoom; the more is dug, the further out |
 | Space, 1, 2, 3 | Pause and go on at the speed before, speed 1x / 2x / 4x |
 
+### Controller
+
+| Input | Action |
+|---|---|
+| Left stick | Pointer; at the edge of the screen it pushes the view |
+| Cross | One cell further; in menus, boxes and the build tree to the next button; from a chosen building into its panel; while aiming lightning to the next elf |
+| A | Left mouse button: choose, hold and drag to mark |
+| B | Back: to digging, or one page back in the menu. During a drag: mark nothing |
+| X / Y | Cancel tool / build tree |
+| LB | Lightning; in the build tree the part before |
+| RB | Held: like Shift; in the build tree the next part |
+| LT / RT | Zoom |
+| Right stick | Pan, scrolls the build tree; pressed: speed 1x / 2x / 4x |
+| View / Menu | Pause and go on / menu |
+
+- `src/pad.gd` moves a pointer that sends mouse events (device `HAND`), so new boxes and tools work with a controller without further code. Every visible `Button` and `Slider` can be reached with the cross.
+- `src/keys.gd` holds all key names. Texts say `{build}` or `{Click}`; `Keys.say` puts in the key or the symbol, `Keys.bind` also writes the text again when the player changes between mouse and controller. The page Controls in the menu comes from `Keys.LIST`.
+- The symbols are a colour font, `art/ui/keys.ttf`, made by `python tools/make_keys.py`. They are always those of an Xbox controller.
+- A controller that is unplugged during the game opens the menu. It is ignored while the window is in the background.
+
 ## Project layout
 
 ```
 project.godot          Godot project (main scene scenes/main.tscn)
 scenes/main.tscn       Root node with src/main.gd
 src/main.gd            Game root: layers, camera, input, test hooks
+src/pad.gd             Controller: pointer, cross, buttons
+src/keys.gd            Names and symbols of the keys in all texts
 src/world.gd           Cell grid, generation, ores, fog, pathfinding, digging
 src/tunnel_path.gd     Pathfinding cost: prefers existing ladders and planks
 src/art.gd             Loads the painted pictures, area of each in game units
