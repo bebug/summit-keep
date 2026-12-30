@@ -209,7 +209,7 @@ def import_dwarf(pool, names):
 HOLE = 60, 388, 66  # left, right and top of the opening that the stones of a wide arch leave free
 TILED = {"sprites/ladder": (0.0, 0.012), "sprites/beam": (0.012, 0.0)}  # runs out of its picture this much, across and down
 FRAMES = {"sprites/flame": (4, 192, 256), "terrain/ore": (2, 512, 512)}  # pictures in a row, their width and height
-FRAMES.update({rel[:-4]: (8, 240, 240) for rel, (kind, _) in figures.SHEETS.items() if kind in ("slim", "elf")})
+FRAMES.update({rel[:-4]: (8, 240, 240) for rel, (kind, _) in figures.SHEETS.items() if kind in ("human", "elf")})
 KNOWN = {}
 
 

@@ -1,15 +1,13 @@
-"""Dwarves and the humans of the keep, and the sheets of all figures. Every step is a whole painted body, nothing is put together from limbs.
+"""Dwarves, and the sheets of all figures. Every step is a whole painted body, nothing is put together from limbs.
 x points to the right, feet at y = 0. Dwarves are split into layers that the game tints,
-humans are finished with clothes and weapon. Elves are built in elves.py."""
+elves and humans (elves.py, humans.py) are finished with clothes and weapon."""
 import json
 
 import numpy as np
 
-from cast import Cast, curve, rgb, small
-from paint import F, mix, smooth
+from cast import Cast, rgb, small
+from paint import F, smooth
 
-WOOD, WOOD_D, IRON = rgb("a06a38"), rgb("6a4228"), rgb("7f8ea6")
-GOLD = rgb("e6b040")
 
 # --- dwarf
 
@@ -155,144 +153,10 @@ LAYERS = ["body", "cloth", "beard", "hand", "apron"]
 
 # --- hats sit on the head at the origin; tools are held at the origin and point up
 
-# --- humans of the keep
-
-TALL_W, TALL_H = 40, 40  # canvas of a frame in units
-TX, TY = 16, 36
-STEEL = rgb("a4b2c6")
-
-FOLK = {
-    "guard": {"cloth": rgb("c04034"), "dark": rgb("5a4a40"), "hair": rgb("7a4a2a"), "weapon": "sword", "bulk": 1.42},
-    "archer": {"cloth": rgb("c04034"), "dark": rgb("5a4a40"), "hair": rgb("7a4a2a"), "weapon": "bow", "bulk": 1.42},
-}
-
-
-def local(x, y, ang):
-    """Places points of a thing held at (x, y); 0 points up."""
-    c, n = np.cos(ang), np.sin(ang)
-    return lambda px, py: (x + px * c - py * n, y + px * n + py * c)
-
-
-def weapon(s, kind, x, y, ang, dim=1.0):
-    at = local(x, y, ang)
-    blob = lambda pts: s.blob([at(*p) for p in pts])
-    how = {"dim": dim, "shadow": 0.4}
-    if kind == "sword":
-        s.put(blob([(-1.1, -1.6), (-1.0, -9.6), (0, -12.0), (1.0, -9.6), (1.1, -1.6)]), STEEL * 1.25, r=0.9, lift=6, **how)
-        s.put(s.line(*at(0, -2.2), *at(0, -9.4), 0.15), STEEL * 0.8, r=0.2, lift=6.6, melt=0.4, dim=dim)
-        s.put(s.line(*at(-2.3, -1.5), *at(2.3, -1.5), 0.65), GOLD, r=0.6, lift=7, dim=dim)
-        s.put(s.line(*at(0, -1), *at(0, 2.0), 0.6), rgb("5a3420"), r=0.5, lift=6, dim=dim)
-        s.put(s.circle(*at(0, 2.5), 0.8), GOLD, r=0.7, lift=7, dim=dim)
-    elif kind == "bow":  # the string is drawn back to (-draw, 0)
-        way = curve([(-3.2, -9.0), (-0.8, -7.2), (0.5, -3.4), (0.3, 0), (0.5, 3.4), (-0.8, 7.2), (-3.2, 9.0), (-0.9, 7.1), (0.3, 3.4), (0.1, 0), (0.3, -3.4), (-0.9, -7.1)])
-        s.put(s.poly([at(*p) for p in way]) - 0.5, rgb("9a6434"), r=0.6, lift=6, **how)
-
-
-def kettle(s, h):
-    """Helmet with a wide brim."""
-    hs = lambda pts: s.blob([h(*p) for p in pts])
-    s.put(hs([(-3.4, -1.8), (-2.8, -4.2), (0.3, -5.6), (3.4, -4.0), (4.0, -1.8), (0.4, -2.4)]), STEEL, r=2.8, lift=8, shadow=0.4)
-    s.put(hs([(-5.4, -0.7), (-3.4, -2.4), (0.4, -3.0), (4.2, -2.4), (6.2, -0.8), (3.6, -1.1), (0.4, -1.7), (-3.0, -1.0)]), STEEL * 0.86, r=0.9, lift=9, shadow=0.6)
-
-
-def slim(pose, kind, scale=12):
-    """A human in one piece."""
-    look = FOLK[kind]
-    wide = look["bulk"]
-    s = Cast(TALL_W, TALL_H, TX, TY, scale)
-    hip, chest, head = (np.array(pose[n], float) for n in ("hip", "chest", "head"))
-    cloth, dark, blow = look["cloth"], look["dark"], pose.get("blow", 0.0)
-    skin = SKIN
-    held = pose.get("tool")
-    arm = 3.5
-    if pose.get("far") is not None:
-        limb(s, chest + (1.5 * wide, -0.5), pose["far"], 1.25 * wide, 1.1 * wide, 0.9, pose.get("fbend", 1), cloth, arm, arm, dim=0.68)
-        s.put(s.circle(*pose["far"], 1.35), skin, r=1.0, lift=3, dim=0.85)
-    for side, dim, off in (("lfar", 0.62, 0.8), ("lnear", 1.0, -0.8)):
-        fx, fy, tip = pose[side]
-        knee = limb(s, hip + (off * wide, 0), (fx - 0.1 + 3.0 * np.sin(tip), fy - 3.0), 1.6 * wide, 1.35 * wide, 1.05 * wide, -1, dark * 1.1, 4.0, 4.0, dim=dim, lift=0.5, melt=0.4)
-        c, n = np.cos(tip), np.sin(tip)
-        pts = [(-1.4, 0), (-1.5, -2.6), (-1.6, -4.9), (1.5, -5.0), (1.2, -2.6), (3.0, -1.5), (4.3, -0.5), (3.2, 0.05)]
-        s.put(s.blob([(fx + a * min(wide, 1.2) * c - b * n, fy + a * n + b * c) for a, b in pts]), rgb("6e4a2c"), r=1.5, lift=0.9, dim=dim, melt=0.3, shadow=0.4)
-    # tunic, narrow at the waist
-    mid, low = chest * 0.45 + hip * 0.55, 4.0
-    side = lambda p, x, y: p + np.array([x * wide, y])
-    s.put(s.blob([side(chest, -2.3, -1.5), side(chest, 0.3, -2.1), side(chest, 2.5, -1.3), side(chest, 3.0, 1.4), side(mid, 2.4, 0.6), side(hip, 3.4, 1.4), side(hip, 3.9 - blow * 0.3, low), side(hip, 0.2 - blow * 0.6, low + 0.7), side(hip, -3.8 - blow, low), side(hip, -3.1, 1.2), side(mid, -2.1, 0.6), side(chest, -2.8, 1.4)]),
-          cloth, r=3.2 * wide, lift=2, melt=0.35, shadow=0.9)
-    for x in (-1.9, 0.6, 2.4):
-        s.put(s.line(*side(hip, x * 0.8, 0.8), *side(hip, x * 1.3 - blow * 0.6, low - 0.3), 0.18, 0.36), cloth * 0.62, r=0.5, melt=0.8, lift=3)
-    s.put(s.blob([side(mid, -2.5, 0.2), side(mid, 0, 0.7), side(mid, 2.7, 0.2), side(mid, 2.8, 1.4), side(mid, 0, 1.9), side(mid, -2.6, 1.4)]), rgb("6a3f26"), r=0.8, lift=5, shadow=0.4, melt=0.2)
-    s.put(s.circle(*side(mid, 0.9, 1.2), 0.85), GOLD, r=0.7, lift=6, shadow=0.2)
-    # head
-    t = pose.get("tilt", 0.0)
-    big = 1.22
-    def h(x, y):
-        return tuple(head + big * np.array([x * np.cos(t) - y * np.sin(t), x * np.sin(t) + y * np.cos(t)]))
-    hs = lambda pts: s.blob([h(*p) for p in pts])
-    s.put(s.line(*(chest + (0.4, -1.2)), *h(0, 2), 1.1), skin * 0.86, r=1.1, lift=3)
-    s.put(hs([(-3.1, 1.8), (-3.4, -1.4), (-1.6, -3.4), (1.2, -3.4), (2.6, -1.6), (1.4, 2.4), (-1.0, 3.2)]), look["hair"], r=2.4, lift=4, shadow=0.5)
-    s.put(hs([(-1.2, 1.4), (-1.0, -1.8), (1.0, -2.6), (2.9, -1.8), (3.3, 0.2), (2.6, 2.2), (0.4, 2.6)]), skin, r=2.6, lift=5, melt=0.3)
-    s.put(hs([(-1.6, 0.4), (-0.6, 1.0), (0.8, 1.2), (2.6, 0.9), (3.6, 1.6), (3.2, 3.6), (1.6, 4.8), (-0.4, 4.0), (-1.8, 2.2)]), look["hair"], r=1.8, lift=6.4, melt=0.3, shadow=0.4)
-    s.put(hs([(2.4, 0.4), (2.6, -0.8), (3.8, -0.5), (4.4, 0.4), (3.6, 1.0)]), rgb("e08a68"), r=1.0, lift=7.6, shadow=0.3)
-    s.put(s.ellipse(*h(1.9, -0.7), 0.62, 0.6), rgb("fff4e4"), r=0.6, lift=6, melt=0.15, full=0.3)
-    s.put(s.circle(*h(2.15, -0.65), 0.4), rgb("2a1a20"), r=0.3, lift=6, melt=0.12, full=0.2)
-    kettle(s, h)
-    if held:
-        weapon(s, look["weapon"], *held)
-        if look["weapon"] == "bow":
-            at = local(*held)
-            pull = pose["near"]
-            for end in (-9.0, 9.0):
-                s.put(s.line(*at(-3.2, end), *pull, 0.16), rgb("f0e4c8"), r=0.3, lift=7)
-            s.put(s.line(*pull, *at(4.4, 0), 0.3), rgb("d8c08a"), r=0.3, lift=8)
-            s.put(s.blob([at(4.0, -0.9), at(6.4, 0), at(4.0, 0.9)]), STEEL * 1.2, r=0.5, lift=8)
-    # near arm
-    root = chest + (-1.1 * wide, -0.5)
-    e = limb(s, root, pose["near"], 1.4 * wide, 1.2 * wide, 1.0, pose.get("nbend", 1), cloth * 1.05, arm, arm, lift=7, melt=0.35, shadow=0.8)
-    a = np.array(pose["near"], float)
-    u = (a - e) / max(np.hypot(*(a - e)), 0.1)
-    s.put(s.line(*(a - u * 2.6), *(a - u * 1.2), 1.15 * min(wide, 1.2)), rgb("7a5230"), r=1.0, lift=8, shadow=0.3)
-    s.put(s.circle(*a, 1.45), skin, r=1.1, lift=9, shadow=0.3)
-    return s
-
-
-def slim_poses(kind):
-    """8 steps, 6 pictures of a blow. The archer: 5 ways to aim, upwards to downwards."""
-    look = FOLK[kind]
-    hy, cy, ny = -7.9, -14.4, -20.0
-    out = []
-    if kind == "archer":
-        for ang in ARCHER_AIM:
-            d = np.array([np.cos(ang), np.sin(ang)])
-            chest = np.array([0.0, cy])
-            out.append({"hip": (0, hy), "chest": chest, "head": (0.6, ny), "tilt": ang * 0.4, "lfar": (2.4, 0, 0), "lnear": (-2.0, 0, 0),
-                        "far": chest + (0.6, -0.8) + d * 6.6, "fbend": 1, "near": chest + (0.4, -0.8) + d * 0.6, "nbend": 1, "tool": (*(chest + (0.6, -0.8) + d * 6.6), ang)})
-        return out
-    for k in range(8):
-        p = k / 8 * 2 * np.pi
-        def foot(q):
-            up = max(np.sin(q), 0.0)
-            return (-np.cos(q) * 4.2, -up * 2.4, 0.6 * np.sin(q) * (1 if np.cos(q) > 0 else -0.6))
-        bob = 0.5 * np.cos(2 * p)
-        swing = np.cos(p)
-        near = (5.6 + 0.6 * swing, cy + 4.4 + bob)
-        out.append({"hip": (0, hy + bob * 0.6), "chest": (1.2, cy + bob * 0.8), "head": (2.2, ny + bob), "tilt": 0.05, "lnear": foot(p), "lfar": foot(p + np.pi), "blow": 1.2 + 0.7 * np.sin(2 * p),
-                    "near": near, "nbend": 1, "far": (3.2 - 3.0 * swing, cy + 5.2 + bob), "fbend": 1,
-                    "tool": (*near, 0.65 + 0.05 * swing)})
-    slash = [(-0.4, (3.0, 0.6), 0.10), (-1.2, (0.6, -3.0), -0.70), (-0.4, (3.2, -2.6), 0.20), (1.6, (6.6, 1.0), 1.25), (2.0, (6.6, 3.4), 1.85), (0.8, (4.8, 3.0), 0.95)]
-    for k, (lean, g, ang) in enumerate(slash):
-        near = (g[0] + lean * 0.3, cy + g[1])
-        out.append({"hip": (lean * 0.3, hy + 0.3), "chest": (0.8 + lean, cy + 0.3), "head": (1.6 + lean * 1.3, ny + 0.4), "tilt": lean * 0.06, "lfar": (3.6, 0, 0), "lnear": (-3.2, 0, 0), "blow": 0.4 - lean * 0.4,
-                    "near": near, "nbend": 1, "far": (4.6 + lean, cy + 4.6), "fbend": 1, "tool": (*near, ang)})
-    return out
-
-
-ARCHER_AIM = [-0.70, -0.45, -0.20, 0.05, 0.30]
-
 # --- sheets: 8 pictures in a row
 
 SHEETS = {"sprites/dwarf/body.png": ("dwarf", False), "sprites/dwarf/body_apron.png": ("dwarf", True)}
-SHEETS.update({"sprites/human/%s.png" % k: ("slim", k) for k in FOLK})
+SHEETS.update({"sprites/human/%s.png" % k: ("human", k) for k in ("guard", "archer")})
 ELVES = ("scout", "warrior", "druid", "dancer", "ironclad", "captain", "bulwark", "rider", "witch")
 SHEETS.update({"sprites/elf/%s.png" % k: ("elf", k) for k in ELVES})  # built in three dimensions, see elves.py
 ROWS = [("walk",), ("swing",), ("stand", "climb"), ("stir", "drink")]  # of the dwarves, each once per layer
@@ -300,10 +164,8 @@ ROWS = [("walk",), ("swing",), ("stand", "climb"), ("stir", "drink")]  # of the 
 
 def jobs(rel):
     kind, what = SHEETS[rel]
-    if kind == "slim":
-        return [(kind, what, None, k) for k in range(len(slim_poses(what)))]
-    if kind == "elf":
-        return [(kind, what, None, k) for k in range(18)]
+    if kind in ("elf", "human"):
+        return [(kind, what, None, k) for k in range(18 if kind == "elf" else {"guard": 14, "archer": 5}[what])]
     return [(kind, what, action, k) for row in ROWS for action in row for k in range(len(dwarf_poses()[action]))]
 
 
@@ -314,8 +176,9 @@ def paint_frame(job):
     if kind == "elf":
         import elves  # needs the joints from here
         return [elves.paint_elf(what, k)]
-    if kind == "slim":
-        return [small(slim(slim_poses(what)[k], what).oil(rng, 0.36, rough=0.12), 2)]
+    if kind == "human":
+        import humans
+        return [humans.paint_human(what, k)]
     s = dwarf(dwarf_poses()[action][k], what)
     pic = s.oil(rng, 0.36, rough=0.12)
     out = [small(pic, 2)]
