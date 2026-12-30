@@ -71,10 +71,10 @@ const KNEE_GAP := 0.5  ## between two strokes. More often would flicker
 const KNEE_STROKES := 8  ## about so many are enough for all elves, several fall at once if need be
 const KNEE_REST := 1.2  ## after the last one
 const KNEE_RISE := 1.8
-const KNEE_HP := 0.5  ## share of his health when he is up again
+const KNEE_HP := 0.3  ## share of his health when he is up again
 const FURY_SPEED := 2.2  ## times as fast as before: he runs
-const FURY_FIRST := 3.0
-const FURY_EVERY := 7.0  ## seconds between two blows, each of them costs a trap
+const FURY_FIRST := 0.2  ## he strikes as soon as he is up, and nothing hurts him before
+const FURY_EVERY := 9.0  ## seconds between two blows, each of them costs a trap
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 1.10  ## health of the elves, per wave
 const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
@@ -166,9 +166,9 @@ var spawn_t := 0.0
 var loot := 0  ## left behind by beaten elves, brought in after the wave
 var rocks := []
 var bolts := []
-var puffs := []
 var pools := []  ## pitch on the path, each: from (above), to (below), time left, burning
 var booms := []
+var flames: Particles  ## on burning pitch
 var blasts := BlastView.new(self)
 var guards: Array[Guard] = []
 var archers := []  ## each: reload time and aim
@@ -183,6 +183,8 @@ var stormed := false  ## the rain has set in
 
 
 func setup(m: Node, w: World) -> void:
+	flames = Particles.new(m)
+	add_child(flames)
 	add_child(blasts)
 	main = m
 	world = w
@@ -354,6 +356,8 @@ func smite_error(e: Elf) -> String:
 		return "No elf under the open sky here"
 	if e.fury == 1:
 		return "He is on his knees, and the sky has other plans"
+	if e.rise > 0.0:
+		return "The lightning obeys him. Wait until he has struck"
 	if shielded(e):
 		return "The shield turns it away. Wait until they climb"
 	var cost := {"gold": smite_price()}
@@ -582,9 +586,8 @@ func _process(dt: float) -> void:
 	_run_pitch(dt)
 	_move_rocks(dt)
 	_move_bolts(dt)
-	for p in puffs:
-		p["t"] += dt
-	puffs = puffs.filter(func(p): return p["t"] < 0.8)
+	flames.burn(pools, _fire_spots, dt)
+	main.dust.run(dt)
 	for p in booms:
 		p["t"] += dt
 	for p in drops:
@@ -663,7 +666,7 @@ func _run_wave(dt: float) -> void:
 		if e.kind == "king" and e.hp <= 0.0 and e.fury == 0:
 			_to_knees(e)
 		if e.hp <= 0.0 or e.siege >= SIEGE_TIME:
-			puffs.append({"p": spot(e), "t": 0.0})
+			main.dust.dust(spot(e), 1.6 if BOSSES.has(e.kind) else 1.0)
 			if BOSSES.has(e.kind):
 				if e.hp <= 0.0:
 					_boss_falls(e)
@@ -780,9 +783,10 @@ func _quake(king: Elf) -> void:
 			e.hp = 0.0
 			main.overlay.add_pop(spot(e) * World.CELL + Vector2(-16, -34), "Crushed!", Color(1.0, 0.7, 0.4), 1.6)
 	for k in range(-4, 5):
-		puffs.append({"p": ground(s + k * 0.8), "t": -0.05 * absi(k)})
+		main.dust.dust(ground(s + k * 0.8), 1.25, signf(k), 0.05 * absi(k))
 	main.quake(p)
 	if king.fury == 2:
+		king.rise = 0.0  # from now on he can be hurt
 		_strike_trap(p)
 
 
@@ -966,9 +970,6 @@ func draw_front(on: CanvasItem) -> void:
 	for e in elves:
 		if _in_front(e.s):
 			_draw_elf(on, e)
-	for p in puffs:
-		if p["p"].x >= at(length - FRONT).x:
-			_draw_puff(on, p)
 
 
 func draw_guards(on: CanvasItem) -> void:
@@ -1219,14 +1220,14 @@ func _move_rocks(dt: float) -> void:
 ## Whether the great shield of a boss stops what comes from this place on the way. Without one it comes from the keep or the sky.
 ## Who climbs a wall or out of a trapdoor has no hand free for it, and the back is always bare.
 func shielded(e: Elf, from := INF) -> bool:
-	return e.fury == 1 or (Elf.KINDS[e.kind].has("shield") and from > e.s and e.pit <= 0.0 and not on_wall(e.s))
+	return e.fury == 1 or e.rise > 0.0 or (Elf.KINDS[e.kind].has("shield") and from > e.s and e.pit <= 0.0 and not on_wall(e.s))
 
 
 ## Traps keep count of the health they take. `by` is null for the humans of the keep. False if a shield stops it.
 func _burn(e: Elf, n: float, how: String, by: Building = null) -> bool:
 	if shielded(e, by.exit_s if by else INF):
 		return false
-	n *= 1.0 if how in PIERCING else Elf.KINDS[e.kind].get("armour", 1.0)
+	n *= Elf.KINDS[e.kind].get(how, 1.0) if how in PIERCING else Elf.KINDS[e.kind].get("armour", 1.0)
 	if by:
 		var took := clampf(n, 0.0, maxf(e.hp, 0.0))
 		by.dealt += took
@@ -1324,11 +1325,8 @@ func _draw() -> void:
 	for e in elves:
 		if not _in_front(e.s):
 			_draw_elf(self, e)
-	# all lights, then all flames: changing the picture for each flame is slow
 	for p in pools:
-		_draw_fire(p, true)
-	for p in pools:
-		_draw_fire(p, false)
+		_draw_fire_light(p)
 	for b: Building in world.buildings:
 		if b.beam_at and calm():
 			b.beam_at = null
@@ -1347,9 +1345,6 @@ func _draw() -> void:
 			draw_set_transform(b["p"] * cs, b["dir"])
 			Art.put(self, b["pic"])
 	draw_set_transform(Vector2.ZERO)
-	for p in puffs:
-		if p["p"].x < at(length - FRONT).x:
-			_draw_puff(self, p)
 
 
 func _in_front(s: float) -> bool:
@@ -1366,34 +1361,31 @@ func _draw_elf(on: CanvasItem, e: Elf) -> void:
 	e.draw(on, spot(e) * cs + Vector2(0, deep), on_wall(e.s - e.back) or (e.pit > 0.0 and e.pit < 1.0))
 
 
-func _draw_puff(on: CanvasItem, p: Dictionary) -> void:
-	var u: float = p["t"] / 0.8
-	if u < 0.0:
-		return
-	for k in 3:
-		Art.put(on, "smoke", p["p"] * World.CELL + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
-
-
 ## Lower end of a pool: fresh pitch still runs down.
 func _pool_end(p: Dictionary) -> float:
 	var age: float = PITCH_TIME - p["t"] if not p["fire"] else 9.0
 	return lerpf(p["from"], p["to"], clampf(age / 1.2, 0.05, 1.0))
 
 
-## In front of the elves.
-func _draw_fire(p: Dictionary, light: bool) -> void:
+## Where the flames stand, in pixels.
+func _fire_spots(p: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var s := _pool_end(p)
+	while s < p["from"]:
+		out.append(at(s) * World.CELL + Vector2(0, -3))
+		s += 0.25
+	return out
+
+
+## The flames themselves are particles.
+func _draw_fire_light(p: Dictionary) -> void:
 	if not p["fire"]:
 		return
 	var s := _pool_end(p)
-	var k := 0
 	while s < p["from"]:
-		var q := at(s) * World.CELL
-		if light:
-			Art.put_glow(self, q + Vector2(0, -6), 22.0, Color(1.0, 0.5, 0.15, 0.28))
-		else:
-			Art.put_flame(self, q + Vector2(0, 1), clampf(p["t"], 0.2, 1.0) * (0.95 + 0.3 * sin(k * 2.4)), anim + k * 0.37)
+		var a := 0.24 + 0.06 * sin(anim * 9.0 + s * 2.3)
+		Art.put_glow(self, at(s) * World.CELL + Vector2(0, -6), 24.0, Color(1.0, 0.5, 0.15, a * clampf(p["t"], 0.0, 1.0)))
 		s += 0.7
-		k += 1
 
 
 ## Behind the elves.

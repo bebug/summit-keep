@@ -497,6 +497,19 @@ def _(r):
     return put(out, 0.12, crumbs(r, 1.8, 40, 250, 1900, 0.016, 0.6), 0.28)
 
 
+@recipe("hammer", 3, loud=-12)
+def _(r):
+    """The hammer of the last boss: a dull blow of iron on rock, then the mountain trembles and comes to rest."""
+    t = 3.2
+    s = secs(t)
+    out = moving(r, t, lambda at, f: 1 / (1 + (f / (900 * np.exp(-at * 10) + 85)) ** 3)) * fall(t, 0.55, 0.002)
+    out = out / np.abs(out).max() * (1 + 0.35 * np.sin(2 * np.pi * (7.5 + r.uniform(-0.6, 0.6)) * s) * np.clip(s * 4, 0, 1))
+    put(out, 0, thump(1.4, 88, 31, 0.42, 0.05), 1.3)
+    put(out, 0.01, ring(r, 0.8, [(196, 1.0, 0.16), (311, 0.6, 0.10), (523, 0.3, 0.05)]), 0.16)
+    put(out, 0.18, thump(1.0, 58, 33, 0.35, 0.08), 0.55)
+    return put(out, 0.25, crumbs(r, 2.4, 34, 180, 1100, 0.02, 0.8), 0.22)
+
+
 @recipe("thunder", 3, loud=-13)
 def _(r):
     """Close by: a sharp crack, then a deep roll that dies away."""

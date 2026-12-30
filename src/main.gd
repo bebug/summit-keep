@@ -34,6 +34,7 @@ var tmat: ShaderMaterial
 var sky_mat: ShaderMaterial
 var smite_elf: Elf  ## picked for lightning
 var smite_t := 0  ## when, in milliseconds
+var dust: Particles
 var snow: SnowView
 var storm: StormView
 var firs: Firs
@@ -171,6 +172,8 @@ func _ready() -> void:
 	overlay.world = world
 	add_child(overlay)
 
+	dust = Particles.new(self)
+	add_child(dust)
 	snow = SnowView.new()
 	add_child(snow)
 	snow.setup(self)
@@ -1057,7 +1060,7 @@ func king_beaten() -> void:
 ## The hammer of the king comes down here, in cells.
 func quake(p: Vector2) -> void:
 	shake = 1.0
-	sound.at_cell("boom", p, 1.3)
+	sound.at_cell("hammer", p, 1.2)
 	var ran := 0
 	for d: Dwarf in dwarves:
 		if Vector2(d.cellp).distance_to(p) < Raid.QUAKE_REACH:

@@ -13,7 +13,7 @@ const GAP := 70  ## ms before the same effect may sound again
 const FADE_WAY := 0.6  ## effects fade out within this part of the screen beyond its edge
 const FAR_LEVEL := 0.35  ## what is left of FAR effects wherever the camera is
 ## Must never be missed, so these are heard from everywhere.
-const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "hello", "bonk", "thunder"]
+const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "hello", "bonk", "thunder", "hammer"]
 ## Longer or shorter breaks for effects that many cause at once. They keep a busy colony from rattling.
 const GAPS := {"pick_soil": 90, "pick_stone": 90, "pick_hard": 100, "crumble": 110, "hammer_wood": 100, "anvil": 260, "chisel": 200,
 	"saw": 330, "stir": 420, "grind": 430, "ratchet": 300, "drop": 160, "munch": 500, "cheers": 900, "hit": 60, "siege": 520,
