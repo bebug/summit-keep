@@ -163,7 +163,6 @@ ELF_SKIN, BLOND = rgb("f0c8a0"), rgb("e8cc7c")
 STEEL = rgb("a4b2c6")
 
 FOLK = {
-    "scout": {"cloth": rgb("6f9a4a"), "dark": rgb("3f5a34"), "cape": rgb("55703a"), "hair": rgb("c89a5a"), "head": "cap", "weapon": "spear"},
     "warrior": {"cloth": rgb("d8d0b8"), "dark": rgb("5a7a5e"), "cape": rgb("4f8a5a"), "hair": BLOND, "head": "helmet", "weapon": "spear", "shield": "leaf", "plate": STEEL},
     "druid": {"cloth": rgb("4f8a58"), "dark": rgb("6a5230"), "cape": rgb("3a6a44"), "hair": rgb("e8e4d8"), "head": "hood", "weapon": "staff", "robe": True},
     "dancer": {"cloth": rgb("c8485e"), "dark": rgb("5a2438"), "hair": rgb("3a2430"), "head": "band", "weapon": "blade", "pair": True},
@@ -261,10 +260,7 @@ def shield(s, kind, x, y, look):
 
 def headgear(s, kind, h, look):
     hs = lambda pts: s.blob([h(*p) for p in pts])
-    if kind == "cap":
-        s.put(hs([(-3.4, -1.4), (-3.0, -3.6), (-0.4, -4.8), (2.6, -3.8), (5.2, -1.9), (2.8, -2.0), (0, -1.8)]), look["dark"] * 1.3, r=1.8, lift=8, shadow=0.5)
-        s.put(hs([(-1.6, -3.0), (-5.0, -6.2), (-7.0, -5.8), (-4.4, -3.6), (-2.2, -2.2)]), rgb("d8503c"), r=0.8, lift=9, shadow=0.3)
-    elif kind == "band":
+    if kind == "band":
         flap = look.get("flap", 0.0)
         s.put(hs([(-2.6, -2.2), (-6.0, -3.4 + flap), (-9.2, -2.2 - flap), (-8.6, -0.6 - flap), (-5.6, -1.6 + flap), (-2.6, -0.8)]), rgb("e0b040"), r=0.7, lift=6, shadow=0.3)
         s.put(hs([(-3.0, -2.6), (0.4, -3.3), (3.1, -2.6), (3.1, -1.4), (0.4, -2.0), (-3.0, -1.2)]), rgb("f0c04a"), r=0.7, lift=8.4, shadow=0.3)
@@ -528,6 +524,7 @@ ARCHER_AIM = [-0.70, -0.45, -0.20, 0.05, 0.30]
 SHEETS = {"sprites/dwarf/body.png": ("dwarf", False), "sprites/dwarf/body_apron.png": ("dwarf", True)}
 SHEETS.update({"sprites/%s/%s.png" % ("human" if FOLK[k].get("human") else "elf", k): ("slim", k) for k in FOLK})
 SHEETS["sprites/elf/rider.png"] = ("rider", None)
+SHEETS["sprites/elf/scout.png"] = ("elf", "scout")  # built in three dimensions, see elves.py
 ROWS = [("walk",), ("swing",), ("stand", "climb"), ("stir", "drink")]  # of the dwarves, each once per layer
 
 
@@ -535,7 +532,7 @@ def jobs(rel):
     kind, what = SHEETS[rel]
     if kind == "slim":
         return [(kind, what, None, k) for k in range(len(slim_poses(what)))]
-    if kind == "rider":
+    if kind in ("rider", "elf"):
         return [(kind, what, None, k) for k in range(18)]
     return [(kind, what, action, k) for row in ROWS for action in row for k in range(len(dwarf_poses()[action]))]
 
@@ -544,6 +541,9 @@ def paint_frame(job):
     """One picture, for dwarves all layers. They are cut out of the same painting, so that they fit seamlessly."""
     kind, what, action, k = job
     rng = np.random.default_rng(21)
+    if kind == "elf":
+        import elves  # needs the joints from here
+        return [elves.paint_elf(what, k)]
     if kind == "slim":
         return [small(slim(slim_poses(what)[k], what).oil(rng, 0.36, rough=0.12), 2)]
     if kind == "rider":
