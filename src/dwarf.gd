@@ -12,6 +12,7 @@ const CLIMB_TIME := STEP_TIME / CLIMB_FACTOR
 const CARRY := 8  ## units that fit into the basket, more with a better brewery, see carry() in main.gd
 const BUILD_TIME := 0.35  ## seconds to put up one ladder or plank
 
+const FEAR_SPEED := 1.5
 const PATIENCE := 2.5  ## seconds a worker waits for a carrier before going themselves
 const PICK_BONUS := 0.25  ## speed gained per pick tier
 const PICK_PIC := ["pickaxe_0", "pickaxe", "pickaxe_2", "pickaxe_3"]
@@ -103,6 +104,7 @@ var meal_t := MEAL_TIME * randf_range(0.3, 1.0)  ## seconds until the next meal
 var escape_t := 0.0
 var errand := ""  ## "flee" from gas or water, or "eat"
 var stunned := 0.0  ## seconds until they get up again
+var afraid := 0.0  ## seconds until they dare to go back to work
 var delivering := false  ## they are in the basket
 
 
@@ -139,6 +141,9 @@ func _process(dt: float) -> void:
 		queue_redraw()
 		if world.supported(cellp):
 			return
+	if afraid > 0.0:
+		afraid -= dt
+		rotation = 0.05 * sin(anim * 45.0) if state == IDLE and afraid > 0.0 else 0.0
 	_move_on(dt)
 	meal_t -= dt
 	if meal_t < -GRACE:
@@ -159,7 +164,9 @@ func _process(dt: float) -> void:
 			_leave_water()
 	match state:
 		IDLE:
-			if pick_from:
+			if afraid > 0.0:
+				pass  # stands there and trembles
+			elif pick_from:
 				_fetch_pick()
 			elif _wants_meal() and pack.is_empty():
 				_go_eating()
@@ -278,11 +285,11 @@ func _at_work() -> bool:
 
 
 func is_free() -> bool:
-	return errand == "" and stunned <= 0.0 and not _wants_meal() and not at_post() and supply == null and collecting == null and pick_from == null
+	return errand == "" and stunned <= 0.0 and afraid <= 0.0 and not _wants_meal() and not at_post() and supply == null and collecting == null and pick_from == null
 
 
 func can_take() -> bool:
-	return (state == IDLE or strolling) and not _wants_meal() and errand == "" and stunned <= 0.0
+	return (state == IDLE or strolling) and not _wants_meal() and errand == "" and stunned <= 0.0 and afraid <= 0.0
 
 
 ## Takes a dig order (cell index), a construction site, or an errand: ["in" or "out", workplace].
@@ -340,7 +347,7 @@ func dig_speed() -> float:
 
 ## True while the workplace has something to do. Otherwise we help the others.
 func at_post() -> bool:
-	return home != null and (_is_cook() or not cold()) and game.has_work(home)
+	return home != null and afraid <= 0.0 and (_is_cook() or not cold()) and game.has_work(home)
 
 
 ## An assigned dwarf works at their building. Others bring the input and carry the goods away;
@@ -389,15 +396,23 @@ func _stroll() -> void:
 
 
 ## Drops everything and runs to the nearest safe place.
-func flee(danger: Vector2) -> void:
+func flee(danger: Vector2, far := World.GAS_REACH + 2.5) -> void:
 	if state == FALL or stunned > 0.0:
 		return
 	_release()
-	var spot := Dispatcher.nearest_where(world, cellp, func(c: Vector2i): return danger.distance_to(c) > World.GAS_REACH + 2.5 and world.supported(c))
+	var spot := Dispatcher.nearest_where(world, cellp, func(c: Vector2i): return danger.distance_to(c) > far and world.supported(c))
 	if spot.x >= 0 and _go(spot):
 		errand = "flee"
 	elif state == WORK:
 		state = IDLE
+
+
+## The earth shakes: runs away from there and does nothing for a while.
+func scare(from: Vector2, reach: float, secs: float) -> void:
+	if state == FALL or stunned > 0.0:
+		return
+	afraid = secs
+	flee(from, reach + 2.0)
 
 
 ## Drops everything and gets out of the water, if possible to firm ground some steps away from it.
@@ -434,6 +449,8 @@ func stun(secs: float) -> void:
 
 ## Crews of bolt throwers eat early, because they stay at their post during a wave.
 func _wants_meal() -> bool:
+	if afraid > 0.0:
+		return false
 	if cold():
 		return game.res["meals"] > 0
 	if meal_t > EARLY or not game.has_food():
@@ -569,6 +586,8 @@ func _walk(dt: float) -> void:
 		step *= CLIMB_FACTOR
 	if world.depth(cellp) > World.DEEP_WATER:
 		step *= WADE
+	if afraid > 0.0:
+		step *= FEAR_SPEED
 	if fare == 0:
 		step *= HUNGRY_STEP
 	elif fare == 3:

@@ -19,8 +19,11 @@ const KINDS := {
 		"hint": "The eagle flies above rocks, fire and trapdoors. Bolts, crystal, arrows and lightning reach it.\nNow and then it rests on the ground, and then everything does"},
 	"witch": {"name": "Root witch", "hp": 170.0, "speed": 1.3, "power": 50.0, "loot": 80, "boss": true, "roots": true, "size": 1.5,
 		"hint": "The root witch overgrows one trap after another. Dwarves have to chop them free.\nKeep some without work, and traps in several places"},
+	"king": {"name": "Fallen king", "hp": 400.0, "speed": 1.1, "power": 60.0, "loot": 150, "armour": 0.8, "boss": true, "hammer": true, "size": 2.4,
+		"hint": "Where his hammer comes down the earth shakes. Dwarves close by run in fear, and others have to take over their bolt throwers.\nHe crushes his own elves if they are in his way. He never turns back at the gate"},
 }
 const PRICE := {"scout": 1.0, "warrior": 2.5, "druid": 2.0, "dancer": 2.0, "ironclad": 4.5, "captain": 14.0}  ## of the strength of a wave
+const HAMMER_STEPS := [0.0, 0.14, 0.32, 0.54, 0.60, 0.82]  ## when each picture of the blow begins, as a share of it
 const SIZE := 0.78  ## elves are drawn this much smaller than painted
 
 var kind := "scout"
@@ -39,8 +42,8 @@ var untold := 0.0  ## damage not shown yet
 var tell_t := 0.0
 var high := 0.0  ## cells above the path
 var resting := false  ## the eagle sits on the ground
-var turn_t := 0.0  ## seconds until the eagle lands or takes off, or until the witch casts again
-var cast := 0.0  ## seconds the witch still stands and lets roots grow
+var turn_t := 0.0  ## seconds until the eagle lands or takes off, until the witch casts again or the king lifts his hammer
+var cast := 0.0  ## seconds the witch still stands and lets roots grow, or the king swings his hammer
 var held := false  ## a guard of the keep stands in the way
 
 
@@ -54,6 +57,8 @@ func _init(k: String, strong := 1.0) -> void:
 	if KINDS[k].has("wings"):
 		high = Raid.FLY_HIGH
 		turn_t = Raid.FLY_TIME
+	elif KINDS[k].has("hammer"):
+		turn_t = Raid.HAMMER_FIRST
 
 
 ## Out of reach of everything on the path.
@@ -78,6 +83,8 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 			frame = 8 + int(anim * 7.0) % 6
 		else:
 			frame = int(anim * 9.0) % 8 if high > 0.15 else 14 + int(anim * 5.0) % 4
+	elif KINDS[kind].has("hammer") and cast > 0.0:
+		frame = 8 + HAMMER_STEPS.bsearch(1.0 - cast / Raid.HAMMER_TIME, false) - 1
 	elif climbing:
 		frame = 14 + int(anim * 7.0 * pace_of_steps) % 4
 	elif siege > 0.0 or held or cast > 0.0:
@@ -87,7 +94,7 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 	on.draw_set_transform(Vector2.ZERO)
 	if kind == "druid":
 		Art.put_glow(on, pos + Vector2(6.4, -20.5), 15.0 + 3.0 * sin(anim * 4.0), Color(0.5, 1.0, 0.5, 0.4))
-	if cast > 0.0:
+	if cast > 0.0 and KINDS[kind].has("roots"):
 		Art.put_glow(on, pos + Vector2(8.5, -34), 26.0 + 4.0 * sin(anim * 9.0), Color(0.85, 0.4, 1.0, 0.7))
 	if boss:
 		pos.y -= 36.0 * (size - SIZE)

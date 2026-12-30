@@ -58,6 +58,14 @@ const REST_TIME := 5.0  ## with the way down
 const ROOT_REACH := 13.0  ## the witch lets roots grow over traps this far ahead of her
 const ROOT_EVERY := 6.0
 const ROOT_CAST := 1.4
+const HAMMER_FIRST := 6.0  ## seconds until the king strikes the ground for the first time
+const HAMMER_EVERY := 12.0
+const HAMMER_TIME := 1.5  ## for one blow
+const HAMMER_HIT := 0.60  ## share of it until the hammer is down
+const HAMMER_WAY := 2.2  ## cells ahead of him
+const CRUSH_REACH := 2.6
+const QUAKE_REACH := 9.0  ## dwarves this close to the blow run away
+const FEAR_TIME := 14.0
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 1.10  ## health of the elves, per wave
 const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
@@ -378,7 +386,9 @@ static func strength(n: int) -> float:
 
 ## Kind of the boss of this wave, or "".
 func boss_of(n: int) -> String:
-	return next_boss() if n >= boss_due and last_stand != 1 else ""
+	if last_stand == 1:
+		return "king"
+	return next_boss() if n >= boss_due else ""
 
 
 func next_boss() -> String:
@@ -422,7 +432,7 @@ static func wave_kinds(n: int, what := "mixed", stage := 4, boss := "") -> Array
 		for k in count:
 			out.insert((k + 1) * out.size() / (count + 1), kind)
 	if boss != "":
-		out.insert(out.size() * 2 / 3, boss)
+		out.insert(out.size() / 2 if boss == "king" else out.size() * 2 / 3, boss)
 	return out
 
 
@@ -619,13 +629,15 @@ func _run_wave(dt: float) -> void:
 			_fly(e, dt)
 		elif Elf.KINDS[e.kind].has("roots"):
 			_grow_roots(e, dt)
+		elif Elf.KINDS[e.kind].has("hammer"):
+			_swing(e, dt)
 		if e.held or e.resting or e.cast > 0.0:
 			continue
 		if e.s < length:
 			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
-			e.siege += dt
+			e.siege = 0.1 if e.kind == "king" else e.siege + dt  # the guards cannot throw him out
 			main.sound.at_cell("siege", at(e.s))
 	var left: Array[Elf] = []
 	for e in elves:
@@ -636,6 +648,8 @@ func _run_wave(dt: float) -> void:
 					_boss_falls(e)
 				else:
 					_boss_leaves(e)
+			elif e.kind == "king":
+				main.king_beaten()
 			if e.hp <= 0.0:
 				main.sound.at_cell("puff", at(e.s))
 				loot += roundi(Elf.KINDS[e.kind]["loot"] * e.strength)
@@ -716,6 +730,34 @@ func _grow_roots(e: Elf, dt: float) -> void:
 		e.turn_t = ROOT_EVERY
 		main.sound.at_cell("hatch", at(best.exit_s))
 		main.overlay.add_pop(best.exit * World.CELL + Vector2(-24, -24), "Overgrown!", Color(0.92, 0.6, 1.0), 2.5)
+
+
+## Now and then the king stops and brings his hammer down on the ground.
+func _swing(e: Elf, dt: float) -> void:
+	if e.cast > 0.0:
+		var hit := HAMMER_TIME * (1.0 - HAMMER_HIT)
+		var before := e.cast
+		e.cast = maxf(e.cast - dt, 0.0)
+		if before > hit and e.cast <= hit:
+			_quake(e)
+		return
+	e.turn_t -= dt
+	if e.turn_t <= 0.0 and not on_wall(e.s):
+		e.cast = HAMMER_TIME
+		e.turn_t = HAMMER_EVERY
+
+
+## Crushes the elves in front of him, and the mountain trembles.
+func _quake(king: Elf) -> void:
+	var s := king.s - king.back + HAMMER_WAY
+	var p := ground(s) if not on_wall(minf(s, length)) else spot(king) + Vector2(1.5, 0.0)  # at the foot of a wall
+	for e in elves:
+		if e != king and e.hp > 0.0 and not e.aloft() and spot(e).distance_to(p) < CRUSH_REACH:
+			e.hp = 0.0
+			main.overlay.add_pop(spot(e) * World.CELL + Vector2(-16, -34), "Crushed!", Color(1.0, 0.7, 0.4), 1.6)
+	for k in range(-4, 5):
+		puffs.append({"p": ground(s + k * 0.8), "t": -0.05 * absi(k)})
+	main.quake(p)
 
 
 # --- humans of the keep
@@ -1243,6 +1285,8 @@ func _draw_elf(on: CanvasItem, e: Elf) -> void:
 
 func _draw_puff(on: CanvasItem, p: Dictionary) -> void:
 	var u: float = p["t"] / 0.8
+	if u < 0.0:
+		return
 	for k in 3:
 		Art.put(on, "smoke", p["p"] * World.CELL + Vector2((k - 1) * 7.0 * (0.5 + u), -8.0 - 8.0 * u), Color(1, 1, 1, 0.9 * (1.0 - u)), 0.7 + u)
 
@@ -1342,6 +1386,8 @@ func restore(d: Dictionary) -> void:
 	for p: Dictionary in pools:
 		var n: int = p.get("by", -1)
 		p["by"] = world.buildings[n] if n >= 0 else null
+	if last_stand == 1 and queue.is_empty() and d["elves"].is_empty() and not next_wave.has("king"):
+		next_for = 0  # saved before there was a king: plan it again
 	for a: Array in d.get("guards", []):
 		var g := Guard.new()
 		g.s = a[0]

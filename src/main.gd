@@ -18,6 +18,8 @@ const KEEP_BEDS := 2
 const SKY_ABOVE := 400.0  ## open sky above the top row, so that the boxes on screen never hide the keep
 const FAR_SIGHT := 20  ## cells beyond the tunnels that can be seen to the left, to the right and below
 const FUSE := 3.0
+const SHAKE := 11.0  ## pixels the picture jumps when the earth shakes
+const SHAKE_TIME := 0.9
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
 const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met"]
@@ -58,6 +60,8 @@ var menu: GameMenu
 var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
 var pan_dist := 0.0
+var shake := 0.0  ## 1 right after a quake
+var relieve_t := 0.0
 var fuses := []  ## gas that is about to blow up: number of the pocket, seconds left
 var met := []  ## kinds of elves that came before
 var news := ""  ## what happened to a boss, told again when the wave is over
@@ -1017,6 +1021,55 @@ func boss_away(e: Elf) -> void:
 	hud.flash(news, 8.0)
 
 
+func king_beaten() -> void:
+	news = "The %s is beaten!" % Elf.KINDS["king"]["name"]
+	hud.flash(news, 8.0)
+
+
+## The hammer of the king comes down here, in cells.
+func quake(p: Vector2) -> void:
+	shake = 1.0
+	sound.at_cell("boom", p, 1.3)
+	var ran := 0
+	for d: Dwarf in dwarves:
+		if Vector2(d.cellp).distance_to(p) < Raid.QUAKE_REACH:
+			d.scare(p, Raid.QUAKE_REACH, Raid.FEAR_TIME)
+			if d.afraid > 0.0:
+				ran += 1
+				overlay.add_pop(d.position + Vector2(-4, -30), "!", Color(1.0, 0.85, 0.3), 1.4)
+	if ran > 0:
+		hud.flash("The earth shakes! %s in fear" % ("A dwarf runs" if ran == 1 else "%d dwarves run" % ran), 4.0)
+	var far := int(Raid.QUAKE_REACH) + 3
+	for y in range(int(p.y) - far, int(p.y) + far):  # dust falls from the ceilings
+		for x in range(int(p.x) - far, int(p.x) + far):
+			if world.get_c(x, y) == World.TUNNEL and world.is_solid(world.get_c(x, y - 1)) and randf() < 0.3:
+				spawn_chips(Vector2(x + 0.5, y + 0.2) * World.CELL, world.get_c(x, y - 1), 2)
+	_relieve_crews()
+
+
+## Somebody else takes over the bolt throwers whose crew has run away.
+func _relieve_crews() -> void:
+	var brave := dwarves.filter(func(d: Dwarf): return d.afraid <= 0.0 and d.stunned <= 0.0 and d.pick_from == null)
+	for b: Building in world.buildings:
+		if b.type == "thrower" and b.worker and b.worker.afraid > 0.0:
+			var d := Dispatcher.nearest_free(world, brave, b.work_spot())
+			if d == null:
+				return
+			b.worker.home = null  # and keeps running
+			b.worker = d
+			d.set_home(b)
+			overlay.add_pop(Vector2(b.rect.position) * World.CELL + Vector2(-20, -14), d.dname + " takes over", Color(1.0, 0.9, 0.6), 3.0)
+
+
+func _run_quake(dt: float, rdt: float) -> void:
+	shake = maxf(shake - rdt / SHAKE_TIME, 0.0)
+	cam.offset = Vector2(sin(clock * 61.0), cos(clock * 47.0)) * SHAKE * shake * shake / cam.zoom.x
+	relieve_t -= dt
+	if relieve_t <= 0.0:
+		relieve_t = 1.0
+		_relieve_crews()
+
+
 func storm_begins() -> void:
 	sound.ui("thunder_far")
 	hud.flash("The storm is here!" + ("\nRain runs in through the openings of the traps." if world.buildings.any(func(b: Building): return b.built and b.exit_s >= 0.0) else ""), 6.0)
@@ -1541,6 +1594,7 @@ func _process(dt: float) -> void:
 		_lock_smite(null)  # fallen or gone under the rock
 	_update_colony(dt)
 	world.flow(dt)
+	_run_quake(dt, rdt)
 	_run_fuses(dt)
 	_tell_pockets()
 	# a wave starts with a save of its own, so a lost one can be tried again
@@ -1551,8 +1605,8 @@ func _process(dt: float) -> void:
 	world.flush()
 	tmat.set_shader_parameter("px_per_cell", World.CELL * cam.zoom.x)
 	var vp := get_viewport_rect().size
-	sky_mat.set_shader_parameter("cam", cam.position)
-	tmat.set_shader_parameter("cam", cam.position / World.CELL)
+	sky_mat.set_shader_parameter("cam", cam.position + cam.offset)
+	tmat.set_shader_parameter("cam", (cam.position + cam.offset) / World.CELL)
 	sky_mat.set_shader_parameter("zoom", cam.zoom.x)
 	sky_mat.set_shader_parameter("screen", vp)
 	var busy := 0
