@@ -13,7 +13,7 @@ const KINDS := {
 		"hint": "Ironclads shrug off bolts and rocks. Use powder, fire, steam or crystal"},
 	"captain": {"name": "Captain", "hp": 260.0, "speed": 1.5, "power": 40.0, "loot": 24, "first": 10, "stage": 3, "armour": 0.7, "size": 1.3,
 		"hint": "Captains are armoured and hit the gate hard. Keep powder and fire ready"},
-	"bulwark": {"name": "Bulwark", "hp": 100.0, "speed": 1.2, "power": 45.0, "loot": 40, "boss": true, "shield": true, "size": 1.75,
+	"bulwark": {"name": "Bulwark", "hp": 200.0, "speed": 1.2, "power": 45.0, "loot": 40, "boss": true, "shield": true, "size": 1.75,
 		"hint": "Nothing gets through the Bulwark's shield. Strike from behind, while they climb a wall, or when they put it aside to fight at the gate"},
 	"rider": {"name": "Eagle rider", "hp": 130.0, "speed": 1.9, "power": 50.0, "loot": 60, "boss": true, "wings": true, "size": 1.6,
 		"hint": "The eagle flies above rocks, fire and trapdoors. Bolts, crystal, arrows and lightning reach it.\nNow and then it rests on the ground, and then everything does.\nFrom halfway up it swoops at the keep after every rest"},
@@ -37,7 +37,7 @@ var hurt := 0.0  ## flashes after a hit
 var anim := 0.0
 var pit := 0.0  ## seconds until they climb out of a trapdoor
 var leap := 0.0  ## seconds left in the air
-var strength := 1.0  ## factor on health and loot
+var strength := 1.0  ## factor on health, loot and the healing of druids
 var untold := 0.0  ## damage not shown yet
 var tell_t := 0.0
 var high := 0.0  ## cells above the path
@@ -52,10 +52,11 @@ var crit := false  ## the damage not shown yet holds a critical hit
 var held := false  ## a guard of the keep stands in the way
 
 
-func _init(k: String, strong := 1.0) -> void:
+## `hardy` is a factor on the health alone.
+func _init(k: String, strong := 1.0, hardy := 1.0) -> void:
 	kind = k
 	strength = strong
-	max_hp = KINDS[k]["hp"] * strength
+	max_hp = KINDS[k]["hp"] * strength * hardy
 	hp = max_hp
 	pace = randf_range(0.92, 1.08)
 	anim = randf() * 10.0

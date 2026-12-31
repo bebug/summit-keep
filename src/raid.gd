@@ -81,6 +81,9 @@ const FURY_FIRST := 0.2  ## he strikes as soon as he is up, and nothing hurts hi
 const FURY_EVERY := 9.0  ## seconds between two blows, each of them costs a trap
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const TOUGHER := 1.10  ## health of the elves, per wave
+const HARDY := 2.0  ## times the health for the elves of the early waves, without more loot. Bosses have their own
+const HARDY_TO := 10  ## the last wave with all of it
+const HARDY_GONE := 20  ## it fades until this wave, slowly enough that no wave is weaker than the one before
 const MOST_FORCE := 118.0  ## of a wave. Beyond it the elves become tougher, not more
 const MENACE_FROM := 16  ## after this wave they also hit harder each time
 
@@ -246,6 +249,10 @@ func might() -> float:
 
 static func toughness(n: int) -> float:
 	return Num.grow(TOUGHER, n) * maxf(1.0, strength(n) / MOST_FORCE)
+
+
+static func hardiness(n: int) -> float:
+	return lerpf(HARDY, 1.0, clampf(float(n - HARDY_TO) / (HARDY_GONE - HARDY_TO), 0.0, 1.0))
 
 
 ## Factor on the harm that the elves of this wave do.
@@ -650,7 +657,7 @@ func _run_wave(dt: float) -> void:
 	if spawn_t <= 0.0 and not queue.is_empty():
 		spawn_t = RUSH_GAP if theme == "rush" else SPAWN_GAP
 		var kind: String = queue.pop_front()
-		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0))
+		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0), 1.0 if BOSSES.has(kind) or kind == "king" else hardiness(wave))
 		elf.s = start_s()
 		elves.append(elf)
 	for e in elves:
@@ -1535,7 +1542,7 @@ func to_save() -> Dictionary:
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
 	return {"bosses": bosses, "boss_due": boss_due, "boss_back": boss_back, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
-		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise, e.dive])}
+		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise, e.dive, e.strength])}
 
 
 func restore(d: Dictionary) -> void:
@@ -1566,7 +1573,7 @@ func restore(d: Dictionary) -> void:
 		e.s = a[1]
 		e.hp = a[2]
 		e.max_hp = a[3]
-		e.strength = e.max_hp / Elf.KINDS[e.kind]["hp"]
+		e.strength = a[14] if a.size() > 14 else e.max_hp / Elf.KINDS[e.kind]["hp"]
 		e.siege = a[4]
 		e.pit = a[5] if a.size() > 5 else 0.0
 		if a.size() > 9:
