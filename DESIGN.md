@@ -2,7 +2,7 @@
 
 2D side-view colony builder / defense for Steam (Windows first). Godot 4.8, GDScript,
 Compatibility renderer. Mouse, keyboard or controller. Landscape. One endless game, saveable.
-State and milestones: see README.
+State and milestones: see docs/DEVELOPMENT.md.
 
 ## Pitch
 A dwarf clan lives in a mountain. Allied humans hold the keep on its summit. Ever stronger hordes of elves climb
