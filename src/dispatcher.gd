@@ -139,15 +139,24 @@ static func nearest_where(world: World, from: Vector2i, fits: Callable) -> Vecto
 	return Vector2i(-1, -1)
 
 
-## The dwarf without a workplace who is closest to the cell, or null. Good picks stay with the diggers.
-static func nearest_free(world: World, dwarves: Array, cell: Vector2i) -> Dwarf:
+## Who should be sent somewhere first. Workplaces get dwarves without stars, and good picks stay with the
+## diggers. Weapons get those with the most stars. In a hurry only the way counts.
+enum { WORKPLACE, WEAPON, HURRY }
+
+
+static func _rank(d: Dwarf, to: int) -> int:
+	return 0 if to == HURRY else d.tier + d.stars() * (10 if to == WORKPLACE else -10)
+
+
+## Of the dwarves without a workplace who come first, the one closest to the cell, or null.
+static func nearest_free(world: World, dwarves: Array, cell: Vector2i, to := WORKPLACE) -> Dwarf:
 	var at := {}
-	var least := 9
+	var least := 99
 	for d: Dwarf in dwarves:
 		if d.home == null:
-			least = mini(least, d.tier)
+			least = mini(least, _rank(d, to))
 	for d: Dwarf in dwarves:
-		if d.home == null and d.tier == least:
+		if d.home == null and _rank(d, to) == least:
 			at[d.cellp] = d
 	var seen := {cell: true}
 	var queue: Array[Vector2i] = [cell]

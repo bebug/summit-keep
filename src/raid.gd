@@ -4,7 +4,7 @@ extends Node2D
 
 const FIRST_CALM := 480.0  ## seconds until the first wave
 const CALM := 240.0  ## between the end of a wave and the next one
-const MUSTER := 15.0  ## crews go to their bolt throwers this long before a wave
+const MUSTER := 15.0  ## crews go to their weapons this long before a wave
 const SPAWN_GAP := 2.2
 const HIDDEN := 2.0  ## cells beyond the edge of the view where the elves appear
 const TRAP_ROOM := 12.0  ## they start at least this far before the first trap
@@ -99,6 +99,7 @@ const QUEUE_GAP := 1.15  ## between two elves at the gate, times their size
 const DOOR := 2.75  ## way from the gate to the door
 
 const CRUST := 4  ## longest way from a trap through the crust, in cells
+const CRIT := 2.0  ## a critical hit does so many times the damage
 const BOLT_RANGE := 10.0
 const BOLT_DAMAGE := 13.0
 const BOLT_SPEED := 26.0
@@ -400,7 +401,7 @@ func _under_sky(s: float) -> bool:
 	return true
 
 
-## No elves for a while: the crews of the bolt throwers may do other work.
+## No elves for a while: the crews of the weapons may do other work.
 func quiet() -> bool:
 	return calm() and timer > MUSTER
 
@@ -580,23 +581,23 @@ func _process(dt: float) -> void:
 			b.vines.grown = minf(b.vines.grown + dt / ROOT_CAST, 1.0)
 			b.reload = maxf(b.reload - dt, 0.0)
 			b.beam_at = null
-		elif b.type == "rockfall" and b.built:
-			b.reload -= dt
+		elif b.type == "rockfall" and manned(b):
+			_load(b, dt)
 			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, ROCK_WAIT):
 				_drop_rocks(b)
-		elif b.type == "roller" and b.built:
-			b.reload -= dt
+		elif b.type == "roller" and manned(b):
+			_load(b, dt)
 			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, ROLL_WAIT):
 				_roll(b)
 		elif b.type == "trapdoor" and b.built:
 			b.reload = maxf(b.reload - dt, 0.0)
 			_run_trapdoor(b)
-		elif b.type == "spout" and b.built:
-			b.reload -= dt
+		elif b.type == "spout" and manned(b):
+			_load(b, dt)
 			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, PITCH_WAIT, true):
 				_pour(b)
-		elif b.type == "blast" and b.built:
-			b.reload -= dt
+		elif b.type == "blast" and manned(b):
+			_load(b, dt)
 			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT and not shielded(e, b.exit_s)):
 				_blow_up(b)
 		elif b.type == "steam" and b.built:
@@ -1037,6 +1038,22 @@ func draw_guards(on: CanvasItem) -> void:
 
 # --- traps
 
+## The assigned dwarf stands at the weapon and can use it.
+func manned(b: Building) -> bool:
+	var d := b.worker
+	return b.built and d != null and d.cellp == b.work_spot() and d.state in [Dwarf.IDLE, Dwarf.WORK] and d.stunned <= 0.0 and d.afraid <= 0.0 and not d.cold() and not main.flooded(b)
+
+
+## Hungry dwarves load at half speed.
+func _load(b: Building, dt: float) -> void:
+	b.reload -= dt * minf(b.worker.effort(1), 1.0)
+
+
+## Whether this shot is a critical one: the more stars the crew has, the more often.
+func _luck(b: Building) -> bool:
+	return b != null and b.worker != null and randf() < b.worker.stars() * Dwarf.LUCK
+
+
 ## Way of the path point the trap opens to, or -1. Only the outer crust may lie between.
 func trap_exit(r: Rect2i, type := "") -> Dictionary:
 	if type == "trapdoor":
@@ -1149,7 +1166,8 @@ func _pour(b: Building) -> void:
 	b.ammo -= b.shot()
 	b.reload = PITCH_RELOAD
 	main.sound.at_cell("pour", at(b.exit_s))
-	pools.append({"from": b.exit_s + 0.6, "to": maxf(b.exit_s - PITCH_LONG, 0.0), "t": PITCH_TIME, "fire": false, "power": b.power(), "by": b})
+	var crit := _luck(b)
+	pools.append({"from": b.exit_s + 0.6, "to": maxf(b.exit_s - PITCH_LONG, 0.0), "t": PITCH_TIME, "fire": false, "power": b.power() * (CRIT if crit else 1.0), "crit": crit, "by": b})
 
 
 ## Sets the pitch within `reach` cells of this place on fire.
@@ -1173,7 +1191,8 @@ func _run_pitch(dt: float) -> void:
 		if p["fire"]:
 			for e in elves:
 				if not e.aloft() and e.s <= p["from"] and e.s >= p["to"]:
-					_burn(e, FIRE_DAMAGE * p.get("power", 1.0) * dt, "fire", p.get("by"))
+					if _burn(e, FIRE_DAMAGE * p.get("power", 1.0) * dt, "fire", p.get("by")) and p.get("crit", false):
+						e.crit = true
 	pools = pools.filter(func(p): return p["t"] > 0.0)
 
 
@@ -1197,15 +1216,20 @@ func steaming(b: Building) -> bool:
 
 
 func _run_steam(b: Building, dt: float) -> void:
-	b.reload -= dt
-	if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT and not shielded(e, b.exit_s)):
+	if steaming(b):
+		b.reload -= dt
+	elif manned(b):
+		_load(b, dt)
+	if b.reload <= 0.0 and manned(b) and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT and not shielded(e, b.exit_s)):
 		b.ammo -= b.shot()
 		b.reload = STEAM_RELOAD
+		b.lucky = _luck(b)
 	if steaming(b):
 		var c := at(b.exit_s)
 		for e in elves:
 			if not e.aloft() and at(e.s).distance_to(c) < STEAM_REACH:
-				_burn(e, STEAM_DAMAGE * b.power() * dt, "steam", b)
+				if _burn(e, STEAM_DAMAGE * b.power() * (CRIT if b.lucky else 1.0) * dt, "steam", b) and b.lucky:
+					e.crit = true
 
 
 ## The beam stays on the first elf in sight. `reload` counts down the crystal in use.
@@ -1290,6 +1314,8 @@ func _burn(e: Elf, n: float, how: String, by: Building = null) -> bool:
 		var took := clampf(n, 0.0, maxf(e.hp, 0.0))
 		by.dealt += took
 		by.dealt_wave += took
+		if by.worker:
+			main.learn(by.worker, took)
 		e.untold += n
 	e.hp -= n
 	e.hurt = 0.25
@@ -1301,20 +1327,25 @@ func _tell_damage(e: Elf, dt: float) -> void:
 	e.tell_t -= dt
 	if e.untold >= 0.5 and e.tell_t <= 0.0:
 		e.tell_t = 0.32
-		main.show_damage(spot(e) * World.CELL + Vector2(randf_range(-3.0, 3.0), -26.0), e.untold, e.untold / e.max_hp)
+		main.show_damage(spot(e) * World.CELL + Vector2(randf_range(-3.0, 3.0), -26.0), e.untold, e.untold / e.max_hp, e.crit)
+		e.crit = false
 		e.untold = 0.0
 
 
 func _hit(e: Elf, n: float, how := "", by: Building = null) -> bool:
 	if e.fury == 1:
 		return false
-	if not _burn(e, n, how, by):
+	var crit := _luck(by)
+	if not _burn(e, n * (CRIT if crit else 1.0), how, by):
 		main.sound.at_cell("clash", at(e.s))
 		main.spawn_chips(at(e.s) * World.CELL + Vector2(12, -18), World.LIME, 5)
 		if e.tell_t <= 0.0:
 			e.tell_t = 1.2
 			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-14, -64), "Blocked", Color(0.75, 0.92, 1.0))
 		return false
+	if crit:
+		e.crit = true
+		e.tell_t = 0.0
 	main.sound.at_cell("hit", spot(e))
 	main.spawn_chips(spot(e) * World.CELL + Vector2(0, -10), World.LIME, 4)
 	return true

@@ -20,7 +20,7 @@ const KINDS := {
 	"witch": {"name": "Root witch", "hp": 170.0, "speed": 1.3, "power": 50.0, "loot": 80, "boss": true, "roots": true, "size": 1.5,
 		"hint": "The root witch overgrows one trap after another. Dwarves have to chop them free.\nKeep some without work, and traps in several places"},
 	"king": {"name": "Fallen king", "hp": 280.0, "speed": 1.1, "power": 60.0, "loot": 150, "armour": 0.8, "storm": 0.5, "boss": true, "hammer": true, "size": 2.4,
-		"hint": "Where his hammer comes down the earth shakes. Dwarves close by run in fear, and others have to take over their bolt throwers.\nHe crushes his own elves if they are in his way. He never turns back at the gate.\nBeaten once, he gets up again and runs at the keep, and every blow costs you a trap.\nLightning does him only half the harm"},
+		"hint": "Where his hammer comes down the earth shakes. Dwarves close by run in fear, and others have to take over their weapons.\nHe crushes his own elves if they are in his way. He never turns back at the gate.\nBeaten once, he gets up again and runs at the keep, and every blow costs you a trap.\nLightning does him only half the harm"},
 }
 const PRICE := {"scout": 1.0, "warrior": 2.5, "druid": 2.0, "dancer": 2.0, "ironclad": 4.5, "captain": 14.0}  ## of the strength of a wave
 const HAMMER_STEPS := [0.0, 0.14, 0.32, 0.54, 0.60, 0.82]  ## when each picture of the blow begins, as a share of it
@@ -48,6 +48,7 @@ var cast := 0.0  ## seconds the witch still stands and lets roots grow, or the k
 var fury := 0  ## the king: 1 on his knee after his first defeat, 2 up again
 var down := 0.0  ## seconds on his knee
 var rise := 0.0  ## seconds since he began to get up
+var crit := false  ## the damage not shown yet holds a critical hit
 var held := false  ## a guard of the keep stands in the way
 
 

@@ -341,7 +341,18 @@ def lightning(rng):
     return icon(t, rng, 16, 8)
 
 
-ALL = {"lightning": lightning, "stone": stone, "coal": lump_coal, "iron_ore": iron_ore, "copper_ore": copper_ore, "wolfram": wolfram, "gold": nuggets, "sulphur": brimstone,
+def star(rng):
+    """Badge of a dwarf who knows a weapon."""
+    t = Model(433)
+    r = [(7.6 if k % 2 == 0 else 3.5) for k in range(10)]
+    pts = [(r[k] * np.sin(k * np.pi / 5), r[k] * np.cos(k * np.pi / 5)) for k in range(10)]
+    fire = tinted("ffa814", "fff2a0", 0.4, 18, 0.45)
+    for k in range(0, 10, 2):  # slabs are convex: one for each point
+        t.slab([(0.0, 0.0), pts[k - 1], pts[k], pts[k + 1]], -1.2, 1.2, fire, 0.3, tone=1.1)
+    return icon(t, rng, 10, 6)
+
+
+ALL = {"star": star, "lightning": lightning, "stone": stone, "coal": lump_coal, "iron_ore": iron_ore, "copper_ore": copper_ore, "wolfram": wolfram, "gold": nuggets, "sulphur": brimstone,
        "boulders": cobble, "iron": iron, "steel": steel, "copper": copper, "pipes": pipes, "crystal": crystals, "food": food, "meals": meals, "beer": beer,
        "wood": wood, "beams": beams, "blocks": blocks, "gears": gears, "bolts": bolts, "pitch": pitch, "powder": powder, "horn": horn, "heart": heart,
        "dig": dig, "build": build, "dwarf": dwarf, "goal": goal}

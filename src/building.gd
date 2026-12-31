@@ -40,21 +40,21 @@ const TYPES := {
 	"forge": {"name": "Forge", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 10.0,
 		"tip": "An assigned dwarf makes better picks, one for each dwarf you order it for. Also makes simple bolts."},
 	"rockfall": {"name": "Rockfall", "size": Vector2i(2, 2), "cost": {"stone": 15}, "time": 8.0,
-		"tip": "Drops 2 stone on elves who climb or walk uphill below it. Works on its own.\nMust touch the outer crust beside a steep part of the path. Dwarves refill it from the storage."},
+		"tip": "Drops 2 stone on elves who climb or walk uphill below it. Needs an assigned dwarf during a wave.\nMust touch the outer crust beside a steep part of the path. Dwarves refill it from the storage."},
 	"thrower": {"name": "Bolt thrower", "size": Vector2i(2, 2), "cost": {"stone": 10, "iron": 2}, "time": 10.0,
 		"tip": "An assigned dwarf shoots at elves up to 10 cells away and helps elsewhere between the waves.\nMust touch the outer crust beside the path. Needs bolts from the forge."},
 	"roller": {"name": "Rolling boulder", "size": Vector2i(2, 2), "cost": {"stone": 10, "beams": 4, "gears": 1}, "time": 10.0,
-		"tip": "Sends one big boulder down the path. It hits every elf on its way. Works on its own.\nMust touch the outer crust at the top of a long slope. Needs boulders from the stonecutter."},
+		"tip": "Sends one big boulder down the path. It hits every elf on its way. Needs an assigned dwarf during a wave.\nMust touch the outer crust at the top of a long slope. Needs boulders from the stonecutter."},
 	"trapdoor": {"name": "Trapdoor", "size": Vector2i(2, 2), "cost": {"beams": 6, "gears": 2}, "time": 10.0,
 		"tip": "Opens under the elves and drops them onto spikes. Needs no ammunition, a dwarf winds it up again.\nMust stand right below the path, with only the outer crust between."},
 	"spout": {"name": "Pitch spout", "size": Vector2i(2, 2), "cost": {"stone": 10, "beams": 4, "pipes": 2}, "time": 10.0,
-		"tip": "Pours pitch over the path below. Elves in it are slow, and a blast or a crystal beam sets it on fire.\nMust touch the outer crust beside the path. Needs pitch."},
+		"tip": "Pours pitch over the path below. Elves in it are slow, and a blast or a crystal beam sets it on fire. Needs an assigned dwarf during a wave.\nMust touch the outer crust beside the path. Needs pitch."},
 	"steam": {"name": "Steam vent", "size": Vector2i(2, 2), "cost": {"blocks": 4, "pipes": 4}, "time": 10.0,
-		"tip": "Scalds every elf within 3 cells of its opening for 3 seconds, armour or not. Works on its own.\nMust touch the outer crust beside the path. Burns coal."},
+		"tip": "Scalds every elf within 3 cells of its opening for 3 seconds, armour or not. Needs an assigned dwarf during a wave.\nMust touch the outer crust beside the path. Burns coal."},
 	"blast": {"name": "Blast chamber", "size": Vector2i(2, 2), "cost": {"blocks": 4, "iron": 4}, "time": 10.0,
-		"tip": "Blows up everything within 3 cells of its opening, armour or not. Lights pitch.\nMust touch the outer crust beside the path. Needs powder."},
+		"tip": "Blows up everything within 3 cells of its opening, armour or not. Lights pitch. Needs an assigned dwarf during a wave.\nMust touch the outer crust beside the path. Needs powder."},
 	"prism": {"name": "Crystal beam", "size": Vector2i(2, 2), "cost": {"steel": 3, "gears": 2, "crystal": 3}, "time": 12.0,
-		"tip": "Burns the first elf in sight, up to 12 cells away, armour or not. Lights pitch. Works on its own.\nMust touch the outer crust beside the path. One crystal lasts 6 seconds."},
+		"tip": "Burns the first elf in sight, up to 12 cells away, armour or not. Lights pitch. Works on its own, nobody but the clan knows how.\nMust touch the outer crust beside the path. One crystal lasts 6 seconds."},
 	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
 	"upgrade": {"name": "Upgrade", "size": Vector2i(1, 1), "cost": {}, "time": 6.0, "tip": ""},
 	"roots": {"name": "Roots", "size": Vector2i(1, 1), "cost": {}, "time": 5.0, "tip": ""},
@@ -69,6 +69,9 @@ const POWER := 1.4  ## damage of a trap per level
 const HUNGRIER := 1.2  ## ammunition per shot and level
 const ROOMIER := 1.6  ## storage per level; more than DEARER, so that the next level always fits in
 const DEFENCE := ["rockfall", "thrower", "roller", "trapdoor", "spout", "steam", "blast", "prism"]
+## Weapons that only work while the assigned dwarf stands at them. The trapdoor just has to be wound up,
+## and how the crystal beam aims by itself is a secret of the clan.
+const CREWED := ["rockfall", "thrower", "roller", "spout", "steam", "blast"]
 ## Traps the clan has to find the plans for, in old halls: tier of the pick for the rock where they turn up.
 const PLANS := {"roller": 0, "trapdoor": 0, "steam": 1, "spout": 1, "blast": 2, "prism": 2}
 ## Buildings whose goods lie deeper: how many bosses have to be beaten before anybody thinks of them.
@@ -109,7 +112,7 @@ const FARE := {"forge": 2, "steelworks": 2, "workshop": 2, "powder": 2}
 const WEIGHT := {"boulders": 2}
 ## Seconds per batch. Buildings listed here need an assigned dwarf. Together with the recipes
 ## these give the balance of the build tree: about two suppliers for each consumer.
-const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "copper_smelter": 5.0, "steelworks": 10.0, "coppersmith": 10.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1,
+const WORK_TIME := {"mine": 10.0, "quarry": 10.0, "smelter": 5.0, "copper_smelter": 5.0, "steelworks": 10.0, "coppersmith": 10.0, "farm": 20.0, "forge": 10.0, "thrower": 1.1, "rockfall": 1.0, "roller": 1.0, "spout": 1.0, "steam": 1.0, "blast": 1.0,
 	"grove": 20.0, "sawmill": 5.0, "stonecutter": 5.0, "workshop": 5.0, "pitch": 5.0, "powder": 5.0, "kitchen": 15.0, "brewery": 15.0}
 const TRIP := 3  ## batches a dwarf brings at once
 const OUT_CAP := 16  ## work stops when so many goods lie at the workplace
@@ -151,6 +154,7 @@ var grown := 0.0  ## roots: how far they have spread, 0 to 1
 var target: Building  ## upgrade: what gets better; roots: the trap below
 var dealt := 0.0  ## trap: damage done in all
 var dealt_wave := 0.0  ## and in this wave
+var lucky := false  ## steam vent: the present cloud does critical damage
 var beam_at: Elf  ## crystal beam: who it burns right now
 var builder: Dwarf  ## who is putting it up right now
 var worker: Dwarf  ## who is assigned to run it

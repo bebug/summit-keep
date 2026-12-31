@@ -313,8 +313,24 @@ func _restore_colony(d: Dictionary) -> void:
 		o.fare = s.get("fare", 1)
 		o.meal_t = s.get("meal_t", o.meal_t)
 		o.tier = s.get("tier", d.get("pick_tier", 0))
+		o.dealt = s.get("dealt", o.home.dealt if o.home and o.home.type == "thrower" else 0.0)
 	if d.has("raid") and not d["raid"].has("bosses"):
 		raid.bosses_from(_depth_used())
+	if not d["dwarves"].all(func(s: Dictionary): return s.has("dealt")):
+		_find_crews.call_deferred()
+
+
+## From the time when most weapons worked on their own: those that have done most get a crew first.
+func _find_crews() -> void:
+	var bare := world.buildings.filter(func(b: Building): return b.needs_worker() and b.type in Building.CREWED and b.worker == null)
+	bare.sort_custom(func(a: Building, b: Building): return a.dealt > b.dealt)
+	var n := 0
+	for b: Building in bare:
+		if _free_hands() > 0:
+			assign_worker(b)
+			n += int(b.worker != null)
+	if not bare.is_empty():
+		hud.flash("Weapons need a dwarf now. %d of %d without one got a crew.\nCrews dig and carry between the waves." % [n, bare.size()], 10.0)
 
 
 ## How deep the clan of an older saved game has got: by its picks and its buildings.
@@ -621,6 +637,8 @@ func site_ready(b: Building) -> bool:
 			return res[World.ORE_KEY[b.kind]] < cap()
 		"thrower":
 			return b.ammo >= b.shot() and raid.target(b) != null
+		"rockfall", "roller", "spout", "steam", "blast":
+			return b.reload > 0.0 and b.ammo >= b.shot() and not raid.calm()  # loading
 	return false
 
 
@@ -628,7 +646,7 @@ func site_ready(b: Building) -> bool:
 func has_work(b: Building) -> bool:
 	if flooded(b):
 		return false
-	if b.type == "thrower":
+	if b.type in Building.CREWED:
 		return not raid.quiet()
 	if b.type == "forge":
 		return site_ready(b)
@@ -936,7 +954,7 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		_land(b)
 		if b.type == "trapdoor":
 			b.ammo = 1
-		if b.needs_worker() and dwarves.filter(func(d: Dwarf): return d.home == null).size() > KEEP_FREE:
+		if b.needs_worker() and _free_hands() > (0 if b.type in Building.CREWED else KEEP_FREE):  # crews only leave their other work for a wave
 			assign_worker(b)
 		overlay.add_pop(pos, b.title() + (": assign a dwarf" if b.needs_worker() and b.worker == null else " finished"), Color(1.0, 0.9, 0.6))
 		sound.at("done", pos)
@@ -963,10 +981,14 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 				b.stock = 0
 
 
+func _free_hands() -> int:
+	return dwarves.filter(func(d: Dwarf): return d.home == null).size()
+
+
 func assign_worker(b: Building) -> void:
 	if not b.needs_worker() or b.worker:
 		return
-	var d := Dispatcher.nearest_free(world, dwarves, b.work_spot())
+	var d := Dispatcher.nearest_free(world, dwarves, b.work_spot(), Dispatcher.WEAPON if b.type in Building.CREWED else Dispatcher.WORKPLACE)
 	if d == null:
 		overlay.add_pop(Vector2(b.rect.position) * World.CELL, "No free dwarf", Color(1.0, 0.55, 0.45))
 		sound.ui("deny")
@@ -1165,12 +1187,12 @@ func quake(p: Vector2) -> void:
 	_relieve_crews()
 
 
-## Somebody else takes over the bolt throwers whose crew has run away.
+## Somebody else takes over the weapons whose crew has run away.
 func _relieve_crews() -> void:
 	var brave := dwarves.filter(func(d: Dwarf): return d.afraid <= 0.0 and d.stunned <= 0.0 and d.pick_from == null)
 	for b: Building in world.buildings:
-		if b.type == "thrower" and b.worker and b.worker.afraid > 0.0:
-			var d := Dispatcher.nearest_free(world, brave, b.work_spot())
+		if b.type in Building.CREWED and b.worker and b.worker.afraid > 0.0:
+			var d := Dispatcher.nearest_free(world, brave, b.work_spot(), Dispatcher.HURRY)
 			if d == null:
 				return
 			b.worker.home = null  # and keeps running
@@ -1328,7 +1350,7 @@ func _hand_out_picks() -> void:
 			var best: Dwarf = null
 			var least := 999
 			for d: Dwarf in dwarves:
-				var rank := d.tier * 10 + (0 if d.home == null else (1 if d.home.type in ["mine", "quarry"] else 2))
+				var rank := d.tier * 10 + (0 if d.home == null else (1 if d.home.type in ["mine", "quarry"] or d.home.type in Building.CREWED else 2))
 				if d.tier < tier and d.pick_from == null and rank < least:
 					best = d
 					least = rank
@@ -1397,8 +1419,22 @@ func add_gain(gain: Dictionary, pos: Vector2) -> void:
 
 
 ## `share` is the part of the whole health that it took.
-func show_damage(pos: Vector2, n: float, share := 0.0) -> void:
-	overlay.add_damage(pos, n, share)
+func show_damage(pos: Vector2, n: float, share := 0.0, crit := false) -> void:
+	overlay.add_damage(pos, n, share, crit)
+
+
+## A dwarf has done damage at a weapon and may earn a star for it.
+func learn(d: Dwarf, damage: float) -> void:
+	var had := d.stars()
+	d.dealt += damage
+	if d.stars() > had:
+		overlay.add_pop(d.position + Vector2(-30, -30), "%s has earned %s" % [d.dname, _stars_text(d.stars())], Color(1.0, 0.85, 0.35), 4.0)
+		overlay.add_sparks(d.position + Vector2(6, -16), 14)
+		sound.at("level", d.position)
+
+
+static func _stars_text(n: int) -> String:
+	return "%d star%s" % [n, "" if n == 1 else "s"]
 
 
 func spawn_chips(pos: Vector2, rock: int, n: int) -> void:
@@ -1634,6 +1670,8 @@ func _building_info(b: Building) -> String:
 			s = "%s: %s/%s" % [Hud.RES_LABEL[Building.AMMO[b.type]["res"]], Num.short(b.ammo), Num.short(b.ammo_cap())]
 			if b.ammo < b.shot():
 				s += "  -  out of ammunition"
+			elif b.type in Building.CREWED and not raid.quiet() and not raid.manned(b):
+				s += "  -  nobody at the weapon"
 			s += _damage_info(b)
 		"mine":
 			s = "Mines %s, %s at a time" % [Hud.RES_LABEL[World.ORE_KEY[b.kind]].to_lower(), Num.short(Building.MINE_YIELD[b.kind] * b.times())]
@@ -1666,6 +1704,9 @@ func _dwarf_info(d: Dwarf) -> String:
 	var s := "%s, %s\n%s %s" % [d.dname, Dwarf.JOBS[d.home.type]["name"].to_lower() if d.home else "digger with a " + World.PICK_NAME[d.tier].to_lower(), d.dname, Dwarf.FARE[d.fare] if d.fare > 0 else "is hungry"]
 	if carry() > 1:
 		s += "\nCarries up to %s" % Num.short(Dwarf.CARRY * carry())
+	if d.dealt >= 1.0:
+		var n := d.stars()
+		s += "\n%s%s damage done at weapons%s" % ["%s: %d %% critical hits. " % [_stars_text(n), roundi(n * Dwarf.LUCK * 100.0)] if n > 0 else "", Num.short(d.dealt), ", next star at " + Num.short(Dwarf.STARS[n]) if n < Dwarf.STARS.size() else ""]
 	if d.freezing():
 		s += "\nToo cold to work, needs a warm meal"
 	return s + ("\nKnocked out" if d.stunned > 0.0 else "")

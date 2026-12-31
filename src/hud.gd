@@ -698,8 +698,11 @@ func _refresh_work_panel() -> void:
 		who = "Under construction"
 	elif b.needs_worker():
 		who = "Worker: " + (b.worker.dname if b.worker else "none")
+		if b.worker and b.type in Building.CREWED:
+			var n := b.worker.stars()
+			who += "\n%s, %d %% critical" % [main._stars_text(n), roundi(n * Dwarf.LUCK * 100.0)] if n > 0 else "\nNo star yet"
 	work_label.text = b.title() + "\n" + who
-	work_btn.text = "Send away" if b.worker else "Assign\nnearest dwarf"
+	work_btn.text = "Send away" if b.worker else "Assign\nbest dwarf" if b.type in Building.CREWED else "Assign\nnearest dwarf"
 
 
 func _refresh_up_btn(b: Building) -> void:

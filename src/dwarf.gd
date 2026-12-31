@@ -33,11 +33,21 @@ const JOBS := {
 	"forge": {"name": "Smith", "tool": "hammer", "move": "swing", "tunic": Color(0.90, 0.88, 0.82), "apron": Color(0.48, 0.30, 0.20)},
 	"workshop": {"name": "Mechanic", "tool": "wrench", "move": "stir", "tunic": Color(0.36, 0.50, 0.78), "apron": Color(0.80, 0.66, 0.36)},
 	"thrower": {"name": "Gunner", "tool": "", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},
+	"rockfall": {"name": "Rock dropper", "tool": "hammer", "move": "swing", "tunic": Color(0.80, 0.24, 0.20)},
+	"roller": {"name": "Boulder pusher", "tool": "", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},
+	"spout": {"name": "Pitch pourer", "tool": "ladle", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},
+	"steam": {"name": "Steam master", "tool": "wrench", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},
+	"blast": {"name": "Blaster", "tool": "", "move": "stir", "tunic": Color(0.80, 0.24, 0.20)},
 	"pitch": {"name": "Pitch cooker", "tool": "ladle", "move": "stir", "tunic": Color(0.34, 0.30, 0.36), "apron": Color(0.70, 0.42, 0.22)},
 	"powder": {"name": "Powder maker", "tool": "ladle", "move": "stir", "tunic": Color(0.56, 0.36, 0.68), "apron": Color(0.92, 0.84, 0.42)},
 	"kitchen": {"name": "Cook", "tool": "ladle", "move": "stir", "tunic": Color(0.92, 0.88, 0.80), "apron": Color(0.98, 0.96, 0.92)},
 	"brewery": {"name": "Brewer", "tool": "ladle", "move": "stir", "tunic": Color(0.72, 0.50, 0.24), "apron": Color(0.46, 0.62, 0.40)},
 }
+
+## Damage a dwarf has to do at weapons, in all, for the first, second and third star.
+const STARS := [500.0, 4000.0, 20000.0]
+const STAR := preload("res://art/ui/star.png")
+const LUCK := 0.05  ## chance of a critical hit per star
 
 ## How well a dwarf has eaten. Work that needs better fare than this goes at half speed.
 const FARE := ["hungry", "had raw mushrooms", "had a warm meal", "had a warm meal and beer"]
@@ -88,6 +98,7 @@ var look := 0  ## decides name and colours
 var pack := {}  ## goods in the basket
 var hauling := false  ## on the way to a storage
 var tier := 0  ## our own pick
+var dealt := 0.0  ## damage done at weapons in all
 var pick_from: Building  ## forge where a new pick waits for us
 var pick_new := 0
 var fetching_pick := false
@@ -380,6 +391,8 @@ func _tend_home() -> void:
 				_take_goods(home)
 		elif game.wants_goods(home):
 			_bring_to(home)
+		elif home.type in Building.CREWED and home.refill and home.ammo < home.shot() and home.supplier == null and game.res[Building.AMMO[home.type]["res"]] >= game.load_for(home):
+			_bring_to(home)  # everybody else is at a weapon, too
 
 
 ## Off duty: walks somewhere and has a drink.
@@ -447,7 +460,12 @@ func stun(secs: float) -> void:
 		state = IDLE
 
 
-## Crews of bolt throwers eat early, because they stay at their post during a wave.
+## 0 to 3, for the damage done at weapons.
+func stars() -> int:
+	return STARS.filter(func(n: float): return dealt >= n).size()
+
+
+## Crews of weapons eat early, because they stay at their post during a wave.
 func _wants_meal() -> bool:
 	if afraid > 0.0:
 		return false
@@ -455,7 +473,7 @@ func _wants_meal() -> bool:
 		return game.res["meals"] > 0
 	if meal_t > EARLY or not game.has_food():
 		return false
-	if home and home.type == "thrower":
+	if home and home.type in Building.CREWED:
 		return not at_post()
 	return meal_t <= 0.0
 
@@ -751,6 +769,13 @@ func _tool() -> String:
 	return PICK_PIC[tier] if name == "pick" else name
 
 
+## All crews of weapons wear the same helmet.
+func _hat() -> String:
+	if home == null:
+		return "digger"
+	return "thrower" if home.type in Building.CREWED else home.type
+
+
 func _draw() -> void:
 	var look_of: Dictionary = JOBS[home.type] if home else {}
 	var apron := look_of.has("apron")
@@ -797,7 +822,7 @@ func _draw() -> void:
 	if apron:
 		Art.put_dwarf(self, action, frame, 4, true, look_of["apron"])
 	draw_set_transform_matrix(at * Transform2D(hat[2], Vector2(hat[0], hat[1])))
-	draw_texture_rect(Art.tex("dwarf/hat_" + (home.type if home else "digger")), Art.HAT, false, Color.WHITE if home else HELMET[tier])
+	draw_texture_rect(Art.tex("dwarf/hat_" + _hat()), Art.HAT, false, Color.WHITE if home else HELMET[tier])
 	if mark["tool"] != null and tool != "":
 		draw_set_transform_matrix(at * Transform2D(mark["tool"][2] + turn, Vector2(mark["tool"][0], mark["tool"][1])))
 		draw_texture_rect(Art.tex("dwarf/" + tool), Art.HELD, false)
@@ -810,6 +835,8 @@ func _draw() -> void:
 
 ## Speech bubble over the head, drawn by the layer in front of everything.
 func draw_mark(on: CanvasItem) -> void:
+	for k in stars():
+		on.draw_texture_rect(STAR, Rect2(position + Vector2(6.0, -22.0 + k * 5.6), Vector2(7.0, 7.0)), false)
 	if freezing():
 		Art.put(on, "bubble", position + Vector2(2, -21))
 		on.draw_texture_rect(Hud.icon("meals"), Rect2(position + Vector2(-2.6, -35.8), Vector2(9.2, 9.2)), false)
@@ -818,4 +845,4 @@ func draw_mark(on: CanvasItem) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"fare": fare, "meal_t": meal_t, "cell": cellp, "look": look, "pack": pack.duplicate(), "tier": tier, "home": world.buildings.find(home)}
+	return {"fare": fare, "meal_t": meal_t, "cell": cellp, "look": look, "pack": pack.duplicate(), "tier": tier, "dealt": dealt, "home": world.buildings.find(home)}
