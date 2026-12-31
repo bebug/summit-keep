@@ -15,15 +15,15 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(tempfile.gettempdir(), "summit-keep-tests")
 AT_ONCE = 6
-ALONE = ["controller", "weight"]  # they need the pointer, or the time of the clock on the wall
-LIMIT = 150  # seconds for one test
+ALONE = ["places", "controller", "weight"]  # they need the pointer, or the time of the clock on the wall
+LIMIT = 110  # seconds for one test
 W10, W10_AUTO, W14, OLD = [os.path.join(HERE, "saves", n + ".dat") for n in ("wave10", "wave10_auto", "wave14", "old_version")]
 O = OUT + os.sep
 SEED = ["--seed=7"]
 # name: (needs a window, arguments, checks that have to pass)
 TESTS = {
     # longest first
-    "controller": (True, [W10_AUTO, O], 51), "king_end": (False, [W10_AUTO], 23), "plans": (False, SEED, 22), "defence": (False, SEED, 19),
+    "places": (True, [], 30), "controller": (True, [W10_AUTO, O], 51), "king_end": (False, [W10_AUTO], 23), "plans": (False, SEED, 22), "defence": (False, SEED, 19),
     "pages": (True, [W10, O], 34), "crews": (True, [W14, O], 26), "eagle_rider": (True, [W14, O], 6), "title": (True, [], 5),
     "springs": (True, [W10_AUTO, O], 17), "weight": (True, [W10_AUTO, O], 16), "grey": (True, [W10_AUTO, O], 7), "pause": (True, [O], 5),
     "lightning_flash": (True, [], 1), "king": (False, [W10_AUTO], 15), "old_save": (False, [OLD], 8), "levels": (False, SEED, 18),
@@ -34,15 +34,28 @@ TESTS = {
 }
 
 
+def new_home(name):
+    """An empty folder that stands in for the one of the user, so that no saved game or setting of the player is touched."""
+    home = os.path.join(OUT, "home", name)
+    shutil.rmtree(home, ignore_errors=True)
+    where = os.path.join(home, "Godot", "app_userdata", "Summit Keep")
+    os.makedirs(where, exist_ok=True)
+    with open(os.path.join(where, "settings.cfg"), "w") as f:
+        f.write("[boxes]\n\nclan=true\nwave=true\ngoods=true\nkeep=false\n")  # as most tests expect it
+    return home
+
+
 def run(name):
     window, args, want = TESTS[name]
     how = ["--audio-driver", "Dummy"] if window else ["--headless", "--fixed-fps", "60"]
     cmd = [GODOT] + how + ["--path", os.path.dirname(HERE), "--script", os.path.join(HERE, name + ".gd"), "--"] + args
     began, log = time.time(), O + name + ".txt"
+    env = dict(os.environ, OUTD=O, SAVES=os.path.join(HERE, "saves") + os.sep)
+    env.update(dict.fromkeys(["APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME"], new_home(name)))
     note = ""
     with open(log, "w", encoding="utf-8") as f:
         try:
-            subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=LIMIT, env=dict(os.environ, OUTD=O))
+            subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=LIMIT, env=env)
         except subprocess.TimeoutExpired:
             note = "stopped after %d s" % LIMIT
     with open(log, encoding="utf-8", errors="replace") as f:
@@ -63,7 +76,6 @@ if __name__ == "__main__":
     unknown = [n for n in sys.argv[1:] if n not in TESTS]
     if unknown:
         sys.exit("No such test: %s. There are: %s" % (", ".join(unknown), ", ".join(sorted(TESTS))))
-    os.makedirs(OUT, exist_ok=True)
     todo = sys.argv[1:] or list(TESTS)
     results = [run(n) for n in todo if n in ALONE]
     with ThreadPoolExecutor(AT_ONCE) as pool:

@@ -42,7 +42,7 @@ Full game design: [DESIGN.md](DESIGN.md)
 | M3e | Generated mountains with several peaks, endless levels for buildings and traps, damage numbers | done |
 | M3f | Copper and steel from the granite, plans for traps in old halls | done |
 | M4 | Balance with real players, sound, controller, bosses and last assault | done but for playtests |
-| 1.0 | Music, window and save settings, tested Windows build, Steam (store page, achievements, cloud saves) | open |
+| 1.0 | Music, tested Windows build, Steam (store page, achievements, cloud saves) | open |
 
 ### What M1 contains
 - Mountain 240x140 cells (16 px), left flank walkable, vertical climbing walls, a cave the path runs through where there is room for one, keep on the summit.
@@ -86,7 +86,7 @@ Full game design: [DESIGN.md](DESIGN.md)
 | Summit Keep | 40 blocks, 20 steel, 80 gold, 15 crystal | 15 |
 
   After the Summit Keep the elves gather for 5 minutes and make their last assault. The **Fallen king** comes in the middle of it. Beating it completes the mountain; you can keep playing.
-- **Saved games.** One manual save and one autosave (every 2 minutes and on quitting) in `user://`. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
+- **Saved games.** Five places, one for each mountain, with a manual save and an autosave each (`save_1.dat`, `auto_1.dat` in `user://`). The game saves by itself every 2 minutes, when a wave starts, on quitting and before the player goes to another mountain. If all places are taken, a new mountain asks which one to delete. Files from the time with a single place (`save.dat`, `autosave.dat`) get a place of their own at the first start. `SaveGame.VERSION` has to go up when the format changes; older files are then refused.
 
 ### What M3a contains
 - **Waves.** The first one comes after 8 minutes, the next ones 4 minutes after the last elf is gone. Each is larger and tougher. Scouts are quick, warriors join from wave 3, special elves later or once the keep has been expanded. The horn calls the next wave at once and pays 1 gold per 20 seconds given up, and more with every wave (five times as much at wave 10). From wave 17 on the elves no longer become more. Instead they get tougher and hit harder with every wave, without end.
@@ -243,6 +243,7 @@ The pictures in `art/pages` are made with a picture AI, which Steam wants to be 
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
+| F11, Alt+Enter | Full screen or window (`src/view.gd`); also in the settings. A finished game starts on the full screen, one run from the project in a window |
 | M | Sound off and on |
 | Right or middle drag, WASD, arrows | Pan. At every zoom, at most 20 cells beyond the tunnels can be seen to the left, right and below (`FAR_SIGHT`) |
 | Mouse wheel | Zoom; the more is dug, the further out |

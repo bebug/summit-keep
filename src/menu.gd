@@ -114,11 +114,62 @@ func _button(text: String, on_click: Callable) -> Button:
 	return b
 
 
-func _load_buttons() -> void:
-	for slot in [[SaveGame.MANUAL, "Load game"], [SaveGame.AUTO, "Load autosave"]]:
-		var t := SaveGame.when(slot[0])
-		if t != "":
-			_button("%s   (%s)" % [slot[1], t], _load.bind(slot[0]))
+## The saved games of one mountain, the latest first.
+func _load_buttons(place: int) -> void:
+	for path: String in SaveGame.files(place):
+		_button("%s   (%s)" % ["Load game" if path == SaveGame.manual(place) else "Load autosave", SaveGame.when(path)], _load.bind(path))
+
+
+## One button for every mountain that is saved.
+func _place_buttons(on_click: Callable) -> void:
+	for p: int in SaveGame.taken():
+		var path: String = SaveGame.files(p)[0]
+		_button("%d.  %s%s   (%s)" % [p, SaveGame.about(path), ", this one" if main.playing and p == main.place else "", SaveGame.when(path)], on_click.bind(p)).custom_minimum_size.x = 560
+
+
+## All saved mountains. `to` is the page to return to.
+func show_places(to: Callable) -> void:
+	_open("Load game", "", to)
+	_place_buttons(func(p: int): _show_place(p, to))
+	_button("Back", to)
+
+
+func _show_place(p: int, to: Callable) -> void:
+	var list := show_places.bind(to)
+	_open("Mountain %d" % p, SaveGame.about(SaveGame.files(p)[0]), list)
+	_load_buttons(p)
+	_button("Delete", func():
+		_ask_delete(p, _show_place.bind(p, to), func():
+			SaveGame.clear(p)
+			if SaveGame.taken().is_empty():
+				to.call()
+			else:
+				list.call()))
+	_button("Back", list)
+
+
+func _ask_delete(p: int, no: Callable, yes: Callable) -> void:
+	_open("Delete mountain %d?" % p, "%s.\nIts saved games are gone for good." % SaveGame.about(SaveGame.files(p)[0]), no)
+	_button("Back", no)
+	_button("Delete it", yes)
+
+
+## Finds a place for a new mountain. If there is none, the player has to give one up.
+func _new_mountain(back_to: Callable) -> void:
+	if not main.park():
+		_open("New mountain?", "Could not save this mountain, so it would be lost.", back_to)
+		_button("Back", back_to)
+		return
+	var free := SaveGame.free_place()
+	if free > 0:
+		main.new_mountain(free)
+		return
+	_open("No room for a new mountain", "All %d places are taken. Which mountain shall make room?" % SaveGame.PLACES, back_to)
+	_place_buttons(func(p: int):
+		_ask_delete(p, _new_mountain.bind(back_to), func():
+			SaveGame.clear(p)
+			main.new_mountain(p)))
+	_button("Back", back_to)
 
 
 ## First screen of the game.
@@ -128,7 +179,9 @@ func show_start() -> void:
 	title.visible = not ResourceLoader.exists(PAGES + "title.png")  # the picture shows the name itself
 	if SaveGame.newest() != "":
 		_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
-	_button("New mountain", main.new_mountain)
+	if not SaveGame.taken().is_empty():
+		_button("Load game", show_places.bind(show_start))
+	_button("New mountain", _new_mountain.bind(show_start))
 	_button("Settings", show_settings.bind(show_start))
 	_button("Controls", show_controls.bind(show_start))
 	_button("Quit", func(): main.get_tree().quit())
@@ -138,19 +191,21 @@ func show_pause(text := "") -> void:
 	_open("Summit Keep", text, close)
 	_button("Resume", close)
 	_button("Save game   {save}", func(): show_pause("Game saved" if main.save_game() else "Could not save the game"))
-	_load_buttons()
+	if not SaveGame.taken().is_empty():
+		_button("Load game", show_places.bind(show_pause))
 	_button("Settings", show_settings.bind(show_pause))
 	_button("Controls", show_controls.bind(show_pause))
 	_button("New mountain", _ask_new)
 	_button("Save and quit", main.save_and_quit)
 
 
-## Sliders for the volume, and less motion. `to` is the page to return to.
+## Sliders for the volume, full screen or window, and less motion. `to` is the page to return to.
 func show_settings(to: Callable) -> void:
 	var done := func():
 		Sound.store()
 		to.call()
 	_open("Settings", "", done)
+	again = show_settings.bind(to)
 	Keys.bind(note, "text", "{mute}")
 	note.visible = true
 	var grid := GridContainer.new()
@@ -177,6 +232,9 @@ func show_settings(to: Callable) -> void:
 		grid.add_child(s)
 	_button("Sound is off" if Sound.muted else "Sound is on", func():
 		Sound.set_muted(not Sound.muted)
+		show_settings(to))
+	_button("Full screen: on" if View.full else "Full screen: off", func():
+		View.set_full(not View.full)
 		show_settings(to))
 	var less := _button("Less motion: on" if Bounce.calm else "Less motion: off", func():
 		Bounce.set_calm(not Bounce.calm)
@@ -214,8 +272,8 @@ func show_controls(to: Callable) -> void:
 
 
 func _ask_new() -> void:
-	_open("New mountain?", "Everything since the last save is lost.", show_pause)
-	_button("Start a new mountain", main.new_mountain)
+	_open("New mountain?", "This one is saved and keeps its place. You find it under Load game.", show_pause)
+	_button("Start a new mountain", _new_mountain.bind(show_pause))
 	_button("Back", show_pause)
 
 
@@ -286,12 +344,14 @@ func show_win() -> void:
 
 func show_defeat() -> void:
 	_open("The keep has fallen", "The elves took the summit in wave %d." % main.raid.wave)
-	_load_buttons()
-	_button("New mountain", main.new_mountain)
+	_load_buttons(main.place)
+	if SaveGame.taken().any(func(p: int): return p != main.place):
+		_button("Other mountains", show_places.bind(show_defeat))
+	_button("New mountain", _new_mountain.bind(show_defeat))
 	_button("Quit", func(): main.get_tree().quit())
 
 
 func _load(path: String) -> void:
 	if not main.load_game(path):
-		note.text = "This saved game cannot be read"
+		note.text = "This saved game cannot be read, or the present one cannot be saved"
 		note.visible = true

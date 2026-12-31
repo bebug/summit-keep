@@ -41,6 +41,7 @@ const LIST := [
 	["1, 2, 3", PUSH, "Speed of the game"],
 	["U", "", "Next level of the chosen building"],
 	["F5", "", "Save"],
+	["F11", "", "Full screen or window"],
 	["M", "", "Sound off and on"],
 	["Esc", MENU, "Menu"],
 ]

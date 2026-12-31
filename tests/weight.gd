@@ -20,7 +20,8 @@ func play():
 	ck("for %d ms, then as fast as before" % (Time.get_ticks_msec() - t), Time.get_ticks_msec() - t in range(80, 260) and Engine.time_scale == 2.0)
 	for i in 12: await process_frame; most = maxf(most, m.cam.offset.length())
 	ck("shakes by %.1f" % (most * m.cam.zoom.x), most > 0.2)
-	m.impact(r.at(s), 0.3, 60); ck("not twice in a row", Engine.time_scale == 2.0); await secs(0.6)
+	var late = Time.get_ticks_msec() + 5 >= m.still_next # a slow computer: the break is over, so it may stand still again
+	m.impact(r.at(s), 0.3, 60); ck("not twice in a row", late or Engine.time_scale == 2.0); await secs(0.6)
 	m.impact(r.at(s), 0.3, 200); m.set_speed(0.0); await fr(3); ck("pause wins", Engine.time_scale == 0.0 and m.still_to == 0); m.set_speed(1.0); await secs(0.6)
 	m.impact(Vector2(-200, 0), 1.0, 60); ck("nothing out of sight", Engine.time_scale == 1.0)
 	# loot

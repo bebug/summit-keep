@@ -27,7 +27,7 @@ const STUN := 25.0
 const AUTOSAVE_S := 120.0
 const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met", "tale"]
 
-## What the scene starts with after a reload: {"load": data} or {"seed": number}.
+## What the scene starts with after a reload: {"load": data} or {"seed": number}, and the "place" of its saved games.
 static var next_start := {}
 
 var world := World.new()
@@ -66,6 +66,7 @@ var tale := []  ## boss of this wave once it is gone, and how many were beaten t
 var pages := false  ## bosses speak to the player, but not in scripted games
 var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
+var place := 0  ## of the saved games of this mountain
 var pan_dist := 0.0
 var shake := 0.0  ## 1 right after a quake
 var still_to := 0  ## ms, end of the blink in which the game almost stands. 0 if it runs
@@ -218,6 +219,9 @@ func _ready() -> void:
 
 	Keys.setup()
 	Bounce.setup()
+	View.setup()
+	SaveGame.adopt()
+	place = start.get("place", 0)
 	get_tree().node_added.connect(_on_node)
 	hud = Hud.new()
 	add_child(hud)
@@ -345,21 +349,31 @@ func _depth_used() -> int:
 	return mini(best, World.PICK_NAME.size() - 1)
 
 
-func save_game(path := SaveGame.MANUAL) -> bool:
+func save_game(by_itself := false) -> bool:
 	autosave_t = 0.0
-	return SaveGame.write(self, path)
+	if place == 0:
+		place = SaveGame.free_place()
+	return place > 0 and SaveGame.write(self, SaveGame.auto(place) if by_itself else SaveGame.manual(place))
 
 
 func load_game(path: String) -> bool:
 	var d := SaveGame.read(path)
 	if d.is_empty():
 		return false
-	_restart({"load": d})
+	var to := SaveGame.place_of(path)
+	if to != place and not park():
+		return false
+	_restart({"load": d, "place": to})
 	return true
 
 
-func new_mountain() -> void:
-	_restart({"seed": randi() % 100000})
+## Saves this mountain before the player goes to another one. False if that fails.
+func park() -> bool:
+	return not playing or not args.is_empty() or save_game(true)
+
+
+func new_mountain(to: int) -> void:
+	_restart({"seed": randi() % 100000, "place": to})
 
 
 func _restart(start: Dictionary) -> void:
@@ -369,7 +383,7 @@ func _restart(start: Dictionary) -> void:
 
 
 func save_and_quit() -> void:
-	if save_game(SaveGame.AUTO):
+	if save_game(true):
 		get_tree().quit()
 	else:
 		menu.show_pause("Could not save the game")
@@ -377,7 +391,7 @@ func save_and_quit() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and playing and args.is_empty():
-		save_game(SaveGame.AUTO)
+		save_game(true)
 
 
 ## Scripted designations for headless tests and screenshots.
@@ -1043,7 +1057,7 @@ func order_repair() -> void:
 
 func wave_started() -> void:
 	if playing and args.is_empty():
-		save_game(SaveGame.AUTO)
+		save_game(true)
 	var text := "The elves are coming! Wave %d: %s" % [raid.wave, Raid.wave_name(raid.theme, raid.queue)]
 	for kind: String in Elf.KINDS:
 		if raid.queue.has(kind) and not met.has(kind) and Elf.KINDS[kind].has("hint"):
@@ -1608,6 +1622,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			if mode == "build":
 				drag_to.y = drag_from.y  # floors are level
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed):
+			View.set_full(not View.full)
+			if menu.visible and menu.again.is_valid():
+				menu.again.call()  # its button tells
+			return
 		if menu.visible:
 			if playing and (e.keycode == KEY_ESCAPE or (menu.ready_at > 0 and e.keycode in [KEY_ENTER, KEY_SPACE])):
 				menu.close()
@@ -1804,7 +1823,7 @@ func _process(dt: float) -> void:
 	if playing and args.is_empty() and not menu.visible and raid.calm():
 		autosave_t += rdt
 		if autosave_t > AUTOSAVE_S:
-			save_game(SaveGame.AUTO)
+			save_game(true)
 	world.flush()
 	tmat.set_shader_parameter("px_per_cell", World.CELL * cam.zoom.x)
 	var vp := get_viewport_rect().size
