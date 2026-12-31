@@ -208,6 +208,8 @@ func _ready() -> void:
 	paper_layer.add_child(paper)
 
 	Keys.setup()
+	Bounce.setup()
+	get_tree().node_added.connect(_on_node)
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
@@ -238,7 +240,12 @@ func _ready() -> void:
 		Music.want(get_tree().root, "calm" if raid.calm() else "raid")
 
 
+func _on_node(n: Node) -> void:
+	Bounce.wire(n)
+
+
 func intro_over() -> void:
+	Bounce.come(menu.mid)
 	Music.want(get_tree().root, "title")
 
 
@@ -1155,7 +1162,7 @@ func _relieve_crews() -> void:
 
 func _run_quake(dt: float, rdt: float) -> void:
 	shake = maxf(shake - rdt / SHAKE_TIME, 0.0)
-	cam.offset = Vector2(sin(clock * 61.0), cos(clock * 47.0)) * SHAKE * shake * shake / cam.zoom.x
+	cam.offset = Vector2(sin(clock * 61.0), cos(clock * 47.0)) * (0.0 if Bounce.calm else SHAKE) * shake * shake / cam.zoom.x
 	win_t = maxf(win_t - rdt, 0.0)
 	if won and win_t == 0.0 and not menu.visible:
 		mountain_won()
@@ -1350,8 +1357,9 @@ func add_gain(gain: Dictionary, pos: Vector2) -> void:
 			dy -= 12.0
 
 
-func show_damage(pos: Vector2, n: float) -> void:
-	overlay.add_damage(pos, n)
+## `share` is the part of the whole health that it took.
+func show_damage(pos: Vector2, n: float, share := 0.0) -> void:
+	overlay.add_damage(pos, n, share)
 
 
 func spawn_chips(pos: Vector2, rock: int, n: int) -> void:

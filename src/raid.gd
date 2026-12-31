@@ -1293,8 +1293,8 @@ func _burn(e: Elf, n: float, how: String, by: Building = null) -> bool:
 func _tell_damage(e: Elf, dt: float) -> void:
 	e.tell_t -= dt
 	if e.untold >= 0.5 and e.tell_t <= 0.0:
-		e.tell_t = 0.45
-		main.show_damage(spot(e) * World.CELL + Vector2(randf_range(-9.0, 5.0), -30.0), e.untold)
+		e.tell_t = 0.32
+		main.show_damage(spot(e) * World.CELL + Vector2(randf_range(-3.0, 3.0), -26.0), e.untold, e.untold / e.max_hp)
 		e.untold = 0.0
 
 

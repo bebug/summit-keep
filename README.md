@@ -144,6 +144,7 @@ Each mission caps the tech level.
 - **Off duty.** Dwarves without a task stroll to houses, farms and storages and have a drink. They take new orders at once.
 - **One pick per dwarf.** The plans for each kind come from a boss, see M3a. Every order at the forge makes one pick (iron: 2 iron, 2 stone; steel: 2 steel, 1 coal; crystal: 2 steel, 2 crystal). Diggers fetch theirs first. Each tier makes its owner 25 % faster at digging and mining, and only they can dig the harder rock. Pick and helmet show the tier.
 - **Professions.** Every profession has its own hat, tool and clothes (`Dwarf.JOBS`).
+- **Springs.** Boxes spring open and shrink away, buttons grow under the pointer, give way when pressed and hop when chosen (`src/bounce.gd`). `Bounce.door(box)` is all a new box needs; buttons get it by themselves. Only the picture moves (`offset_transform`), so places, clicks and the controller are not affected, and a closing box takes no more clicks. Settings has "Less motion", which stops all this and the shaking of the view.
 - **Build tree.** The build menu scrolls and has three parts: living, production, traps. Production shows who supplies whom; the mouse on a building frames everything that belongs to it, traps too. The number at a line says how many suppliers keep one consumer busy, usually two. It turns green or red once the consumer stands, depending on whether the running workplaces make enough.
 - **Where is it already?** With a building in hand, all other kinds turn grey, and those of the same kind keep their colours and get a golden frame.
 - **New chains**, 3x2 cells each:
@@ -200,7 +201,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 | Brewery | Besides more beer: every dwarf carries more, 8 units times the factor of the best brewery. Large workplaces depend on it |
 | Finished Summit Keep | "Reinforce keep" in the build menu: 40 % more health, and more damage for archers and guards |
 
-- **Damage.** Numbers above the elves show what traps do to them. Each trap shows the damage it has done in all; the info box adds the last wave. Large numbers are written as 1.2k, 3.4M, 5B, 6T, 7Qa and so on.
+- **Damage.** Numbers fly off the elves like sparks and show what traps do to them; the larger the part of the health, the larger the number. Each trap shows the damage it has done in all; the info box adds the last wave. Large numbers are written as 1.2k, 3.4M, 5B, 6T, 7Qa and so on.
 - **Place of rocks.** Rockfall and rolling boulder can only be built where the rocks really roll down. Ledges and dips stop them.
 - Older saved games load. Their mountain keeps its shape, empty mines work again, and the lowest rows turn into crust.
 
@@ -234,7 +235,7 @@ The pictures in `art/pages` are placeholders to be painted over: `title` (16:9, 
 - `python tools/make_sound.py [--force] [name ...]` makes every effect from sine waves and noise, into `sound/<name>_<take>.wav`. Files replaced by hand are kept. More takes (`_4`, `_5`) are found on their own.
 - `src/sound.gd` plays them: louder when closer, from the side where it happens, with the echo of the tunnels. A few (blast, blows on the gate, water, gas) are heard from everywhere. Gaps in real time (`GAPS`) keep a busy colony at speed 4x from rattling. Everyday work (`LABOUR`) is much softer and only heard near the middle of the screen; every blow of a dwarf has its own pace, so that no beat arises.
 - Fire, water, steam and crystal beam are loops that follow what the screen shows. Wind blows only while the camera is at a peak. Drops of water fall under ground where nobody works and nothing else is heard (`_lonely`).
-- Music goes into `music/`, see `music/README.md`. Volumes are in the menu under Sound and are kept in `user://settings.cfg`.
+- Music goes into `music/`, see `music/README.md`. Volumes are in the menu under Settings and are kept in `user://settings.cfg`.
 
 ## Controls
 
@@ -304,6 +305,7 @@ src/firs.gd            Where the fir trees stand
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
+src/bounce.gd          Springs of boxes and buttons, and "Less motion"
 src/fold.gd            Chip that opens into a box under the mouse
 src/build_tree.gd      Build menu: buildings as a tree of suppliers and consumers
 src/menu.gd            Title, pause, victory and defeat menu, pages of the bosses

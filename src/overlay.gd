@@ -1,13 +1,18 @@
 extends Node2D
 ## World-space drawing on top of the terrain: keep, selection, hover, particles, popups.
 
+const HIT_TIME := 0.95
+const HIT_FALL := 150.0
+const SPARK_FALL := 190.0
 const CHIP_COL := [Color.WHITE, Color(0.55, 0.53, 0.48), Color(0.58, 0.43, 0.28), Color(0.84, 0.76, 0.58), Color(0.66, 0.57, 0.57), Color(0.36, 0.4, 0.47), Color(0.3, 0.23, 0.35), Color.WHITE]
 
 var main: Node
 var world: World
 var chips: Array = []
 var pops: Array = []
-var hits: Array = []  ## damage numbers, small and short
+var hits: Array = []  ## damage numbers, they fly off like the sparks of a sparkler
+var sparks: Array = []
+var side := 1.0  ## where the next number flies, left and right in turn
 var t := 0.0
 var texts: Node2D
 var last_tick := Time.get_ticks_usec()
@@ -35,10 +40,13 @@ func _process(dt: float) -> void:
 		p["p"] = p["p"] + Vector2(0.0, -22.0 * real * minf(1.4 / maxf(p["l"], 0.1), 1.0))
 		p["l"] = p["l"] - real
 	pops = pops.filter(func(p): return p.l > 0.0)
-	for p in hits:
-		p["p"] = p["p"] + Vector2(0.0, -20.0 * maxf(dt, real))
-		p["l"] = p["l"] - maxf(dt, real)  # there may be many: quicker in a faster game
+	var fast := maxf(dt, real)  # there may be many numbers: quicker in a faster game
+	for p in hits + sparks:
+		p["v"] = p["v"] + Vector2(0.0, p["g"] * fast)
+		p["p"] = p["p"] + p["v"] * fast
+		p["l"] = p["l"] - fast
 	hits = hits.filter(func(p): return p.l > 0.0)
+	sparks = sparks.filter(func(p): return p.l > 0.0)
 	queue_redraw()
 	texts.queue_redraw()
 
@@ -52,9 +60,26 @@ func add_pop(pos: Vector2, text: String, col: Color, secs := 1.4) -> void:
 	pops.append({"p": pos, "t": text, "c": col, "l": secs})
 
 
-func add_damage(pos: Vector2, n: float) -> void:
-	if hits.size() < 40:
-		hits.append({"p": pos, "t": Num.short(n), "l": 0.8})
+## A number that flies off in a bow. The larger the share of the health, the larger it is.
+func add_damage(pos: Vector2, n: float, share := 0.0) -> void:
+	if hits.size() >= 50:
+		return
+	var weight := sqrt(clampf(share * 2.0, 0.0, 1.0))
+	var words := Num.short(n)
+	var size := 10 + 2 * int(weight * 3.5)
+	var hit := {"p": pos, "t": words, "l": HIT_TIME, "s": size, "c": Color(1.0, 0.86, 0.45).lerp(Color(1.0, 0.98, 0.86), weight),
+		"w": ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size * 4).x * 0.25}
+	hits.append(hit)
+	if Bounce.calm:
+		hit["v"] = Vector2(0.0, -24.0)
+		hit["g"] = 0.0
+		return
+	side = -side
+	hit["v"] = Vector2(side * randf_range(45.0, 120.0), randf_range(-120.0, -55.0))
+	hit["g"] = HIT_FALL
+	for k in 5 + int(weight * 12.0):
+		if sparks.size() < 200:
+			sparks.append({"p": pos, "v": Vector2.from_angle(randf_range(-PI, 0.0)) * randf_range(50.0, 110.0 + 60.0 * weight), "g": SPARK_FALL, "l": randf_range(0.3, 0.65)})
 
 
 func _draw_keep() -> void:
@@ -159,9 +184,16 @@ func _draw_texts() -> void:
 		var f := world.keep_site.progress / world.keep_site.work_need()
 		texts.draw_rect(Rect2(at + Vector2(-34, 12), Vector2(60, 5)), Color(0.16, 0.10, 0.12))
 		texts.draw_rect(Rect2(at + Vector2(-33, 13), Vector2(58 * clampf(f, 0.0, 1.0), 3)), Color(1.0, 0.78, 0.3))
+	for p in sparks:
+		var a := clampf(p.l * 4.0, 0.0, 1.0)
+		texts.draw_line(p.p - p.v * 0.06, p.p, Color(0.93, 0.36, 0.06, a), 1.9, true)
+		texts.draw_line(p.p - p.v * 0.03, p.p, Color(1.0, 0.8, 0.3, a), 1.2, true)
+		texts.draw_circle(p.p, 1.2, Color(1.0, 0.96, 0.75, a))
 	for p in hits:
 		var a := clampf(p.l * 2.5, 0.0, 1.0)
-		Art.put_text(texts, p.p, p.t, Color(1.0, 0.86, 0.45, a), 10)
+		var young: float = clampf((HIT_TIME - p.l) / 0.16, 0.0, 1.0)
+		var grow := 1.0 if Bounce.calm else 0.5 + 0.5 * young + 0.45 * sin(young * PI)  # bursts out
+		Art.put_text(texts, p.p + Vector2(-p.w, p.s * 0.7) * 0.5 * grow, p.t, Color(p.c, a), p.s, grow)
 	for p in pops:
 		var a := clampf(p.l, 0.0, 1.0)
 		Art.put_text(texts, p.p, p.t, Color(p.c, a), 12)

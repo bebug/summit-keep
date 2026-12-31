@@ -22,7 +22,7 @@ const WORDS := {
 	"dig": ["[E]", B], "build": ["[B]", Y], "cancel": ["[X]", X], "smite": ["[L]", LB], "menu": ["[Esc]", MENU], "level": ["[U]", ""],
 	"pause": ["[Space]", VIEW], "speed1": ["[1]", PUSH], "speed2": ["[2]", PUSH], "speed4": ["[3]", PUSH], "save": ["[F5]", ""],
 	"Click": ["Click", "Press " + A], "click": ["click", "press " + A + " on"], "Clickon": ["Click", "Press " + A + " on"], "again": ["Click again", "Press " + A + " again"], "drag": ["Drag it", "Hold " + A + " and drag it"],
-	"more": ["Hold Shift", "Hold " + RB], "stop": ["Right mouse button or Esc", B], "mute": ["M switches all of it off and on during the game", CROSS + " left and right change the volume"],
+	"more": ["Hold Shift", "Hold " + RB], "stop": ["Right mouse button or Esc", B], "mute": ["M switches the sound off and on during the game", CROSS + " left and right change the volume"],
 }
 ## What the page with the controls shows: [mouse and keyboard, controller, what it does]
 const LIST := [

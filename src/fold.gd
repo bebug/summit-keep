@@ -28,6 +28,7 @@ func _init(name_: String, over: Control) -> void:
 	full = PanelContainer.new()
 	full.visible = false
 	over.add_child(full)
+	Bounce.door(full, Vector2.ZERO, 0.92)
 	for p: PanelContainer in [chip, full]:
 		p.mouse_filter = MOUSE_FILTER_STOP
 		p.gui_input.connect(_on_input)

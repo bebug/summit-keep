@@ -40,6 +40,8 @@ func setup(m: Node, theme: Theme) -> void:
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mid.theme = theme
 	add_child(mid)
+	Bounce.door(mid)
+	Bounce.door(shade, Vector2(0.5, 0.5), 1.0)
 	var panel := PanelContainer.new()
 	mid.add_child(panel)
 	var pad := MarginContainer.new()
@@ -68,6 +70,8 @@ static func picture(name: String) -> Texture2D:
 
 ## `to` is where a step back leads.
 func _open(head: String, text: String, to := Callable()) -> void:
+	if visible:
+		Bounce.come(mid, 0.97)  # only turns a page
 	pages_shown += 1
 	leave = to
 	again = Callable()
@@ -125,7 +129,7 @@ func show_start() -> void:
 	if SaveGame.newest() != "":
 		_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
 	_button("New mountain", main.new_mountain)
-	_button("Sound", show_sound.bind(show_start))
+	_button("Settings", show_settings.bind(show_start))
 	_button("Controls", show_controls.bind(show_start))
 	_button("Quit", func(): main.get_tree().quit())
 
@@ -135,18 +139,18 @@ func show_pause(text := "") -> void:
 	_button("Resume", close)
 	_button("Save game   {save}", func(): show_pause("Game saved" if main.save_game() else "Could not save the game"))
 	_load_buttons()
-	_button("Sound", show_sound.bind(show_pause))
+	_button("Settings", show_settings.bind(show_pause))
 	_button("Controls", show_controls.bind(show_pause))
 	_button("New mountain", _ask_new)
 	_button("Save and quit", main.save_and_quit)
 
 
-## Sliders for the volume, `to` is the page to return to.
-func show_sound(to: Callable) -> void:
+## Sliders for the volume, and less motion. `to` is the page to return to.
+func show_settings(to: Callable) -> void:
 	var done := func():
 		Sound.store()
 		to.call()
-	_open("Sound", "", done)
+	_open("Settings", "", done)
 	Keys.bind(note, "text", "{mute}")
 	note.visible = true
 	var grid := GridContainer.new()
@@ -173,7 +177,11 @@ func show_sound(to: Callable) -> void:
 		grid.add_child(s)
 	_button("Sound is off" if Sound.muted else "Sound is on", func():
 		Sound.set_muted(not Sound.muted)
-		show_sound(to))
+		show_settings(to))
+	var less := _button("Less motion: on" if Bounce.calm else "Less motion: off", func():
+		Bounce.set_calm(not Bounce.calm)
+		show_settings(to))
+	less.tooltip_text = "Boxes and buttons stand still, the view does not shake,\nand damage numbers only rise."
 	_button("Back", done)
 
 

@@ -269,6 +269,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 	build_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	build_row.visible = false
 	col.add_child(build_row)
+	Bounce.door(build_row, Vector2(0.5, 1.0), 0.93)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 10)
 	build_row.add_child(rows)
@@ -337,6 +338,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 	place_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	place_bar.visible = false
 	col.add_child(place_bar)
+	Bounce.door(place_bar, Vector2(0.5, 1.0))
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 14)
 	place_bar.add_child(bar)
@@ -610,7 +612,7 @@ func _type_tip(type: String) -> String:
 func _jump(y: float) -> void:
 	if glide:
 		glide.kill()
-	glide = create_tween()
+	glide = create_tween().set_ignore_time_scale()  # also while the game is paused
 	glide.tween_property(build_scroll, "scroll_vertical", int(y), 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
@@ -633,6 +635,7 @@ func _add_work_panel(col: VBoxContainer) -> void:
 	work_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	work_panel.visible = false
 	col.add_child(work_panel)
+	Bounce.door(work_panel, Vector2(0.0, 1.0))
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	work_panel.add_child(box)
@@ -799,12 +802,14 @@ func show_mode(m: String) -> void:
 		var type: String = main.build_type
 		place_label.text = Keys.say("%s\n{Clickon} its place. {more} to build several.") % ("Wood floor: " + Keys.say("{drag}").to_lower() if type == "floor" else Building.TYPES[type]["name"] + ", " + main.cost_text(main.price_of(type)))
 	for k: String in tool_btns:
+		if k == m and not tool_btns[k].button_pressed:
+			Bounce.hop(tool_btns[k])
 		tool_btns[k].set_pressed_no_signal(k == m)
 
 
 func show_speed(s: float) -> void:
 	for e in speed_btns:
-		if is_equal_approx(e[0], s):
+		if is_equal_approx(e[0], s) and not e[1].button_pressed:
 			e[1].button_pressed = true
 
 
