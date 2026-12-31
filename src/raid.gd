@@ -47,9 +47,8 @@ const THEMES := {
 	"last": {"name": "Last assault", "first": 999, "force": 1.8, "mix": {"scout": 0.25, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.2, "captain": 0.3}, "hint": "Everything the elves have. Beat it, and the mountain is yours."},
 }
 const ASSAULT_EVERY := 5
-const BOSS_FIRST := 10  ## wave of the first boss. The next one leads a great assault at least BOSS_PAUSE waves later
-const BOSS_PAUSE := 3
-const BOSS_BACK := 3  ## who gets away at the gate comes again so many waves later, and then stays
+const BOSS_FIRST := 10  ## wave of the first boss. The next ones lead the great assaults after it
+const BOSS_BACK := 3  ## who gets away at the gate comes again so many waves later, and then stays. All that follow wait as long
 const BOSS_AGAIN := 2.0  ## health of the bosses once all of them were beaten
 const BOSS_FORCE := 0.8  ## of their other elves
 const BOSSES := ["bulwark", "rider", "witch"]  ## in this order. Each drops the plans for the next better pick
@@ -427,15 +426,16 @@ func next_boss() -> String:
 	return BOSSES[bosses % BOSSES.size()]
 
 
-## The first great assault after this wave that leaves time to use what the last boss has dropped.
-static func due_after(n: int) -> int:
-	return ceili(float(n + BOSS_PAUSE) / ASSAULT_EVERY) * ASSAULT_EVERY
+## The first great assault after wave `n`. They are counted from the wave of the next boss: a boss who gets
+## away and comes back later puts off all others as well.
+func assault_after(n: int) -> int:
+	return n + 1 + posmod(boss_due - n - 1, ASSAULT_EVERY)
 
 
 func _boss_falls(e: Elf) -> void:
 	bosses += 1
 	boss_back = false
-	boss_due = due_after(wave)
+	boss_due = wave + ASSAULT_EVERY
 	if bosses <= BOSSES.size():
 		drops.append({"p": spot(e), "t": 0.0})
 	main.boss_beaten(e)
@@ -490,7 +490,7 @@ func beaten() -> int:
 func _choose_theme(n: int) -> String:
 	if last_stand == 1:
 		return "last"
-	if n % ASSAULT_EVERY == 0 or boss_of(n) != "":
+	if n == assault_after(n - 1) or boss_of(n) != "":
 		return "assault"
 	var may := THEMES.keys().filter(func(k: String):
 		return k != theme and (comes(THEMES[k]["kind"], n, main.keep_level) if THEMES[k].has("kind") else n >= THEMES[k]["first"]))

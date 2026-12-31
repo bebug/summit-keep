@@ -571,9 +571,9 @@ func _refresh_defence() -> void:
 		else:
 			var name_: String = Elf.KINDS[raid.next_boss()]["name"]
 			wave_label.tooltip_text += "\nThe %s comes with wave %d%s." % [name_, raid.boss_due, ", and has the plans for the %s" % World.PICK_NAME[raid.bosses + 1].to_lower() if raid.bosses < Raid.BOSSES.size() else ""]
-		var ahead := Raid.ASSAULT_EVERY - raid.wave % Raid.ASSAULT_EVERY
-		if ahead > 1:
-			wave_label.tooltip_text += "\nThe next great assault is wave %d." % (raid.wave + ahead)
+		var assault := raid.assault_after(raid.wave)
+		if assault > raid.wave + 1:
+			wave_label.tooltip_text += "\nThe next great assault is wave %d." % assault
 		if raid.snowing():
 			wave_label.tooltip_text += "\nSnow falls until this wave is beaten. Nobody works without a warm meal."
 		elif Raid.snows_at(raid.wave + 2):
