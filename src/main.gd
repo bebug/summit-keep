@@ -20,6 +20,8 @@ const FAR_SIGHT := 20  ## cells beyond the tunnels that can be seen to the left,
 const FUSE := 3.0
 const SHAKE := 11.0  ## pixels the picture jumps when the earth shakes
 const SHAKE_TIME := 0.9
+const STILL := 0.04  ## speed of the game in the blink after a heavy blow
+const STILL_PAUSE := 450  ## ms between two such blinks at least
 const WIN_WAIT := 3.0
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
@@ -66,6 +68,10 @@ var playing := false  ## false while the start menu is open
 var autosave_t := 0.0
 var pan_dist := 0.0
 var shake := 0.0  ## 1 right after a quake
+var still_to := 0  ## ms, end of the blink in which the game almost stands. 0 if it runs
+var still_next := 0
+var last_tick := 0
+var loot_view: LootView
 var relieve_t := 0.0
 var win_t := 0.0  ## until the menu tells that the mountain is won
 var won := false
@@ -175,6 +181,9 @@ func _ready() -> void:
 	overlay.world = world
 	add_child(overlay)
 
+	loot_view = LootView.new()
+	add_child(loot_view)
+	loot_view.setup(self)
 	dust = Particles.new(self)
 	add_child(dust)
 	snow = SnowView.new()
@@ -386,6 +395,7 @@ func set_speed(s: float) -> void:
 	if s > 0.0:
 		last_speed = s
 	Engine.time_scale = s
+	still_to = 0
 	if hud:
 		hud.show_speed(s)
 
@@ -893,6 +903,10 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 			sound.ui("level")
 			return
 		keep_level += 1
+		for x: float in [-2.6, 2.6]:
+			dust.dust(raid._keep_foot() + Vector2(x, 0), 1.6, signf(x))
+		overlay.add_sparks((raid._keep_foot() - Vector2(0, 3)) * World.CELL, 40)
+		impact(raid._keep_foot(), 0.45, 0)
 		raid.keep_hp += Raid.KEEP_HP_STAGE
 		overlay.add_pop(pos, Building.KEEP[keep_level - 1]["name"] + " finished", Color(1.0, 0.9, 0.6), 4.0)
 		hud.flash("%s finished\n%s" % [Building.KEEP[keep_level - 1]["name"], Building.KEEP[keep_level - 1]["draws"]], 8.0)
@@ -909,6 +923,8 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		var up := b.target
 		up.level += 1
 		up.ordered -= 1
+		up.shone = Time.get_ticks_msec()
+		overlay.add_sparks(Vector2(up.rect.get_center()) * World.CELL, 14)
 		up.works = null
 		if up.ordered > 0:
 			up.start_works()
@@ -917,6 +933,7 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		return
 	if not b.built:
 		b.built = true
+		_land(b)
 		if b.type == "trapdoor":
 			b.ammo = 1
 		if b.needs_worker() and dwarves.filter(func(d: Dwarf): return d.home == null).size() > KEEP_FREE:
@@ -1023,7 +1040,9 @@ func wave_over(gold: int) -> void:
 	if mode == "smite":
 		set_mode("dig")
 	if gold > 0:
+		var had: int = res["gold"]
 		add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
+		loot_view.pay(res["gold"] - had)
 	var text := "Wave %d is over, loot: %s gold\nNext: %s" % [raid.wave, Num.short(gold), Raid.wave_name(raid.next_theme, raid.next_wave)]
 	if raid.snowing():
 		text += "\nSnow is falling! Nobody works without a warm meal\nuntil wave %d is beaten. Cooks do not mind the cold." % (raid.wave + 1)
@@ -1158,6 +1177,26 @@ func _relieve_crews() -> void:
 			b.worker = d
 			d.set_home(b)
 			overlay.add_pop(Vector2(b.rect.position) * World.CELL + Vector2(-20, -14), d.dname + " takes over", Color(1.0, 0.9, 0.6), 3.0)
+
+
+## A heavy blow, in cells: the picture jumps, and the game holds its breath for a blink.
+func impact(p: Vector2, force: float, ms: int) -> void:
+	if not view_rect().grow(3.0 * World.CELL).has_point(p * World.CELL):
+		return
+	shake = maxf(shake, force)
+	var now := Time.get_ticks_msec()
+	if ms == 0 or Bounce.calm or speed == 0.0 or now < still_next or DisplayServer.get_name() == "headless":
+		return
+	still_to = now + ms
+	still_next = still_to + STILL_PAUSE
+	Engine.time_scale = STILL
+
+
+## Dust along the foot of a building that has just been finished.
+func _land(b: Building) -> void:
+	b.landed = Time.get_ticks_msec()
+	for x in [b.rect.position.x + 0.3, b.rect.end.x - 0.3]:
+		dust.dust(Vector2(x, b.rect.end.y), 0.6, -1.0 if x < b.rect.get_center().x else 1.0, 0.12)
 
 
 func _run_quake(dt: float, rdt: float) -> void:
@@ -1693,6 +1732,13 @@ func _process(dt: float) -> void:
 	frame += 1
 	clock += dt
 	var rdt := dt / maxf(Engine.time_scale, 0.0001) if Engine.time_scale > 0.0 else 1.0 / 60.0
+	var now := Time.get_ticks_msec()
+	if still_to > 0:  # the speed may have changed within this frame
+		rdt = minf((now - last_tick) / 1000.0, 0.1)
+	last_tick = now
+	if still_to > 0 and now >= still_to:
+		still_to = 0
+		Engine.time_scale = speed
 	var pan := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		pan.x -= 1

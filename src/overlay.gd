@@ -77,9 +77,15 @@ func add_damage(pos: Vector2, n: float, share := 0.0) -> void:
 	side = -side
 	hit["v"] = Vector2(side * randf_range(45.0, 120.0), randf_range(-120.0, -55.0))
 	hit["g"] = HIT_FALL
-	for k in 5 + int(weight * 12.0):
+	add_sparks(pos, 5 + int(weight * 12.0), 110.0 + 60.0 * weight)
+
+
+func add_sparks(pos: Vector2, n: int, fast := 130.0) -> void:
+	if Bounce.calm:
+		return
+	for k in n:
 		if sparks.size() < 200:
-			sparks.append({"p": pos, "v": Vector2.from_angle(randf_range(-PI, 0.0)) * randf_range(50.0, 110.0 + 60.0 * weight), "g": SPARK_FALL, "l": randf_range(0.3, 0.65)})
+			sparks.append({"p": pos, "v": Vector2.from_angle(randf_range(-PI, 0.0)) * randf_range(50.0, fast), "g": SPARK_FALL, "l": randf_range(0.3, 0.65)})
 
 
 func _draw_keep() -> void:

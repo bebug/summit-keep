@@ -181,7 +181,7 @@ func show_settings(to: Callable) -> void:
 	var less := _button("Less motion: on" if Bounce.calm else "Less motion: off", func():
 		Bounce.set_calm(not Bounce.calm)
 		show_settings(to))
-	less.tooltip_text = "Boxes and buttons stand still, the view does not shake,\nand damage numbers only rise."
+	less.tooltip_text = "Boxes and buttons stand still, the view does not shake, no gold flies,\nand damage numbers only rise."
 	_button("Back", done)
 
 

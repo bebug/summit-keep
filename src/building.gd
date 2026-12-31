@@ -154,6 +154,8 @@ var dealt_wave := 0.0  ## and in this wave
 var beam_at: Elf  ## crystal beam: who it burns right now
 var builder: Dwarf  ## who is putting it up right now
 var worker: Dwarf  ## who is assigned to run it
+var landed := -10000  ## ms on the clock on the wall when it was finished, for the picture
+var shone := -10000  ## and when it rose by a level
 
 
 func _init(t: String, r: Rect2i) -> void:

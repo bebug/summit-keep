@@ -51,6 +51,8 @@ var smite_btn: PriceButton
 var place_back: Button
 var flash_text := ""
 var res_labels := {}
+var shown := {}  ## numbers of the goods as they are written. They run after the true ones
+var last := Time.get_ticks_msec()
 var info: Label
 const INFO_SIZE := Vector2(540, 104)  ## room for four lines
 var status: Label
@@ -813,12 +815,59 @@ func show_speed(s: float) -> void:
 			e[1].button_pressed = true
 
 
+## Gold that still flies here does not count yet.
+func _true_number(k: String) -> int:
+	return maxi(main.res[k] - (main.loot_view.held if k == "gold" else 0), 0)
+
+
+func _write(k: String) -> void:
+	res_labels[k].text = "%s %s" % [RES_LABEL[k], Num.short(roundf(shown[k]))]
+	chip_labels[k].text = Num.short(roundf(shown[k]))
+
+
+## The numbers of the goods count up and down instead of jumping, by the clock on the wall.
+func _process(_dt: float) -> void:
+	var now := Time.get_ticks_msec()
+	var dt := minf((now - last) / 1000.0, 0.1)
+	last = now
+	for k: String in shown:
+		var to := float(_true_number(k))
+		if shown[k] == to:
+			continue
+		shown[k] = to if Bounce.calm else move_toward(shown[k], to, maxf(absf(to - shown[k]) * (1.0 - exp(-9.0 * dt)), 12.0 * dt))
+		_write(k)
+
+
+## Picture of the gold among the goods, on the screen. INF if it cannot be seen.
+func gold_place() -> Vector2:
+	var pair := _gold_pair()
+	return pair.get_child(0).get_global_rect().get_center() if pair.is_visible_in_tree() else Vector2.INF
+
+
+func _gold_pair() -> Control:
+	return (res_labels if goods_box.full.visible else chip_labels)["gold"].get_parent()
+
+
+func gold_came() -> void:
+	Bounce.nudge(_gold_pair())
+
+
+## Where the gold for the horn sets out.
+func horn_spots() -> PackedVector2Array:
+	var from: Control = horn_btn if horn_btn.is_visible_in_tree() else wave_box.chip
+	var out := PackedVector2Array()
+	for k in 6:
+		out.append(from.get_global_rect().get_center())
+	return out
+
+
 ## `warn` puts a red mark on the chip of the dwarves.
 func refresh(res: Dictionary, st: String, inf: String, warn := false) -> void:
 	alert.visible = warn
 	for k in res_labels:
-		res_labels[k].text = "%s %s" % [RES_LABEL[k], Num.short(res[k])]
-		chip_labels[k].text = Num.short(res[k])
+		if not shown.has(k):
+			shown[k] = float(_true_number(k))
+			_write(k)
 		for l: Label in [res_labels[k], chip_labels[k]]:
 			l.add_theme_color_override("font_color", FULL if res[k] >= main.cap() else INK)
 			l.get_parent().visible = main.goods_met.has(k)

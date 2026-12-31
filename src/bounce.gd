@@ -105,6 +105,15 @@ static func _paint(c: CanvasItem, on: bool) -> void:
 			_paint(k, on and k.visible)
 
 
+## A short jump on the spot, for something that has just changed.
+static func nudge(c: Control, high := 1.25) -> void:
+	c.offset_transform_enabled = true
+	var t := _fresh(c)
+	if t:
+		c.offset_transform_scale = Vector2.ONE * high
+		t.tween_property(c, "offset_transform_scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 # --- buttons
 
 ## Every button that enters the tree comes through here.

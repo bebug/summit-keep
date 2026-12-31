@@ -387,6 +387,7 @@ static func smite_factor(ring: float) -> float:
 func smite(e: Elf, factor := 1.0) -> void:
 	main._pay({"gold": smite_price()})
 	smites += 1
+	main.impact(spot(e), 0.35 + 0.3 * (factor - 1.0), 60 + int(60.0 * (factor - 1.0)))
 	_lightning(e, SMITE_DAMAGE, SMITE_REACH, factor)
 
 
@@ -545,7 +546,9 @@ func sound_horn() -> void:
 		return
 	var gold := horn_gold()
 	if gold > 0:
+		var had: int = main.res["gold"]
 		main.add_gain({"gold": gold}, Vector2(world.depot()) * World.CELL)
+		main.loot_view.send(main.hud.horn_spots(), main.res["gold"] - had)
 	main.sound.ui("horn")
 	start_wave()
 
@@ -688,6 +691,7 @@ func _run_wave(dt: float) -> void:
 			main.dust.dust(spot(e), 1.6 if BOSSES.has(e.kind) else 1.0)
 			if BOSSES.has(e.kind):
 				if e.hp <= 0.0:
+					main.impact(spot(e), 0.7, 170)
 					_boss_falls(e)
 				else:
 					_boss_leaves(e)
@@ -695,10 +699,12 @@ func _run_wave(dt: float) -> void:
 				booms.append({"p": spot(e) - Vector2(0, 1.0), "t": 0.0})
 				main.storm.strike((spot(e) - Vector2(0, 1.4)) * World.CELL)
 				main.sound.at_cell("thunder", spot(e), 1.3)
+				main.impact(spot(e), 1.0, 220)
 				main.king_beaten()
 			if e.hp <= 0.0:
 				main.sound.at_cell("puff", at(e.s))
 				loot += roundi(Elf.KINDS[e.kind]["loot"] * e.strength)
+				main.loot_view.drop(spot(e), e.s, 10 if Elf.KINDS[e.kind].has("boss") else clampi(1 + Elf.KINDS[e.kind]["loot"] / 5, 1, 4))
 				_tell_damage(e, 9.0)
 		else:
 			left.append(e)
@@ -1177,6 +1183,7 @@ func _blow_up(b: Building) -> void:
 	var c := at(b.exit_s)
 	booms.append({"p": c, "t": 0.0})
 	main.sound.at_cell("boom", c)
+	main.impact(c, 0.35, 45)
 	main.spawn_chips(c * World.CELL + Vector2(0, -8), World.MANTLE, 14)
 	for e in elves:
 		var way := at(e.s).distance_to(c)

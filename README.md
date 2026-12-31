@@ -144,7 +144,8 @@ Each mission caps the tech level.
 - **Off duty.** Dwarves without a task stroll to houses, farms and storages and have a drink. They take new orders at once.
 - **One pick per dwarf.** The plans for each kind come from a boss, see M3a. Every order at the forge makes one pick (iron: 2 iron, 2 stone; steel: 2 steel, 1 coal; crystal: 2 steel, 2 crystal). Diggers fetch theirs first. Each tier makes its owner 25 % faster at digging and mining, and only they can dig the harder rock. Pick and helmet show the tier.
 - **Professions.** Every profession has its own hat, tool and clothes (`Dwarf.JOBS`).
-- **Springs.** Boxes spring open and shrink away, buttons grow under the pointer, give way when pressed and hop when chosen (`src/bounce.gd`). `Bounce.door(box)` is all a new box needs; buttons get it by themselves. Only the picture moves (`offset_transform`), so places, clicks and the controller are not affected, and a closing box takes no more clicks. Settings has "Less motion", which stops all this and the shaking of the view.
+- **Springs.** Boxes spring open and shrink away, buttons grow under the pointer, give way when pressed and hop when chosen (`src/bounce.gd`). `Bounce.door(box)` is all a new box needs; buttons get it by themselves. Only the picture moves (`offset_transform`), so places, clicks and the controller are not affected, and a closing box takes no more clicks. Settings has "Less motion", which stops all this, the shaking of the view and the flying gold.
+- **Weight.** Lightning called by the player, blast chambers and falling bosses shake the view and all but stop the game for 0.05 to 0.2 seconds (`main.impact`; only if they are in view, and never in headless runs). Finished buildings settle on the floor in a puff of dust, a new level makes them shine. Beaten elves drop nuggets that lie on the path until the wave is paid, then they fly to the gold among the goods, whose numbers count up (`src/loot_view.gd`).
 - **Build tree.** The build menu scrolls and has three parts: living, production, traps. Production shows who supplies whom; the mouse on a building frames everything that belongs to it, traps too. The number at a line says how many suppliers keep one consumer busy, usually two. It turns green or red once the consumer stands, depending on whether the running workplaces make enough.
 - **Where is it already?** With a building in hand, all other kinds turn grey, and those of the same kind keep their colours and get a golden frame.
 - **New chains**, 3x2 cells each:
@@ -305,6 +306,7 @@ src/firs.gd            Where the fir trees stand
 src/fittings.gd        Ladders, planks, wooden floors and lamps
 src/overlay.gd         Keep, selection, particles, popups
 src/hud.gd             Painted UI: resources, tools, panels
+src/loot_view.gd       Gold on the path, and its flight to the store
 src/bounce.gd          Springs of boxes and buttons, and "Less motion"
 src/fold.gd            Chip that opens into a box under the mouse
 src/build_tree.gd      Build menu: buildings as a tree of suppliers and consumers

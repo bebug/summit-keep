@@ -2,6 +2,8 @@ extends Node2D
 ## Draws the buildings, or the placement preview when `ghost` is set.
 
 const INK := Color(0.16, 0.10, 0.12)
+const LAND := 420.0  ## ms a finished building takes to settle
+const SHINE := 550.0  ## ms it shines after a new level
 const TRAP_SIZE := 0.8  ## of the traps, leaves some air around them
 ## Tint of the stone frames, by the rock they are cut into.
 const ROCK := [Color.WHITE, Color(0.80, 0.84, 0.80), Color(0.86, 0.62, 0.42), Color(1.0, 0.88, 0.64), Color(0.88, 0.70, 0.72), Color(0.56, 0.68, 0.84), Color(0.68, 0.52, 0.82)]
@@ -213,17 +215,34 @@ func _aim(type: String, r: Rect2i) -> void:
 func _building(type: String, r: Rect2i, built: bool, b: Building) -> void:
 	var o := Vector2(r.position.x + r.size.x * 0.5, r.end.y) * World.CELL
 	_footing(r)
-	draw_set_transform(o)
+	var fresh := 1.0
+	var shine := 0.0
+	if b and built and not Bounce.calm:
+		var now := Time.get_ticks_msec()
+		fresh = clampf((now - b.landed) / LAND, 0.0, 1.0)
+		shine = 1.0 - clampf((now - b.shone) / SHINE, 0.0, 1.0)
+	draw_set_transform(o, 0.0, _settle(fresh) * (1.0 + 0.09 * sin(shine * PI) * shine))
+	var tint := Color(1.0 + shine, 1.0 + shine * 0.9, 1.0 + shine * 0.6)
 	var under := world.get_c(r.position.x + r.size.x / 2, r.end.y)
 	var rock: Color = ROCK[under] if world.is_solid(under) else ROCK[World.LIME]
 	if built:
-		Art.put(self, type, Vector2.ZERO, Color.WHITE, TRAP_SIZE if Building.DEFENCE.has(type) else 1.0)
+		Art.put(self, type, Vector2.ZERO, tint, TRAP_SIZE if Building.DEFENCE.has(type) else 1.0)
 		if FRAME[type] != "":
-			Art.put(self, FRAME[type], Vector2.ZERO, rock)
+			Art.put(self, FRAME[type], Vector2.ZERO, rock * tint)
 		_life(type, b)
+		if shine > 0.0:
+			Art.put_glow(self, Vector2(0, -r.size.y * World.CELL * 0.5), r.size.x * World.CELL * 0.9, Color(1.0, 0.86, 0.45, 0.6 * shine))
 	else:
 		_site(r, b.progress / b.work_need(), rock)
 	draw_set_transform(Vector2.ZERO)
+
+
+## A new building comes down tall, is squeezed on the floor, and springs back.
+static func _settle(u: float) -> Vector2:
+	if u >= 1.0:
+		return Vector2.ONE
+	var tall := lerpf(1.22, 0.84, u / 0.35) if u < 0.35 else 1.0 - 0.16 * cos((u - 0.35) / 0.65 * PI * 1.5) * (1.0 - (u - 0.35) / 0.65)
+	return Vector2(2.0 - tall, tall).lerp(Vector2(1.0, tall), 0.4)
 
 
 ## Stones under the floor line, and a pier of blocks where the rock ends beside the building.
