@@ -150,6 +150,7 @@ const HEAL_REACH := 4.0
 const HEAL := 3.0  ## per second and druid
 const LEAP := 0.7
 ## Damage that goes through armour.
+const CRY := {"bulwark": "cry_bulwark", "rider": "cry_rider", "witch": "laugh_witch"}  ## voices of the bosses
 const PIERCING := ["storm", "fire", "blast", "beam", "fall", "steam"]
 
 var world: World
@@ -660,6 +661,8 @@ func _run_wave(dt: float) -> void:
 		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0), 1.0 if BOSSES.has(kind) or kind == "king" else hardiness(wave))
 		elf.s = start_s()
 		elves.append(elf)
+		if CRY.has(kind):
+			main.sound.ui(CRY[kind])
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
@@ -689,6 +692,8 @@ func _run_wave(dt: float) -> void:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
 			if stays(e) and e.siege == 0.0 and e.kind != "king":
 				main.boss_stays(e)
+			if e.siege == 0.0 and CRY.has(e.kind):
+				main.sound.at_cell(CRY[e.kind], spot(e))
 			e.siege = 0.1 if stays(e) else e.siege + dt
 			main.sound.at_cell("siege", at(e.s))
 	var left: Array[Elf] = []
@@ -711,6 +716,7 @@ func _run_wave(dt: float) -> void:
 				main.king_beaten()
 			if e.hp <= 0.0:
 				main.sound.at_cell("puff", at(e.s))
+				main.sound.at_cell("boss_dies" if Elf.KINDS[e.kind].has("boss") else "elf_dies", spot(e))
 				loot += roundi(Elf.KINDS[e.kind]["loot"] * e.strength)
 				main.loot_view.drop(spot(e), e.s, 10 if Elf.KINDS[e.kind].has("boss") else clampi(1 + Elf.KINDS[e.kind]["loot"] / 5, 1, 4))
 				_tell_damage(e, 9.0)
@@ -777,6 +783,7 @@ func _fly(e: Elf, dt: float) -> void:
 		if e.s > length * DIVE_FROM:
 			e.dive = 0.001
 			main.sound.at_cell("leap", at(e.s))
+			main.sound.at_cell("cry_rider", spot(e))
 			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-40, -70), "It swoops at the keep!", Color(1.0, 0.55, 0.45), 2.0)
 	elif not e.resting and e.turn_t <= 0.0 and e.s < length - GUARD_REACH and not on_wall(e.s) and absf(at(e.s + 0.7).y - at(e.s - 0.7).y) < 1.0 and _under_sky(e.s):
 		e.resting = true
@@ -821,6 +828,7 @@ func _grow_roots(e: Elf, dt: float) -> void:
 		e.cast = ROOT_CAST
 		e.turn_t = ROOT_EVERY
 		main.sound.at_cell("hatch", at(best.exit_s))
+		main.sound.at_cell("laugh_witch", spot(e))
 		main.overlay.add_pop(best.exit * World.CELL + Vector2(-24, -24), "Overgrown!", Color(0.92, 0.6, 1.0), 2.5)
 
 
@@ -1318,7 +1326,7 @@ func shielded(e: Elf, from := INF) -> bool:
 
 ## Traps keep count of the health they take. `by` is null for the humans of the keep. False if a shield stops it.
 func _burn(e: Elf, n: float, how: String, by: Building = null) -> bool:
-	if shielded(e, by.exit_s if by else INF):
+	if proof(e) or how != "fire" and shielded(e, by.exit_s if by else INF):  # burning pitch creeps under a shield
 		if not proof(e) and e.tell_t <= 0.0:
 			e.tell_t = 1.2
 			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-14, -64), "Blocked", Color(0.75, 0.92, 1.0))

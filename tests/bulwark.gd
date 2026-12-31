@@ -15,7 +15,8 @@ func _process(_d):
 	var ahead = trap("blast", flat + 1.0); var behind = trap("blast", flat - 1.0)
 	r._hit(e, 50.0, "blast", ahead); ck("front: nothing", e.hp == full and ahead.dealt == 0.0)
 	r._hit(e, 50.0, "", behind); ck("back: hit", e.hp == full - 50.0 and behind.dealt == 50.0)
-	r._hit(e, 50.0, "storm"); r._burn(e, 5.0, "fire", trap("spout", flat + 3.0)); r._hit(e, 9.0); ck("sky, fire and keep: nothing", e.hp == full - 50.0)
+	r._hit(e, 50.0, "storm"); r._hit(e, 9.0); ck("sky and keep: nothing", e.hp == full - 50.0)
+	var tar = trap("spout", flat + 3.0); r._burn(e, 5.0, "fire", tar); ck("burning pitch creeps under the shield", e.hp == full - 55.0 and tar.dealt == 5.0); e.hp = full - 50.0
 	ck("lightning refused: " + r.smite_error(e), r.smite_error(e) != "")
 	e.pit = 2.0; r._hit(e, 40.0, "fall", ahead); ck("trapdoor", e.hp == full - 90.0); e.pit = 0.0
 	e.s = wall; e.hp = full; r._hit(e, 30.0, "", trap("thrower", wall + 5.0)); r._hit(e, 30.0, "storm"); ck("climbing: hit from everywhere", e.hp == full - 60.0)

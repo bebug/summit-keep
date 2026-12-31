@@ -381,6 +381,112 @@ def _(r):
     return put(out, 0.23, bell(r, 1319, 0.6), 0.12)
 
 
+# --- voices of the elves
+
+def throat(r, f, shape, rasp=0.0, breath=0.1):
+    """A voice that follows a curve of pitch. `shape` holds the vowel over time: rows of three formants.
+    `rasp` roughens it, `breath` is the air in it."""
+    n = len(f)
+    t = n / SR
+    x = np.arange(n) / SR
+    rough = band(r.standard_normal(n), 20, 90)
+    rough /= np.std(rough) + 1e-9
+    ph = np.cumsum(f * (1 + 0.006 * np.sin(2 * np.pi * 5.3 * x + r.uniform(0, 6)) + 0.03 * rasp * rough)) / SR
+    source = (2 * (ph % 1) - 1) * (1 + 0.45 * rasp * rough) + breath * r.standard_normal(n)
+    out = np.zeros(n)
+    rows = len(shape)
+    for k, vowel in enumerate(shape):  # from one vowel into the next
+        mix = np.clip(1 - np.abs(x / t * max(rows - 1, 1) - k), 0, 1) if rows > 1 else 1.0
+        for mid, gain in zip(vowel, (1.0, 0.7, 0.35)):
+            out += band(source, mid * 0.86, mid * 1.16, 2) * gain * mix
+    return out + band(source, f.min() * 0.7, f.max() * 1.4) * 0.3
+
+
+def glide(t, *points):
+    """Curve through (time from 0 to 1, value)."""
+    a, b = zip(*points)
+    return np.interp(np.linspace(0, 1, int(t * SR)), a, b)
+
+
+def higher(vowel, by):
+    return [m * by for m in vowel]
+
+
+@recipe("elf_dies", 6, loud=-23)
+def _(r):
+    """A short cry that sinks and fades. Elves have light voices."""
+    t = r.uniform(0.32, 0.5)
+    f = r.uniform(250, 400)
+    vowels = [[AH, OH], [EH, AH], [OH, [350, 750, 2300]]][int(r.integers(3))]
+    cry = throat(r, glide(t, (0, f * 0.95), (0.12, f * 1.18), (0.45, f * 0.95), (1, f * 0.58)), [higher(v, 1.15) for v in vowels], 0.25, 0.22)
+    return np.append(cry * swell(t, 0.025, t * 0.8), empty(0.05))
+
+
+@recipe("boss_dies", 2, loud=-17)
+def _(r):
+    """A long groan that sinks, then the heavy fall."""
+    t = 1.25
+    f = r.uniform(125, 150)
+    out = empty(2.0)
+    put(out, 0, drive(throat(r, glide(t, (0, f), (0.1, f * 1.35), (0.4, f * 1.05), (1, f * 0.5)), [AH, AH, OH, [350, 700, 2200]], 0.6, 0.2) * swell(t, 0.03, 0.95), 1.6))
+    put(out, 1.12, thump(0.6, 95, 42, 0.16), 0.55)
+    put(out, 1.13, crumbs(r, 0.6, 14, 400, 1800), 0.2)
+    return out
+
+
+@recipe("cry_bulwark", 2, loud=-15)
+def _(r):
+    """"Haaa-ruh!" from a big chest, then the fist on the shield."""
+    out = empty(2.1)
+    f = r.uniform(98, 108)
+    for k in range(3):  # one chest, but wide
+        g = f * [1.0, 1.006, 0.5][k]
+        a = throat(r, glide(0.78, (0, g * 0.8), (0.15, g * 1.3), (0.8, g * 1.42), (1, g * 1.3)), [AH, AH, EH], 0.5, 0.25) * swell(0.78, 0.05, 0.12)
+        b = throat(r, glide(0.42, (0, g * 1.5), (0.3, g * 1.4), (1, g * 0.85)), [AH, OH], 0.6, 0.2) * swell(0.42, 0.02, 0.3)
+        put(out, 0, a, [1.0, 0.8, 0.45][k])
+        put(out, 0.8, b, [1.2, 0.95, 0.5][k])
+    out = drive(out / (np.abs(out).max() + 1e-9), 2.2)
+    for at in (1.2, 1.42):
+        put(out, at, ring(r, 0.6, scaled(IRON, 0.36, 0.9), 0.03), 0.4)
+        put(out, at, thump(0.3, 150, 62, 0.07), 0.6)
+    return out
+
+
+@recipe("cry_rider", 2, loud=-22)
+def _(r):
+    """The scream of the eagle: high, hoarse, and falling."""
+    out = empty(1.75)
+    for at, t, top, g in [(0, 0.24, 2350, 0.6), (0.3, 1.2, 2750, 1.0)]:
+        top *= r.uniform(0.96, 1.04)
+        x = secs(t)
+        flutter = band(r.standard_normal(len(x)), 25, 110)
+        flutter /= np.std(flutter) + 1e-9
+        f = glide(t, (0, top * 0.72), (0.09, top), (0.4, top * 0.93), (1, top * 0.62)) * (1 + 0.012 * flutter)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        tone = np.sin(ph) + 0.5 * np.sin(2 * ph + 0.4) + 0.22 * np.sin(3 * ph) + 0.35 * np.sin(0.5 * ph)
+        air = moving(r, t, lambda now, q, f=f, t=t: bump(q, f[min(int(now * SR), len(f) - 1)], 0.16))[:len(x)]
+        put(out, at, (tone * (1 + 0.3 * flutter) * 0.4 + air / (np.std(air) + 1e-9) * 0.16) * swell(t, 0.03, t * 0.6), g)
+    return out + 0.16 * np.append(empty(0.17), out)[:len(out)]  # thrown back by the rock
+
+
+@recipe("laugh_witch", 3, loud=-18)
+def _(r):
+    """"Hee-hee-hee-heh": each one shorter than a breath, sinking to the end."""
+    count = int(r.integers(5, 7))
+    out = empty(0.17 * count + 0.75)
+    f = r.uniform(390, 440)
+    at = 0.0
+    for k in range(count):
+        last = k == count - 1
+        n = 0.34 if last else 0.125
+        g = f * (1.12 if k == 1 else 1.0) * 0.93 ** k
+        put(out, at, hiss(r, 0.05, 1200, 4500) * swell(0.05, 0.015, 0.035), 0.35)  # the h
+        ha = throat(r, glide(n, (0, g * 1.12), (0.3, g * 1.2), (1, g * (0.6 if last else 0.86))), [higher(EH, 1.12), higher(AH, 1.1) if last else higher(EH, 1.05)], 0.55, 0.2)
+        put(out, at + 0.03, ha * swell(n, 0.018, n * 0.7), 1.0 - 0.07 * k)
+        at += 0.158 + 0.012 * k + r.uniform(-0.01, 0.01)
+    return out + 0.2 * np.append(empty(0.11), out)[:len(out)]
+
+
 # --- news
 
 @recipe("done", 1, loud=-19)

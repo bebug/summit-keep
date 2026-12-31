@@ -13,11 +13,12 @@ const GAP := 70  ## ms before the same effect may sound again
 const FADE_WAY := 0.6  ## effects fade out within this part of the screen beyond its edge
 const FAR_LEVEL := 0.35  ## what is left of FAR effects wherever the camera is
 ## Must never be missed, so these are heard from everywhere.
-const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "hello", "bonk", "thunder", "hammer"]
+const FAR := ["boom", "siege", "flood", "gas", "chest", "vein", "hatch", "hello", "bonk", "thunder", "hammer", "boss_dies", "cry_bulwark", "cry_rider", "laugh_witch"]
 ## Longer or shorter breaks for effects that many cause at once. They keep a busy colony from rattling.
 const GAPS := {"pick_soil": 90, "pick_stone": 90, "pick_hard": 100, "crumble": 110, "hammer_wood": 100, "anvil": 260, "chisel": 200,
 	"saw": 330, "stir": 420, "grind": 430, "ratchet": 300, "drop": 160, "munch": 500, "cheers": 900, "hit": 60, "siege": 520,
-	"clash": 220, "arrow": 80, "puff": 90, "leap": 150, "boom": 200, "deny": 250, "mark": 60, "done": 300, "level": 300, "quench": 6000}
+	"clash": 220, "arrow": 80, "puff": 90, "leap": 150, "boom": 200, "deny": 250, "mark": 60, "done": 300, "level": 300, "quench": 6000,
+	"elf_dies": 170, "cry_bulwark": 4000, "cry_rider": 4000, "laugh_witch": 8000}
 ## Louder or softer than the file, in dB.
 const TRIM := {"rocks": -9.0, "roll": -9.0, "quench": -7.0, "anvil": -4.0, "chisel": -4.0, "ratchet": -3.0, "drop": -3.0, "munch": -3.0, "pick_hard": -2.0, "arrow": -2.0}
 ## What is heard at a workplace whenever the tool comes down.
