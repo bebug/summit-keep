@@ -38,7 +38,7 @@ func _process(_d):
 	while r.on_wall(flat) or not r._under_sky(flat) or absf(r.at(flat + 1.7).y - r.at(flat - 1.7).y) > 1.0: flat += 0.25
 	var e = Elf.new("rider"); e.s = flat; r.elves.append(e); var full = e.hp; r._fly(e, 0.01)
 	ck("in the air", e.aloft() and r.spot(e).y < r.at(flat).y - 2.0)
-	ck("traps on the path wait", not r._elf_below(trap("roller", flat + 5.0), 9.0) and not r._elf_below(trap("spout", flat + 3.0), 6.0, true))
+	ck("traps on the path wait", not r._elf_below(trap("roller", flat + 5.0), 9.0) and not r._elf_below(trap("spout", flat + 3.0), 6.0))
 	r._run_trapdoor(trap("trapdoor", flat)); r.pools.append({"from": flat + 3, "to": flat - 3, "t": 5.0, "fire": true, "by": null}); r._run_pitch(0.5); r._blow_up(trap("blast", flat)); var st = trap("steam", flat); r._run_steam(st, 0.1); st.reload = 10.5; r._run_steam(st, 0.1)
 	r.rocks.append({"s": flat + 1.0, "from": flat + 3.0, "v": 9.0, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true, "power": 1.0, "by": null}); for k in 9: r._move_rocks(0.05)
 	ck("nothing from the path hits", e.hp == full and e.pit == 0.0); r.pools.clear(); r.rocks.clear()

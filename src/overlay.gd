@@ -92,7 +92,7 @@ func add_damage(pos: Vector2, n: float, share := 0.0, crit := false) -> void:
 	var size := 10 + 2 * int(weight * 3.5) + (4 if crit else 0)
 	var hit := {"p": pos, "t": words, "l": HIT_TIME, "s": size, "c": Color(1.0, 0.42, 0.16) if crit else Color(1.0, 0.86, 0.45).lerp(Color(1.0, 0.98, 0.86), weight),
 		"w": ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size * 4).x * 0.25}
-	hits.append(hit)
+	hits.append(hit)  # no sparks: those tell of a shield
 	if Bounce.calm:
 		hit["v"] = Vector2(0.0, -24.0)
 		hit["g"] = 0.0
@@ -100,7 +100,6 @@ func add_damage(pos: Vector2, n: float, share := 0.0, crit := false) -> void:
 	side = -side
 	hit["v"] = Vector2(side * randf_range(45.0, 120.0), randf_range(-120.0, -55.0))
 	hit["g"] = HIT_FALL
-	add_sparks(pos, (16 if crit else 5) + int(weight * 12.0), 110.0 + 60.0 * weight)
 
 
 func add_sparks(pos: Vector2, n: int, fast := 130.0) -> void:

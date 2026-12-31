@@ -50,7 +50,7 @@ func play():
 	m.hud.visible = false; var r = m.raid; r.elves.clear(); r.queue = []; var p = r.at(r.length - 9.0) * 16.0
 	m.cam.zoom = Vector2.ONE * 4.0; m.cam.position = p; var o = m.overlay; o.hits.clear(); o.sparks.clear()
 	for k in 5: m.show_damage(p + Vector2(0, -26), [12, 7, 85, 9, 340][k], [0.05, 0.02, 0.3, 0.03, 0.7][k]); m.cam.position = p; await secs(0.1)
-	m.cam.position = p; print("  cam ", m.cam.position, " p ", p, " n ", o.hits.map(func(h): return h.p)); await shot("sp_num.png"); ck("both ways, sizes %s" % [o.hits.map(func(h): return h.s)], o.hits.any(func(h): return h.v.x < 0) and o.hits.any(func(h): return h.v.x > 0) and o.hits[4].s > o.hits[1].s and o.sparks.size() > 10)
+	m.cam.position = p; print("  cam ", m.cam.position, " p ", p, " n ", o.hits.map(func(h): return h.p)); await shot("sp_num.png"); ck("both ways, sizes %s" % [o.hits.map(func(h): return h.s)], o.hits.any(func(h): return h.v.x < 0) and o.hits.any(func(h): return h.v.x > 0) and o.hits[4].s > o.hits[1].s and o.sparks.is_empty())
 	await secs(1.1); ck("all gone", o.hits.is_empty() and o.sparks.is_empty())
 	# less motion
 	Bounce.calm = true; m.hud.visible = true; m.menu.show_settings(m.menu.show_pause); await fr(1); ck("less motion: stands at once", m.menu.mid.offset_transform_scale == Vector2.ONE and m.menu.mid.modulate.a == 1.0); await fr(3); await shot("sp_set.png")

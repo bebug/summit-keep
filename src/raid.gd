@@ -601,11 +601,11 @@ func _process(dt: float) -> void:
 			_run_trapdoor(b)
 		elif b.type == "spout" and manned(b):
 			_load(b, dt)
-			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, PITCH_WAIT, true):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and _elf_below(b, PITCH_WAIT):
 				_pour(b)
 		elif b.type == "blast" and manned(b):
 			_load(b, dt)
-			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT and not shielded(e, b.exit_s)):
+			if b.reload <= 0.0 and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < BLAST_WAIT and not proof(e)):
 				_blow_up(b)
 		elif b.type == "steam" and b.built:
 			_run_steam(b, dt)
@@ -940,7 +940,7 @@ func _run_archers(dt: float) -> void:
 		var from := _keep_foot() + Vector2(ARCHER_X[k], ARCHER_Y - 13.0) / World.CELL
 		var best: Elf = null
 		for e in elves:
-			if e.hp > 0.0 and (best == null or e.s > best.s) and from.distance_to(spot(e)) < ARCHER_RANGE and not shielded(e):
+			if e.hp > 0.0 and (best == null or e.s > best.s) and from.distance_to(spot(e)) < ARCHER_RANGE and not proof(e):
 				best = e
 		if best:
 			a["aim"] = (spot(best) - Vector2(0, 0.7) - from).angle()
@@ -1128,9 +1128,8 @@ func set_exit(b: Building) -> void:
 		b.exit = Vector2(e["cell"]) + Vector2(0.5, 0.5)
 
 
-## `any`: even one whose shield would stop it.
-func _elf_below(b: Building, way: float, any := false) -> bool:
-	return elves.any(func(e: Elf): return not e.aloft() and e.fury != 1 and e.s < b.exit_s and e.s > b.exit_s - way and (any or not shielded(e, b.exit_s)))
+func _elf_below(b: Building, way: float) -> bool:
+	return elves.any(func(e: Elf): return not e.aloft() and e.fury != 1 and e.s < b.exit_s and e.s > b.exit_s - way and not proof(e))
 
 
 ## Opens under the first elf who steps on it. Others may follow while it is open.
@@ -1227,7 +1226,7 @@ func _run_steam(b: Building, dt: float) -> void:
 		b.reload -= dt
 	elif manned(b):
 		_load(b, dt)
-	if b.reload <= 0.0 and manned(b) and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT and not shielded(e, b.exit_s)):
+	if b.reload <= 0.0 and manned(b) and b.ammo >= b.shot() and elves.any(func(e: Elf): return not e.aloft() and at(e.s).distance_to(at(b.exit_s)) < STEAM_WAIT and not proof(e)):
 		b.ammo -= b.shot()
 		b.reload = STEAM_RELOAD
 		b.lucky = _luck(b)
@@ -1306,15 +1305,24 @@ func _move_rocks(dt: float) -> void:
 	rocks = rocks.filter(func(r): return r["wait"] > 0.0 or (r["v"] > 0.2 and r["s"] > 0.0 and r["from"] - r["s"] < (ROLL_REACH if r.has("big") else ROCK_REACH) and (r.has("big") or r["hits"].size() < 2)))
 
 
+## The king on his knee: nothing hurts him, so nobody wastes a shot. At a shield everybody shoots all the same.
+func proof(e: Elf) -> bool:
+	return e.fury == 1 or e.rise > 0.0
+
+
 ## Whether the great shield of a boss stops what comes from this place on the way. Without one it comes from the keep or the sky.
 ## Who climbs a wall or out of a trapdoor has no hand free for it, nor who fights a guard or hacks at the gate. The back is always bare.
 func shielded(e: Elf, from := INF) -> bool:
-	return e.fury == 1 or e.rise > 0.0 or (Elf.KINDS[e.kind].has("shield") and from > e.s and e.s < length and not e.held and e.pit <= 0.0 and not on_wall(e.s))
+	return proof(e) or (Elf.KINDS[e.kind].has("shield") and from > e.s and e.s < length and not e.held and e.pit <= 0.0 and not on_wall(e.s))
 
 
 ## Traps keep count of the health they take. `by` is null for the humans of the keep. False if a shield stops it.
 func _burn(e: Elf, n: float, how: String, by: Building = null) -> bool:
 	if shielded(e, by.exit_s if by else INF):
+		if not proof(e) and e.tell_t <= 0.0:
+			e.tell_t = 1.2
+			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-14, -64), "Blocked", Color(0.75, 0.92, 1.0))
+			_ward_off(e)
 		return false
 	n *= Elf.KINDS[e.kind].get(how, 1.0) if how in PIERCING else Elf.KINDS[e.kind].get("armour", 1.0)
 	if by:
@@ -1327,6 +1335,11 @@ func _burn(e: Elf, n: float, how: String, by: Building = null) -> bool:
 	e.hp -= n
 	e.hurt = 0.25
 	return true
+
+
+## Sparks fly off the shield.
+func _ward_off(e: Elf) -> void:
+	main.overlay.add_sparks(at(e.s) * World.CELL + Vector2(12, -20), 12, 150.0)
 
 
 ## Shows the damage of the last moments as one number above the elf.
@@ -1346,9 +1359,8 @@ func _hit(e: Elf, n: float, how := "", by: Building = null) -> bool:
 	if not _burn(e, n * (CRIT if crit else 1.0), how, by):
 		main.sound.at_cell("clash", at(e.s))
 		main.spawn_chips(at(e.s) * World.CELL + Vector2(12, -18), World.LIME, 5)
-		if e.tell_t <= 0.0:
-			e.tell_t = 1.2
-			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-14, -64), "Blocked", Color(0.75, 0.92, 1.0))
+		if not proof(e):
+			_ward_off(e)
 		return false
 	if crit:
 		e.crit = true
@@ -1363,7 +1375,7 @@ func target(b: Building, reach := BOLT_RANGE) -> Elf:
 	var eye := at(b.exit_s) - Vector2(0, 1.6)  # in front of the opening, clear of the slope
 	var best: Elf = null
 	for e in elves:
-		if e.hp > 0.0 and (best == null or e.s > best.s) and not shielded(e, b.exit_s) and _sees(eye, spot(e) - Vector2(0, 1.1), reach):
+		if e.hp > 0.0 and (best == null or e.s > best.s) and not proof(e) and _sees(eye, spot(e) - Vector2(0, 1.1), reach):
 			best = e
 	return best
 

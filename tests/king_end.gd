@@ -21,7 +21,7 @@ func _process(dt) -> bool:
 		var h = e.hp; r._hit(e, 500.0, "storm"); r._burn(e, 500.0, "fire"); r._lightning(e, 100.0, 0.5)
 		ck("nothing hurts him", e.hp == h); ck("no lightning for gold: " + r.smite_error(e), r.smite_error(e).contains("knees"))
 		var b = m.world.buildings.filter(func(x): return x.exit_s >= 0.0)[0]; var old = b.exit_s; b.exit_s = e.s + 1.0; var keepers = r.elves; r.elves = [e] as Array[Elf]
-		ck("traps save their ammunition", not r._elf_below(b, 9.0) and not r._elf_below(b, 9.0, true) and r.target(b) == null); b.exit_s = old; r.elves = keepers
+		ck("traps save their ammunition", not r._elf_below(b, 9.0) and r.target(b) == null); b.exit_s = old; r.elves = keepers
 	if n > 4 and ph == 0:
 		t += dt; most = maxf(most, m.storm.dark)
 		if n == 60: SaveGame.write(m, "user://t_k2.dat"); var d = SaveGame.read("user://t_k2.dat"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t_k2.dat")); var a = d.raid.elves.filter(func(x): return x[0] == "king")[0]; ck("saved on his knees", a[10] == 1 and a[11] > 0.5)

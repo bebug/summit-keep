@@ -20,7 +20,12 @@ func _process(_d):
 	e.pit = 2.0; r._hit(e, 40.0, "fall", ahead); ck("trapdoor", e.hp == full - 90.0); e.pit = 0.0
 	e.s = wall; e.hp = full; r._hit(e, 30.0, "", trap("thrower", wall + 5.0)); r._hit(e, 30.0, "storm"); ck("climbing: hit from everywhere", e.hp == full - 60.0)
 	e.s = flat; e.hp = full
-	ck("traps wait", not r._elf_below(trap("roller", flat + 5.0), 9.0) and r._elf_below(trap("spout", flat + 5.0), 9.0, true) and r.target(ahead) == null and r.target(behind) == e)
+	ck("traps do not wait", r._elf_below(trap("roller", flat + 5.0), 9.0) and r._elf_below(trap("spout", flat + 5.0), 9.0) and r.target(ahead) == e and r.target(behind) == e)
+	m.overlay.sparks.clear(); m.overlay.pops.clear(); e.tell_t = 0.0; r._hit(e, 50.0, "", behind); ck("a hit without sparks", e.hp < full and m.overlay.sparks.is_empty()); e.hp = full
+	e.tell_t = 0.0; r._hit(e, 50.0, "", ahead); ck("at the shield: sparks, no damage", e.hp == full and m.overlay.sparks.size() > 5 and m.overlay.pops.any(func(p): return p.t == "Blocked"))
+	m.overlay.sparks.clear(); r._hit(e, 50.0, "", ahead); ck("with every shot", m.overlay.sparks.size() > 5)
+	m.overlay.sparks.clear(); e.tell_t = 0.0; r._burn(e, 1.0, "beam", ahead); ck("a beam, too", m.overlay.sparks.size() > 5 and e.hp == full); m.overlay.sparks.clear(); r._burn(e, 1.0, "beam", ahead); ck("but not in every picture", m.overlay.sparks.is_empty())
+	var kg = Elf.new("king"); kg.s = flat; kg.fury = 1; r.elves = [kg] as Array[Elf]; ck("nobody shoots at the king on his knee", r.target(ahead) == null and not r._elf_below(trap("roller", flat + 5.0), 9.0)); r.elves = [e] as Array[Elf]
 	var after = Elf.new("scout", 1.0); after.s = flat - 0.8; r.elves.append(after)
 	r.rocks.append({"s": flat + 0.2, "from": flat + 3.0, "v": 9.0, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true, "power": 1.0, "by": ahead})
 	for k in 40: r._move_rocks(0.05)
