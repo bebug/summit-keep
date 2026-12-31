@@ -1,7 +1,8 @@
 # SUMMIT KEEP (working title)
 
 2D side-view colony builder / defense for Steam (Windows first). Godot 4.8, GDScript,
-Compatibility renderer. Mouse controls. Landscape. Missions 30+ min, saveable.
+Compatibility renderer. Mouse, keyboard or controller. Landscape. One endless game, saveable.
+State and milestones: see README.
 
 ## Pitch
 A dwarf clan lives in a mountain. Allied humans hold the keep on its summit. Ever stronger hordes of elves climb
@@ -25,12 +26,12 @@ exploration. Defense comes from what you dig towards.
 - **Rock layers** need time and pick tier: soil, limestone (stone pick), granite (iron
   pick), basalt (steel pick), deep stone (crystal pick).
 - **Resources by depth:** coal and iron (shallow), copper and wolfram (granite only), gold and
-  sulphur (granite+), crystal (basalt+). Mines on veins (later), unexplored interior is fogged.
+  sulphur (granite+), crystal (basalt+). Mines on veins, unexplored interior is fogged.
 - **Rooms:** buildings sit in dug chambers of a given size (house, mushroom farm,
   smelter, forge, storage).
 - **Waves** with calm phases; a horn calls the next wave early for a bonus.
 
-## What keeps a mission interesting (M3d)
+## What keeps the game interesting (M3d)
 Something is always scarce, and every solution opens the next bottleneck. A challenge is a
 choice between two ways, never just more waiting.
 1. **Hard blocks** in every soft layer bar rooms and trap sites until the next pick. Many hold a vein.
@@ -47,17 +48,3 @@ choice between two ways, never just more waiting.
    powder. A pick always needs a good from the rock that the pick before it opened.
 8. **Plans in old halls.** Most traps have to be found first, which draws the player down and sideways into the rock.
    The guards give hints, so that luck never blocks the way.
-
-## Missions (ideas)
-1. One flank (tutorial) with one cave and two climbing walls
-2. Summit with two flanks
-3. Pass cave the horde must cross
-4. Volcano: lava pockets, little stone
-5. Ice peak: slippery paths, frost elves
-Each mission caps the tech level.
-
-## Milestones
-- M1 terrain, rendering, camera, dig designation, dwarves  <- current
-- M2 rooms/buildings, economy chain, pick research, save/load
-- M3 elves, waves, path, embrasure traps, keep HP, win/lose (M3a to M3d done, see README)
-- M4 mission select, 2-flank map, balance, sound, Windows export

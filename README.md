@@ -7,8 +7,8 @@ the inside. Focus: **building and exploration**, defense follows from where you 
 
 - Engine: **Godot 4.8**, GDScript, Compatibility renderer (OpenGL 3; on Windows through ANGLE, because the Mesa driver of Snapdragon PCs drops textures under load)
 - Input: **mouse** (+ keyboard shortcuts) or **controller** (shown as Xbox), landscape 1920x1080
-- Style: oil painting. All pictures are PNG files in `art/`, made to be repainted by an artist: see [art/guide/ART_GUIDE.md](art/guide/ART_GUIDE.md)
-- Missions: 30+ minutes, saveable
+- Style: oil painting. All pictures are PNG files in `art/`, painted by the scripts in `tools/`
+- One endless game on a generated mountain, saveable. English only, no levels of difficulty: the waves get harder by themselves
 
 Full game design: [DESIGN.md](DESIGN.md)
 
@@ -28,16 +28,6 @@ Full game design: [DESIGN.md](DESIGN.md)
 - **Rooms:** buildings sit in dug chambers (house, mushroom farm, smelter, forge, storage).
 - **Waves** with calm phases. A horn calls the next wave early for a bonus. The elves appear just outside of what can be seen of the mountain so far.
 
-## Mission ideas
-
-1. One flank (tutorial), one cave, two climbing walls
-2. Summit with two flanks
-3. Pass cave the horde must cross
-4. Volcano: lava pockets, little stone
-5. Ice peak: slippery paths, frost elves
-
-Each mission caps the tech level.
-
 ## Status
 
 | Milestone | Content | State |
@@ -51,7 +41,8 @@ Each mission caps the tech level.
 | M3d | Hard blocks, announced waves, water, gas and old halls, fare, stages of the keep | done |
 | M3e | Generated mountains with several peaks, endless levels for buildings and traps, damage numbers | done |
 | M3f | Copper and steel from the granite, plans for traps in old halls | done |
-| M4 | Mission select, two-flank map, balance, sound, Steam integration (GodotSteam) | open |
+| M4 | Balance with real players, sound, controller, bosses and last assault | done but for playtests |
+| 1.0 | Music, window and save settings, tested Windows build, Steam (store page, achievements, cloud saves) | open |
 
 ### What M1 contains
 - Mountain 240x140 cells (16 px), left flank walkable, vertical climbing walls, a cave the path runs through where there is room for one, keep on the summit.
@@ -228,7 +219,6 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 - The buildings (`tools/halls.py`, `tools/workshops.py`, `tools/homes.py`) and the keep (`tools/castle.py`) are built and painted like the traps. Goods (`tools/goods.py`), hats and tools (`tools/hats.py`) and loose things in the tunnels (`tools/props.py`) are made the same way. Each building has one big thing in a strong colour of its own, such as the green casks of the brewery or the purple pitch, so that they can be told apart from afar. The game adds flames, smoke and steam, so hearth, stove and pot have to stay where they are.
 - Traps, their hatch, opening and shots (`tools/traps.py`) are built from parts in three dimensions: beams, irons, ropes, gears, kettles, rocks. `tools/model.py` works out light, shadow, grain and rust for every pixel and paints the whole with strokes along the grain. `BRIGHT` lifts them off the dark wall of a cave.
 - Fir trees (`tools/trees.py`) grow in three dimensions, trunk, whorls, twigs and needles. The light is worked out for every needle, then each is painted as one stroke, from back to front. A picture holds the tree twice: left green, right under snow. Where they stand follows from the outline of the mountain, so saved games get them too; they are only for the eye and wood still comes from the giant mushrooms.
-- `python tools/ai_sheet.py export` and `import` let a picture AI repaint every picture of the game, see `art/ai/PROMPTS.md`.
 
 #### Pictures of the pages
 
@@ -334,8 +324,7 @@ tools/make_art.py         Paints the pictures; needs Python with numpy. Uses pai
 sound/                    All effects
 music/                    Place for the music
 tools/make_sound.py       Makes the effects; needs Python with numpy
-tools/ai_sheet.py         Templates for a picture AI, and its results back into the game
-tools/ai_pages.py         What is on which template, and the words for its prompt
+tests/                    Tests, see below
 export_presets.cfg     Windows Desktop export (embedded pck)
 DESIGN.md              Design notes
 ```
@@ -348,7 +337,16 @@ godot --headless --path . --import               # first import (class names)
 godot --headless --path . --export-release "Windows Desktop" build/SummitKeep.exe
 ```
 
-Headless test with screenshot (needs a display, e.g. Xvfb on :99):
+### Tests
+
+```sh
+python tests/run.py            # all, about two minutes
+python tests/run.py king pace  # only these
+```
+
+Each test is a script that plays a part of the game and prints `ok` or `FAIL` for every check; `tests/run.py` knows how many checks have to pass. It needs Python and Godot, whose program file is taken from the environment variable `GODOT` or the path. Some tests open a window for a while. They start from the saved games in `tests/saves` and never touch those of the player. `tests/measure_wave.gd` is no test: it plays one wave of a saved game and tells how the keep and the traps did, for balancing.
+
+Test with screenshot (needs a display, e.g. Xvfb on :99):
 
 ```sh
 DISPLAY=:99 godot --path . --rendering-driver opengl3 --resolution 1920x1080 -- \
@@ -360,6 +358,7 @@ User args: `--seed=N`, `--zoom=F`, `--cam=x,y` (cells, also lifts the limits of 
 ## Conventions
 
 - Code, UI and docs in English.
-- Small commits, author `Heather <heather@hermes.local>`.
+- Small commits.
+- Every change passes `tests/run.py` before it is committed.
 - Build output in `build/` is not committed.
 - All names, characters and art are original.

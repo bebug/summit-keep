@@ -21,62 +21,6 @@ def write_png(path, img):
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
-def read_png(path):
-    """8 bit PNG as float array HxWx4, 0..1."""
-    with open(path, "rb") as f:
-        raw = f.read()
-    if raw[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("%s is not a PNG file, save it as PNG first" % path)
-    at, data, palette, clear = 8, b"", None, b""
-    while at < len(raw):
-        size, kind = struct.unpack(">I4s", raw[at:at + 8])
-        body = raw[at + 8:at + 8 + size]
-        if kind == b"IHDR":
-            w, h, depth, mode, _, _, laced = struct.unpack(">IIBBBBB", body)
-        elif kind == b"IDAT":
-            data += body
-        elif kind == b"PLTE":
-            palette = np.frombuffer(body, np.uint8).reshape(-1, 3)
-        elif kind == b"tRNS":
-            clear = body
-        at += size + 12
-    if depth not in (8, 16) or laced:
-        raise ValueError("%s: save it as a plain 8 bit PNG" % path)
-    c = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[mode]
-    n = c * depth // 8
-    rows = np.frombuffer(zlib.decompress(data), np.uint8).reshape(h, w * n + 1)
-    out = np.zeros((h, w * n), np.uint8)
-    last = np.zeros(w * n, np.uint8)
-    for y in range(h):
-        kind, line = rows[y, 0], rows[y, 1:].copy()
-        if kind == 1:
-            line = np.cumsum(line.reshape(w, n), 0, dtype=np.uint8).reshape(-1)
-        elif kind == 2:
-            line += last
-        elif kind in (3, 4):
-            cur, up = line.tolist(), last.tolist()
-            for i in range(w * n):
-                a, b = cur[i - n] if i >= n else 0, up[i]
-                if kind == 3:
-                    cur[i] = (cur[i] + (a + b) // 2) & 255
-                else:
-                    d = up[i - n] if i >= n else 0
-                    pa, pb, pc = abs(b - d), abs(a - d), abs(a + b - 2 * d)
-                    cur[i] = (cur[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else d)) & 255
-            line = np.array(cur, np.uint8)
-        out[y] = last = line
-    img = out.reshape(h, w, n)[..., ::depth // 8]
-    if mode == 3:
-        a = np.full(256, 255, np.uint8)
-        a[:len(clear)] = np.frombuffer(clear, np.uint8)
-        img = np.dstack([palette[img[..., 0]], a[img[..., 0]]])
-    elif c < 3:
-        img = np.dstack([img[..., :1]] * 3 + [img[..., 1:] if c == 2 else np.full((h, w, 1), 255, np.uint8)])
-    elif c == 3:
-        img = np.dstack([img, np.full((h, w, 1), 255, np.uint8)])
-    return img.astype(F) / 255
-
-
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)

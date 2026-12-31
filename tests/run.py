@@ -1,0 +1,72 @@
+"""Runs the tests of the game, several at once.
+
+Usage: python tests/run.py [name ...]     without a name: all
+Godot is taken from the environment variable GODOT, else from the path.
+Pictures and the full output of every test land in a folder of the system for temporary files.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(tempfile.gettempdir(), "summit-keep-tests")
+AT_ONCE = 6
+ALONE = ["controller", "weight"]  # they need the pointer, or the time of the clock on the wall
+LIMIT = 150  # seconds for one test
+W10, W10_AUTO, W14, OLD = [os.path.join(HERE, "saves", n + ".dat") for n in ("wave10", "wave10_auto", "wave14", "old_version")]
+O = OUT + os.sep
+SEED = ["--seed=7"]
+# name: (needs a window, arguments, checks that have to pass)
+TESTS = {
+    # longest first
+    "controller": (True, [W10_AUTO, O], 51), "king_end": (False, [W10_AUTO], 23), "plans": (False, SEED, 22), "defence": (False, SEED, 19),
+    "pages": (True, [W10, O], 34), "crews": (True, [W14, O], 26), "eagle_rider": (True, [W14, O], 6), "title": (True, [], 5),
+    "springs": (True, [W10_AUTO, O], 17), "weight": (True, [W10_AUTO, O], 16), "grey": (True, [W10_AUTO, O], 7), "pause": (True, [O], 5),
+    "lightning_flash": (True, [], 1), "king": (False, [W10_AUTO], 15), "old_save": (False, [OLD], 8), "levels": (False, SEED, 18),
+    "traps_special": (False, SEED, 23), "rules": (False, SEED, 49), "crafts": (False, SEED, 1), "picks": (False, SEED, 19),
+    "buttons": (False, SEED, 10), "pace": (False, SEED, 20), "snow": (False, SEED, 16), "bosses": (False, SEED, 33), "bulwark": (False, SEED, 13),
+    "humans": (False, SEED, 12), "pockets": (False, SEED, 29), "fare": (False, SEED, 9), "stages": (False, SEED, 13), "falls": (False, SEED, 5),
+    "shun": (False, SEED, 11), "storm": (False, SEED, 11), "lightning": (False, SEED, 20),
+}
+
+
+def run(name):
+    window, args, want = TESTS[name]
+    how = ["--audio-driver", "Dummy"] if window else ["--headless", "--fixed-fps", "60"]
+    cmd = [GODOT] + how + ["--path", os.path.dirname(HERE), "--script", os.path.join(HERE, name + ".gd"), "--"] + args
+    began, log = time.time(), O + name + ".txt"
+    note = ""
+    with open(log, "w", encoding="utf-8") as f:
+        try:
+            subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=LIMIT, env=dict(os.environ, OUTD=O))
+        except subprocess.TimeoutExpired:
+            note = "stopped after %d s" % LIMIT
+    with open(log, encoding="utf-8", errors="replace") as f:
+        lines = [line.strip() for line in f]
+    good = sum(line.startswith("ok ") for line in lines)
+    bad = [line for line in lines if line.startswith("FAIL") or "SCRIPT ERROR" in line]
+    fine = good == want and not bad and not note
+    print("%-4s %-16s %2d of %2d checks  %3d s  %s" % ("ok" if fine else "FAIL", name, good, want, time.time() - began, note), flush=True)
+    for line in bad[:6]:
+        print("       " + line, flush=True)
+    return fine
+
+
+if __name__ == "__main__":
+    GODOT = os.environ.get("GODOT") or shutil.which("godot")
+    if not GODOT:
+        sys.exit("Godot not found. Set the environment variable GODOT to its program file.")
+    unknown = [n for n in sys.argv[1:] if n not in TESTS]
+    if unknown:
+        sys.exit("No such test: %s. There are: %s" % (", ".join(unknown), ", ".join(sorted(TESTS))))
+    os.makedirs(OUT, exist_ok=True)
+    todo = sys.argv[1:] or list(TESTS)
+    results = [run(n) for n in todo if n in ALONE]
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        results += pool.map(run, [n for n in todo if n not in ALONE])
+    print("%d of %d tests passed. Output: %s" % (sum(results), len(results), OUT))
+    sys.exit(0 if all(results) else 1)
