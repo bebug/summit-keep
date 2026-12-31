@@ -63,6 +63,8 @@ var build_btns := {}
 var pick_btns := []  ## one per pick, iron to crystal
 var tree: BuildTree
 var build_scroll: ScrollContainer
+var part_btns: Array[Button] = []  ## one for each part of the tree
+var part_keys: Array[Label] = []  ## the shoulders of a controller beside them
 var glide: Tween
 var filler: Control  ## pushes the lower boxes down while the build menu is closed
 var place_bar: PanelContainer  ## shown instead of the tree while a building waits for its place
@@ -279,11 +281,15 @@ func _add_build_row(col: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 10)
 	rows.add_child(row)
 	build_scroll = ScrollContainer.new()
+	_add_part_key(row, Keys.LB)
 	for part: String in BuildTree.PARTS:
 		var b := _build_button(row, part)
+		b.toggle_mode = true
+		part_btns.append(b)
 		b.custom_minimum_size = Vector2(170, 46)
 		b.add_theme_font_size_override("font_size", 19)
 		b.pressed.connect(func(): _jump(tree.part_y(part)))
+	_add_part_key(row, Keys.RB)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -610,6 +616,32 @@ func _type_tip(type: String) -> String:
 	return tip
 
 
+func _add_part_key(row: Container, key: String) -> void:
+	var l := Label.new()
+	l.text = key
+	l.add_theme_font_size_override("font_size", 26)
+	row.add_child(l)
+	part_keys.append(l)
+
+
+## Lights the button of the part that is on the screen, or that the controller is in.
+func _show_part() -> void:
+	var y := build_scroll.scroll_vertical + 40.0
+	var bar := build_scroll.get_v_scroll_bar()
+	if main.pad and main.pad.on and tree.is_ancestor_of(main.pad.on):
+		y = main.pad.on.position.y
+	elif bar.max_value > bar.page and bar.value >= bar.max_value - bar.page - 1.0:
+		y = INF
+	var now := 0
+	for k in BuildTree.PARTS.size():
+		if y >= tree.part_y(BuildTree.PARTS[k]):
+			now = k
+	for k in part_btns.size():
+		part_btns[k].set_pressed_no_signal(k == now)
+	for l in part_keys:
+		l.visible = Keys.pad
+
+
 ## Lets the build menu glide to one of its parts.
 func _jump(y: float) -> void:
 	if glide:
@@ -833,6 +865,8 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	var dt := minf((now - last) / 1000.0, 0.1)
 	last = now
+	if build_row.visible:
+		_show_part()
 	for k: String in shown:
 		var to := float(_true_number(k))
 		if shown[k] == to:

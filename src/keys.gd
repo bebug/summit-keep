@@ -34,6 +34,7 @@ const LIST := [
 	["X", X, "Cancel orders and tear down buildings"],
 	["Hold Shift", RB, "Build several, or order ten levels at once"],
 	["L", LB, "Lightning, while elves attack"],
+	["", LB + " " + RB, "Living, Production or Traps in the build tree"],
 	["Mouse wheel", LT + " " + RT, "Zoom"],
 	["Drag with the right button, or W A S D", RS, "Move the view"],
 	["Space", VIEW, "Pause and go on"],

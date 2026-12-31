@@ -251,13 +251,12 @@ func _follow_scope() -> void:
 			choose(all.reduce(func(a: Control, b: Control): return b if _order(b) < _order(a) else a))
 
 
-## The topmost comes first, of a line the leftmost. In the tree its head line does not count.
+## The topmost comes first, of a line the leftmost.
 func _order(c: Control) -> float:
-	var head: bool = main.hud.build_row.is_ancestor_of(c) and not main.hud.tree.is_ancestor_of(c)
-	return c.global_position.y * 10.0 + c.global_position.x + (1e6 if head else 0.0)
+	return c.global_position.y * 10.0 + c.global_position.x
 
 
-## Everything that the cross can reach now.
+## Everything that the cross can reach now. The shoulders work the buttons above the build tree.
 func _choices() -> Array[Control]:
 	var out: Array[Control] = []
 	match _scope():
@@ -265,7 +264,6 @@ func _choices() -> Array[Control]:
 			_gather(main.menu.box, out)
 		"tree":
 			_gather(main.hud.build_scroll, out)
-			_gather(main.hud.build_row, out)
 		_:
 			_gather(main.hud, out)
 	return out
@@ -330,6 +328,8 @@ func _step(d: Vector2) -> void:
 	var next := _toward(d)
 	if next:
 		choose(next)
+	elif where == "tree" and d == Vector2.UP:
+		main.hud._jump(0.0)  # shows the title above the first row, too
 
 
 ## The nearest button on this side. What lies straight ahead counts as closer.

@@ -263,17 +263,17 @@ The pictures in `art/pages` are placeholders to be painted over: `title` (16:9, 
 | Input | Action |
 |---|---|
 | Left stick | Pointer; at the edge of the screen it pushes the view |
-| Cross | One cell further; in menus, boxes and the build tree to the next button; from a chosen building into its panel; while aiming lightning to the next elf |
+| Cross | One cell further; in menus and boxes to the next button, in the build tree to the next building; from a chosen building into its panel; while aiming lightning to the next elf |
 | A | Left mouse button: choose, hold and drag to mark |
 | B | Back: to digging, or one page back in the menu. During a drag: mark nothing |
 | X / Y | Cancel tool / build tree |
-| LB | Lightning; in the build tree the part before |
+| LB | Lightning; in the build tree the part before (Living, Production, Traps) |
 | RB | Held: like Shift; in the build tree the next part |
 | LT / RT | Zoom |
 | Right stick | Pan, scrolls the build tree; pressed: speed 1x / 2x / 4x |
 | View / Menu | Pause and go on / menu |
 
-- `src/pad.gd` moves a pointer that sends mouse events (device `HAND`), so new boxes and tools work with a controller without further code. Every visible `Button` and `Slider` can be reached with the cross.
+- `src/pad.gd` moves a pointer that sends mouse events (device `HAND`), so new boxes and tools work with a controller without further code. Every visible `Button` and `Slider` can be reached with the cross, except the head line of the build tree: there the cross only goes from building to building, and LB and RB choose the part.
 - `src/keys.gd` holds all key names. Texts say `{build}` or `{Click}`; `Keys.say` puts in the key or the symbol, `Keys.bind` also writes the text again when the player changes between mouse and controller. The page Controls in the menu comes from `Keys.LIST`.
 - The symbols are a colour font, `art/ui/keys.ttf`, made by `python tools/make_keys.py`. They are always those of an Xbox controller.
 - A controller that is unplugged during the game opens the menu. It is ignored while the window is in the background.
