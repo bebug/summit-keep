@@ -338,6 +338,8 @@ godot --headless --path . --import               # first import (class names)
 godot --headless --path . --export-release "Windows Desktop" build/SummitKeep.exe
 ```
 
+The export needs the export templates of the same Godot version (in the editor: Editor, Manage Export Templates). The result is a single file for 64-bit Windows that needs nothing else. It is not signed, so Windows warns when it comes from the internet. Arguments for the game come after `--`. The icon `art/icon.png` is made from the finished keep by `tools/make_icon.gd`.
+
 ### Tests
 
 ```sh
