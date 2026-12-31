@@ -85,20 +85,25 @@ static func run(world: World, game: Node, dwarves: Array, res: Dictionary) -> vo
 			o[1].take(o[2])
 
 
-## Breadth-first walk through the tunnels until enough tasks for a fair choice are found.
+## Goes through the tasks from the nearest on until there are enough for a fair choice.
 static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites: int, offers: Array) -> void:
-	var start := d.free_cell()
 	var delay := d.free_in()
-	var time := {start: 0.0}
-	var queue: Array[Vector2i] = [start]
-	var head := 0
-	while head < queue.size() and (want > 0 or sites > 0):
-		var c := queue[head]
-		head += 1
-		for task in tasks.get(c, []):
+	var walk := world.walk(d.free_cell())
+	var ranks := PackedInt32Array()
+	var spots := {}  # rank -> spot
+	for spot: Vector2i in tasks:
+		var r := walk.rank[world.idx(spot.x, spot.y)] if world.inb(spot.x, spot.y) else -1
+		if r >= 0:
+			ranks.append(r)
+			spots[r] = spot
+	ranks.sort()
+	for r in ranks:
+		if want <= 0 and sites <= 0:
+			return
+		for task in tasks[spots[r]]:
 			if d.cold() and not Dwarf.warms(task):
 				continue
-			var eta: float = delay + time[c]
+			var eta: float = delay + walk.time[r]
 			if task is Building:
 				eta -= SITE_BONUS
 				sites -= 1
@@ -110,11 +115,6 @@ static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites
 			else:
 				want -= 1
 			offers.append([eta, d, task])
-		for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
-			var n: Vector2i = c + dir
-			if not time.has(n) and world.may_step(c, n):
-				time[n] = time[c] + (Dwarf.STEP_TIME if dir.y == 0 else Dwarf.CLIMB_TIME)
-				queue.append(n)
 
 
 ## The target cell with the shortest way through the tunnels, or (-1,-1).

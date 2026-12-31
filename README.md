@@ -288,7 +288,7 @@ src/buildings_view.gd  Draws buildings and the placement preview
 src/raid.gd            Elf path, waves, keep hit points, shots of the traps
 src/elf.gd             One elf on the path
 src/guard.gd           Humans of the keep: guards and archers
-src/dispatcher.gd      Hands tasks to the nearest dwarf
+src/dispatcher.gd      Hands tasks to the nearest dwarf. The ways come from World.walk(), which keeps them until a cell is dug or the water moves (way_version)
 src/dwarf.gd           Worker AI, and how dwarves are drawn
 src/water_view.gd      Hands the water in the tunnels to its shader
 src/particles.gd       Dust clouds, and flames, smoke and sparks on burning pitch: Godot moves them, shaders paint them

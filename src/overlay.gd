@@ -4,6 +4,8 @@ extends Node2D
 const HIT_TIME := 0.95
 const HIT_FALL := 150.0
 const SPARK_FALL := 190.0
+const SPARK_TAIL := Rect2(0.5, 0, 31, 24)  ## in its picture, 8 pixels for a unit of the world
+const SPARK_HEAD := Rect2(36, 0, 24, 24)
 const CHIP_COL := [Color.WHITE, Color(0.55, 0.53, 0.48), Color(0.58, 0.43, 0.28), Color(0.84, 0.76, 0.58), Color(0.66, 0.57, 0.57), Color(0.36, 0.4, 0.47), Color(0.3, 0.23, 0.35), Color.WHITE]
 
 var main: Node
@@ -16,13 +18,34 @@ var side := 1.0  ## where the next number flies, left and right in turn
 var t := 0.0
 var texts: Node2D
 var last_tick := Time.get_ticks_usec()
+static var _spark: ImageTexture
 
 
 func _ready() -> void:
+	_make_spark()
 	texts = Node2D.new()
 	texts.z_index = 11
 	texts.draw.connect(_draw_texts)
 	add_child(texts)
+
+
+## Sparks come by the hundred. Smooth lines and circles are a mesh each and cost more than all the rest
+## of the picture, so tail and head are painted once, and all sparks together are drawn in one go.
+static func _make_spark() -> void:
+	if _spark:
+		return
+	var im := Image.create_empty(64, 24, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0.93, 0.36, 0.06, 0.0))
+	for y in 24:
+		var off := absf(y + 0.5 - 12.0) / 8.0  # from the middle, in units of the world
+		for x in 32:
+			var col := Color(0.93, 0.36, 0.06, clampf((0.95 - off) * 4.0 + 0.5, 0.0, 1.0))
+			var core := clampf((0.6 - off) * 4.0 + 0.5, 0.0, 1.0) * clampf((x - 15.0) * 0.5, 0.0, 1.0)
+			im.set_pixel(x, y, Color(col.lerp(Color(1.0, 0.8, 0.3), core), col.a))
+		for x in 24:
+			var far := Vector2(x + 0.5 - 12.0, y + 0.5 - 12.0).length() / 8.0
+			im.set_pixel(x + 36, y, Color(1.0, 0.96, 0.75, clampf((1.2 - far) * 4.0 + 0.5, 0.0, 1.0)))
+	_spark = ImageTexture.create_from_image(im)
 
 
 func _process(dt: float) -> void:
@@ -192,9 +215,11 @@ func _draw_texts() -> void:
 		texts.draw_rect(Rect2(at + Vector2(-33, 13), Vector2(58 * clampf(f, 0.0, 1.0), 3)), Color(1.0, 0.78, 0.3))
 	for p in sparks:
 		var a := clampf(p.l * 4.0, 0.0, 1.0)
-		texts.draw_line(p.p - p.v * 0.06, p.p, Color(0.93, 0.36, 0.06, a), 1.9, true)
-		texts.draw_line(p.p - p.v * 0.03, p.p, Color(1.0, 0.8, 0.3, a), 1.2, true)
-		texts.draw_circle(p.p, 1.2, Color(1.0, 0.96, 0.75, a))
+		var v: Vector2 = p.v
+		texts.draw_set_transform(p.p, v.angle())
+		texts.draw_texture_rect_region(_spark, Rect2(v.length() * -0.06, -1.5, v.length() * 0.06, 3.0), SPARK_TAIL, Color(1, 1, 1, a))
+		texts.draw_texture_rect_region(_spark, Rect2(-1.5, -1.5, 3.0, 3.0), SPARK_HEAD, Color(1, 1, 1, a))
+	texts.draw_set_transform(Vector2.ZERO)
 	for p in hits:
 		var a := clampf(p.l * 2.5, 0.0, 1.0)
 		var young: float = clampf((HIT_TIME - p.l) / 0.16, 0.0, 1.0)

@@ -82,6 +82,7 @@ const POCKET_TIP := ["", "It floods the tunnels below. Dig a drain first, or lea
 ## How many of each kind (water, gas, hall) lie in each layer.
 const POCKETS := [[[SOIL, LIME], [1, 1, 2]], [[GRANITE], [4, 4, 3]], [[BASALT], [4, 4, 3]], [[DEEP], [4, 4, 2]]]
 const SIGN_REACH := 2  ## cells
+const MOST_WALKS := 128  ## kept at once
 const HALL_SIZE := Vector2i(7, 3)
 const GAS_REACH := 3.6
 const WATER_FILL := 2.4  ## per cell of the pocket; one unit fills a cell
@@ -132,6 +133,10 @@ var dug := Rect2i()  ## around all tunnels, limits the view
 var img: Image
 var tex: ImageTexture
 var astar := TunnelPath.new()
+var way_version := 0  ## goes up whenever a step becomes possible or impossible
+var walks := {}  ## cell -> Walk
+var links := {}  ## cell index -> tunnel cells beside it, kept for the walks
+var walks_of := -1  ## the version they belong to
 var marked := {}
 var claimed := {}
 var backdrop := {}  ## open cell in front of the cave wall -> darkness 0..1
@@ -756,11 +761,13 @@ func flow(dt: float) -> void:
 
 func _soak() -> void:
 	for i: int in water:
-		if water[i] > WET_FROM:
+		if water[i] > WET_FROM and not soaked.has(i):
 			soaked[i] = true
+			way_version += 1
 	for i: int in soaked.keys():
 		if water.get(i, 0.0) < DRY_FROM:
 			soaked.erase(i)
+			way_version += 1
 
 
 func is_soaked(c: Vector2i) -> bool:
@@ -770,6 +777,56 @@ func is_soaked(c: Vector2i) -> bool:
 ## True if a dwarf may walk from a cell to the one beside it. Out of the water is fine, into it is not.
 func may_step(from: Vector2i, to: Vector2i) -> bool:
 	return get_c(to.x, to.y) == TUNNEL and (soaked.is_empty() or not is_soaked(to) or is_soaked(from))
+
+
+## The walk through all tunnels that can be reached from a cell, nearest first: when each cell is reached.
+class Walk:
+	var rank := PackedInt32Array()  ## of every cell of the world, -1 if there is no way
+	var time := PackedFloat64Array()  ## seconds, by rank
+
+
+## The tunnel cells beside this one: left, right, below, above.
+func _links(i: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
+		var c := Vector2i(i % W, i / W) + step
+		if get_c(c.x, c.y) == TUNNEL:
+			out.append(idx(c.x, c.y))
+	return out
+
+
+## Walks are costly in a large mountain and asked for all the time, so they are kept until a way changes.
+func walk(from: Vector2i) -> Walk:
+	if walks_of != way_version or walks.size() >= MOST_WALKS:
+		walks.clear()
+		walks_of = way_version
+	if walks.has(from):
+		return walks[from]
+	var out := Walk.new()
+	walks[from] = out
+	var rank := PackedInt32Array()
+	rank.resize(W * H)
+	rank.fill(-1)
+	var time := PackedFloat64Array([0.0])
+	var start := idx(from.x, from.y)
+	var queue := PackedInt32Array([start])
+	rank[start] = 0
+	var wet := not soaked.is_empty()
+	var head := 0
+	while head < queue.size():
+		var i := queue[head]
+		var t := time[head]
+		head += 1
+		if not links.has(i):
+			links[i] = _links(i)
+		for j: int in links[i]:
+			if rank[j] < 0 and not (wet and soaked.has(j) and not soaked.has(i)):
+				rank[j] = queue.size()
+				queue.append(j)
+				time.append(t + (Dwarf.CLIMB_TIME if absi(j - i) == W else Dwarf.STEP_TIME))
+	out.rank = rank
+	out.time = time
+	return out
 
 
 ## True if this way leads out of the water at most, and never into it.
@@ -911,6 +968,8 @@ func _level_summit() -> void:
 
 
 func _build_astar() -> void:
+	way_version += 1
+	links.clear()
 	astar.world_ref = weakref(self)
 	astar.region = Rect2i(0, 0, W, H)
 	astar.cell_size = Vector2(1, 1)
@@ -1263,6 +1322,9 @@ func dig(x: int, y: int) -> Dictionary:
 func _open(c: Vector2i) -> void:
 	var i := idx(c.x, c.y)
 	cell[i] = TUNNEL
+	way_version += 1
+	for j in [i, i - 1, i + 1, i - W, i + W]:
+		links.erase(j)
 	dug = dug.merge(Rect2i(c, Vector2i.ONE))
 	ore[i] = 0
 	mark[i] = 0
