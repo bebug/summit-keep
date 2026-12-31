@@ -24,7 +24,7 @@ SEED = ["--seed=7"]
 TESTS = {
     # longest first
     "places": (True, [], 30), "controller": (True, [W10_AUTO, O], 51), "king_end": (False, [W10_AUTO], 23), "plans": (False, SEED, 22), "defence": (False, SEED, 19),
-    "pages": (True, [W10, O], 34), "crews": (True, [W14, O], 26), "eagle_rider": (True, [W14, O], 6), "title": (True, [], 5),
+    "pages": (True, [W10, O], 34), "music": (True, [], 12), "crews": (True, [W14, O], 26), "eagle_rider": (True, [W14, O], 6), "title": (True, [], 5),
     "springs": (True, [W10_AUTO, O], 17), "weight": (True, [W10_AUTO, O], 16), "grey": (True, [W10_AUTO, O], 7), "pause": (True, [O], 5),
     "lightning_flash": (True, [], 1), "king": (False, [W10_AUTO], 15), "old_save": (False, [OLD], 8), "levels": (False, SEED, 18),
     "traps_special": (False, SEED, 23), "rules": (False, SEED, 49), "crafts": (False, SEED, 1), "picks": (False, SEED, 19),

@@ -42,7 +42,7 @@ Full game design: [DESIGN.md](DESIGN.md)
 | M3e | Generated mountains with several peaks, endless levels for buildings and traps, damage numbers | done |
 | M3f | Copper and steel from the granite, plans for traps in old halls | done |
 | M4 | Balance with real players, sound, controller, bosses and last assault | done but for playtests |
-| 1.0 | Music, tested Windows build, Steam (store page, achievements, cloud saves) | open |
+| 1.0 | Tested Windows build, Steam (store page, achievements, cloud saves) | open |
 
 ### What M1 contains
 - Mountain 240x140 cells (16 px), left flank walkable, vertical climbing walls, a cave the path runs through where there is room for one, keep on the summit.
@@ -323,7 +323,7 @@ shaders/paper.gdshader    Varnish and vignette overlay
 art/                      All pictures (terrain, sky, sprites, ui, pages, logo)
 tools/make_art.py         Paints the pictures; needs Python with numpy. Uses paint.py, cast.py, rooms.py, figures.py, elves.py, king.py, humans.py, trees.py, model.py, traps.py, halls.py, workshops.py, homes.py, castle.py, goods.py, hats.py, props.py
 sound/                    All effects
-music/                    Place for the music
+music/                    The music
 tools/make_sound.py       Makes the effects; needs Python with numpy
 tests/                    Tests, see below
 export_presets.cfg     Windows Desktop export (embedded pck)

@@ -7,7 +7,9 @@ extends Node
 
 const INSTEAD := {"title": "calm", "raid": "calm", "victory": "calm", "defeat": "calm", "calm": ""}
 const FADE := 2.5  ## seconds from one piece to the next
-const REST := [6.0, 20.0]  ## silence between two calm pieces
+const REST := {"calm": [6.0, 20.0], "title": [3.0, 5.0]}  ## silence between two pieces of this kind
+const LEVEL := {"calm": -5.0, "raid": -1.5}  ## dB. The calm pieces play for hours below the sounds of the work
+const LAST := 20.0  ## a piece with fewer seconds left does not go on, but begins anew
 
 static var me: Music
 
@@ -16,6 +18,8 @@ var kind := ""
 var player: AudioStreamPlayer
 var before := ""  ## path of the last piece, not played twice in a row
 var rest_t := 0.0
+var calm_path := ""  ## piece that a raid broke off, and where
+var calm_at := 0.0
 
 
 ## Changes to pieces of this kind. Asking for what already plays does nothing.
@@ -46,11 +50,14 @@ func change(what: String) -> void:
 		what = INSTEAD.get(what, "")
 	if what == kind:
 		return
-	kind = what
 	if player:
 		var old := player
+		if kind == "calm" and old.get_playback_position() < old.stream.get_length() - LAST:
+			calm_path = before
+			calm_at = old.get_playback_position()
 		player = null
 		create_tween().set_ignore_time_scale().tween_property(old, "volume_linear", 0.0, FADE).finished.connect(old.queue_free)
+	kind = what
 	rest_t = 0.0
 
 
@@ -65,18 +72,23 @@ func _process(dt: float) -> void:
 func _next() -> void:
 	var may: Array = pieces[kind].filter(func(p: String): return p != before)
 	before = (may if not may.is_empty() else pieces[kind]).pick_random()
+	var from := 0.0
+	if kind == "calm" and calm_path != "":  # goes on after the raid
+		before = calm_path
+		from = calm_at
+		calm_path = ""
 	player = AudioStreamPlayer.new()
 	player.stream = load(before)
 	player.bus = "Music"
 	player.volume_linear = 0.0
 	add_child(player)
-	player.play()
+	player.play(from)
 	player.finished.connect(_over.bind(player))
-	create_tween().set_ignore_time_scale().tween_property(player, "volume_linear", 1.0, FADE * 0.5)
+	create_tween().set_ignore_time_scale().tween_property(player, "volume_linear", db_to_linear(LEVEL.get(kind, 0.0)), FADE * 0.5)
 
 
 func _over(p: AudioStreamPlayer) -> void:
 	p.queue_free()
 	if p == player:
 		player = null
-		rest_t = randf_range(REST[0], REST[1]) if kind == "calm" else 0.0
+		rest_t = randf_range(REST[kind][0], REST[kind][1]) if REST.has(kind) else 0.0
