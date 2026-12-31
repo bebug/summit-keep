@@ -125,7 +125,7 @@ func _load_buttons() -> void:
 func show_start() -> void:
 	on_title = true
 	_open("Summit Keep", "")
-	title.visible = not ResourceLoader.exists(PAGES + "title.png")  # the placeholder does not show the name
+	title.visible = not ResourceLoader.exists(PAGES + "title.png")  # the picture shows the name itself
 	if SaveGame.newest() != "":
 		_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
 	_button("New mountain", main.new_mountain)

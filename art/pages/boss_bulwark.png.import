@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bs6gqwbuvdlef"
-path="res://.godot/imported/boss_bulwark.webp-75bfa619e2db67086f7a3b5443cf2f19.ctex"
+uid="uid://bfo7xs8gu371i"
+path="res://.godot/imported/boss_bulwark.png-2dd211dd14eebde6d4bd3d0de8cce4ca.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/pages/boss_bulwark.webp"
-dest_files=["res://.godot/imported/boss_bulwark.webp-75bfa619e2db67086f7a3b5443cf2f19.ctex"]
+source_file="res://art/pages/boss_bulwark.png"
+dest_files=["res://.godot/imported/boss_bulwark.png-2dd211dd14eebde6d4bd3d0de8cce4ca.ctex"]
 
 [params]
 

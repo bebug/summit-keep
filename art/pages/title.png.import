@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b48yt74c6yt2g"
-path="res://.godot/imported/boss_king.webp-e4d600c3f63b22b55fa1fe001bfb2821.ctex"
+uid="uid://g5faxnlsvsmi"
+path="res://.godot/imported/title.png-93a4bed7d757f33aa3ca02ec6ef9072f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/pages/boss_king.webp"
-dest_files=["res://.godot/imported/boss_king.webp-e4d600c3f63b22b55fa1fe001bfb2821.ctex"]
+source_file="res://art/pages/title.png"
+dest_files=["res://.godot/imported/title.png-93a4bed7d757f33aa3ca02ec6ef9072f.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cusuad83hii3u"
-path="res://.godot/imported/boss_rider.webp-692b7767d4c13e2ae007219a6de355a2.ctex"
+uid="uid://bwko2pknumqe2"
+path="res://.godot/imported/boss_witch.png-57d2c9e46d9364aac840e295babfceba.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/pages/boss_rider.webp"
-dest_files=["res://.godot/imported/boss_rider.webp-692b7767d4c13e2ae007219a6de355a2.ctex"]
+source_file="res://art/pages/boss_witch.png"
+dest_files=["res://.godot/imported/boss_witch.png-57d2c9e46d9364aac840e295babfceba.ctex"]
 
 [params]
 

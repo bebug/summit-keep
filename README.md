@@ -222,7 +222,7 @@ Not yet verified: mouse feel, balance with real players (only with a scripted on
 
 #### Pictures of the pages
 
-The pictures in `art/pages` are placeholders to be painted over: `title` (16:9, 1920x1080 or larger; the name of the game stands in the upper left third, the menu below it, the edges are cut on other screens) and `boss_bulwark`, `boss_rider`, `boss_witch`, `boss_king` (square, 768x768 or larger, shown at 460 pixels). The game takes png before webp before jpg, so a `boss_king.png` replaces the placeholder without any change to the code. When a wave with a boss begins, the game stops and the boss speaks to the player; after the wave come the last words with the new pick and buildings, or mockery if the boss got away. Games started with arguments (tests) skip these pages.
+The pictures in `art/pages` are made with a picture AI, which Steam wants to be told: `title` (16:9, 1920x1080 or larger; the name of the game stands in the upper left third, the menu below it, the edges are cut on other screens) and `boss_bulwark`, `boss_rider`, `boss_witch`, `boss_king` (square, 768x768 or larger, shown at 460 pixels). The game takes png before webp before jpg, so they can be replaced without any change to the code. When a wave with a boss begins, the game stops and the boss speaks to the player; after the wave come the last words with the new pick and buildings, or mockery if the boss got away. Games started with arguments (tests) skip these pages.
 
 ### Sound
 - `python tools/make_sound.py [--force] [name ...]` makes every effect from sine waves and noise, into `sound/<name>_<take>.wav`. Files replaced by hand are kept. More takes (`_4`, `_5`) are found on their own.
