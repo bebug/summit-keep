@@ -38,7 +38,7 @@ const TYPES := {
 	"coppersmith": {"name": "Coppersmith", "size": Vector2i(3, 2), "cost": {"stone": 20, "beams": 4}, "time": 10.0,
 		"tip": "An assigned dwarf bends 2 copper into 2 pipes, for steam and pitch."},
 	"forge": {"name": "Forge", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 10.0,
-		"tip": "An assigned dwarf makes better picks, one for each dwarf you order it for. Also makes simple bolts."},
+		"tip": "An assigned dwarf makes better picks, one for each dwarf you order it for. Makes simple bolts in between."},
 	"rockfall": {"name": "Rockfall", "size": Vector2i(2, 2), "cost": {"stone": 15}, "time": 8.0,
 		"tip": "Drops 2 stone on elves who climb or walk uphill below it. Needs an assigned dwarf during a wave.\nMust touch the outer crust beside a steep part of the path. Dwarves refill it from the storage."},
 	"thrower": {"name": "Bolt thrower", "size": Vector2i(2, 2), "cost": {"stone": 10, "iron": 2}, "time": 10.0,
@@ -147,7 +147,7 @@ var exit := Vector2.ZERO  ## opening in the crust, in cells
 var exit_s := -1.0  ## where on the elf path it is
 var supplier: Dwarf  ## who is fetching ammunition or input
 var refill := true  ## trap: dwarves bring ammunition
-var bolts_on := false  ## forge: make bolts while no pick is ordered
+var bolts_on := true  ## forge: make bolts while no pick is ordered
 var level := 1
 var ordered := 0  ## levels that are paid for
 var works: Building  ## the upgrade in progress

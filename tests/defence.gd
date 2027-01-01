@@ -58,7 +58,7 @@ func _process(_d):
 	step(0.1); ck("bolt thrower kills a scout", R.elves.is_empty() and th.ammo < a0); print("  used ", a0-th.ammo)
 	# forge
 	m.build_type = "forge"; m.res.stone = 60; m.hover = Vector2i(L+8, fy); ck("forge: "+m.build_error(m.ghost_rect()), m.try_build()); var f = w.buildings[-1]; step(40); m.assign_worker(f); m.res.bolts = 0; m.res.iron = 3; m.res.coal = 3
-	step(20); ck("no bolts while off", m.res.iron == 3); f.bolts_on = true; step(75); print("  bolts ", m.res.bolts, " in traps ", th.ammo, " iron ", m.res.iron); ck("forge makes bolts", m.res.iron < 3 and m.res.bolts + th.ammo > 10)
+	ck("bolts on by default", f.bolts_on); f.bolts_on = false; step(20); ck("no bolts while off", m.res.iron == 3); f.bolts_on = true; step(75); print("  bolts ", m.res.bolts, " in traps ", th.ammo, " iron ", m.res.iron); ck("forge makes bolts", m.res.iron < 3 and m.res.bolts + th.ammo > 10)
 	# keep
 	R.keep_hp = 50; m.res.stone = 10; m.order_repair(); step(30); ck("repair", R.keep_hp == 75 and w.keep_site == null)
 	# save

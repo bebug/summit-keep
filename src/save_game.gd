@@ -82,6 +82,7 @@ static func write(main: Node, path: String) -> bool:
 		"workers": world.buildings.map(func(b: Building): return main.dwarves.find(b.worker)),
 		"raid": main.raid.to_save(), "keep_type": world.keep_site.type if world.keep_site else "",
 		"keep_progress": world.keep_site.progress if world.keep_site else -1.0,
+		"later_type": main.keep_later.type if main.keep_later else "", "later_progress": main.keep_later.progress if main.keep_later else 0.0,
 		"cam": main.cam.position, "zoom": main.cam.zoom.x}
 	for k: String in main.SAVED:
 		data[k] = main.get(k)

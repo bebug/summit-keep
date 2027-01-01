@@ -4,8 +4,11 @@ extends CanvasLayer
 
 const PAGES := "res://art/pages/"
 const PICTURE := 460.0  ## side of the picture of a boss
-const TITLE_WAY := 0.40  ## the menu of the title stands in this left part of the screen
-const TITLE_DOWN := 0.34  ## and below this, under the name carved in the picture
+const TITLE_WAY := 0.40  ## the menu of the title stands in this left part of the picture
+const TITLE_DOWN := 0.345  ## and below this, under the name carved in it
+const TITLE_SPARE := 0.025  ## so much of the left and upper edge may be cut off without touching the name
+const TITLE_ROOM := 440.0  ## height the menu needs. If there is less below the name it stands beside it
+const TITLE_GROUND := Color("2b1c18")  ## below the picture in a very high window
 const CAREFUL := 0.5  ## seconds before a page that opened by itself can be closed
 
 var main: Node
@@ -15,6 +18,8 @@ var note: Label
 var mid: CenterContainer
 var shade: ColorRect
 var scene: TextureRect  ## picture of the title
+var ground: ColorRect
+var corner := false  ## the page stands under the name in the picture
 var on_title := false
 var ready_at := 0  ## ms, no closing before
 var pages_shown := 0  ## counts them, so that the controller notices a new one
@@ -26,11 +31,14 @@ func setup(m: Node, theme: Theme) -> void:
 	main = m
 	layer = 70
 	visible = false
+	ground = ColorRect.new()
+	ground.color = TITLE_GROUND
+	ground.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(ground)
 	scene = TextureRect.new()
 	scene.texture = picture("title")
 	scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	scene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scene.stretch_mode = TextureRect.STRETCH_SCALE
 	add_child(scene)
 	shade = ColorRect.new()
 	shade.color = Color(0.08, 0.04, 0.08, 0.55)
@@ -58,6 +66,29 @@ func setup(m: Node, theme: Theme) -> void:
 	note = Label.new()
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
+	get_viewport().size_changed.connect(_seat)
+
+
+## Fits the picture of the title to the window. It fills it, but what has to go is cut off on the right and
+## below, so that the name always stays whole. The menu follows the name.
+func _seat() -> void:
+	var room := get_viewport().get_visible_rect().size
+	var whole := scene.texture.get_size() if scene.texture else room
+	var big := maxf(room.x / whole.x, room.y / whole.y)
+	big = minf(big, room.x / (whole.x * TITLE_WAY))  # a very high window: rather some ground below
+	scene.size = whole * big
+	var over := (scene.size - room).max(Vector2.ZERO)
+	scene.position = -over.min(scene.size * TITLE_SPARE)
+	mid.offset_left = 0.0
+	mid.offset_top = 0.0
+	mid.offset_right = 0.0
+	if corner:
+		var name_end := scene.position + scene.size * Vector2(TITLE_WAY, TITLE_DOWN)
+		if room.y - name_end.y >= TITLE_ROOM:
+			mid.offset_top = name_end.y
+			mid.offset_right = name_end.x - room.x
+		else:
+			mid.offset_left = name_end.x
 
 
 ## A picture that is easy to replace: png, webp or jpg with this name in art/pages.
@@ -79,9 +110,10 @@ func _open(head: String, text: String, to := Callable()) -> void:
 	visible = true
 	ready_at = 0
 	scene.visible = on_title
+	ground.visible = on_title
 	shade.visible = not on_title
-	mid.anchor_right = TITLE_WAY if on_title else 1.0
-	mid.anchor_top = TITLE_DOWN if on_title else 0.0
+	corner = on_title
+	_seat()
 	title.visible = true
 	title.text = head
 	note.text = text
@@ -248,8 +280,8 @@ func show_settings(to: Callable) -> void:
 func show_controls(to: Callable) -> void:
 	_open("Controls", "", to)
 	again = show_controls.bind(to)
-	mid.anchor_right = 1.0  # too large for the corner below the title
-	mid.anchor_top = 0.0
+	corner = false  # too large for the place below the name
+	_seat()
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 26)

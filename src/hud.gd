@@ -509,9 +509,9 @@ func _add_goal_box(line: Container) -> void:
 
 func _refresh_goal() -> void:
 	var level: int = main.keep_level
-	var site: Building = main.world.keep_site
+	var site: Building = main.keep_work()
 	goal_panel.visible = (level < Building.KEEP.size() or main.raid.last_stand == 1) and not build_row.visible
-	goal_row.visible = level < Building.KEEP.size() and not (site and site.type == "keep")
+	goal_row.visible = level < Building.KEEP.size() and site == null
 	goal_btn.visible = goal_row.visible and main.can_order_keep()
 	goal_panel.glow(goal_btn.visible, glow_board, chip_board)
 	if level >= Building.KEEP.size():
@@ -564,7 +564,10 @@ func _refresh_defence() -> void:
 	smite_btn.disabled = raid.calm()
 	smite_btn.price("Lightning", {"gold": raid.smite_price()}, main.res)
 	repair_btn.disabled = not main.can_repair()
-	repair_btn.price("Repair", main.repair_cost(), main.res)
+	if main.repairing():
+		repair_btn.plain("Repair\ndwarves are at work")
+	else:
+		repair_btn.price("Repair", main.repair_cost(), main.res)
 	if raid.calm():
 		var what: Dictionary = Raid.THEMES[raid.next_theme]
 		wave_label.text = "%s\nWave %d in %d:%02d" % [what["name"], raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]
@@ -813,15 +816,15 @@ func _refresh_build_row() -> void:
 	keep_btn.disabled = not main.can_order_keep()
 	if level >= Building.KEEP.size():
 		keep_btn.disabled = not main.can_reinforce()
-		if main.world.keep_site == null:
+		if main.keep_work() == null:
 			keep_btn.price("Reinforce keep", main.reinforce_cost(), main.res)
 		else:
 			keep_btn.plain("Reinforce keep\ndwarves are at work")
 		keep_btn.tooltip_text = "%s more health for the keep and more damage for its archers and guards.\nCan be done again and again. Now: level %d" % ["40 %", main.raid.rank + 1]
-	elif main.world.keep_site and main.world.keep_site.type == "keep":
+	elif main.keep_work():
 		keep_btn.plain("%s\nunder construction" % Building.KEEP[level]["name"])
 	else:
-		keep_btn.price(Building.KEEP[level]["name"], Building.KEEP[level]["cost"], main.res)
+		keep_btn.price(Building.KEEP[level]["name"], Building.KEEP[level]["cost"], main.res, "" if main.raid.beaten() >= Building.KEEP[level]["wave"] else "after wave %d" % Building.KEEP[level]["wave"])
 		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nWave %d has to be beaten first. %s" % [main.KEEP_CAP, main.KEEP_BEDS, Building.KEEP[level]["wave"], Building.KEEP[level]["draws"]]
 
 

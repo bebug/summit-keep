@@ -59,6 +59,7 @@ var pick_tier: int:
 			d.tier = v
 var mode := "dig"
 var build_type := ""  ## empty while the build tree is open
+var keep_later: Building  ## expansion that waits until the keep is repaired
 var keep_level := 1  ## 1..Building.KEEP.size()
 var raid: Raid
 var menu: GameMenu
@@ -315,6 +316,9 @@ func _restore_colony(d: Dictionary) -> void:
 	if d["keep_progress"] >= 0.0:
 		_start_keep_site(d.get("keep_type", "keep"))
 		world.keep_site.progress = d["keep_progress"]
+	if d.get("later_type", "") != "":
+		_start_keep_site(d["later_type"])
+		keep_later.progress = d["later_progress"]
 	for s: Dictionary in d["dwarves"]:
 		var o := _add_dwarf(s["cell"], s["look"])
 		if s["home"] >= 0:
@@ -977,7 +981,8 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 	var pos := Vector2(b.work_spot()) * World.CELL + Vector2(-8, -24)
 	b.progress = 0.0
 	if b == world.keep_site:
-		world.keep_site = null
+		world.keep_site = keep_later
+		keep_later = null
 		if b.type == "repair":
 			raid.keep_hp = minf(raid.keep_hp + Building.REPAIR_HP * raid.might(), raid.max_hp())
 			sound.ui("done")
@@ -1082,7 +1087,7 @@ func reinforce_cost() -> Dictionary:
 
 
 func can_reinforce() -> bool:
-	return keep_level == Building.KEEP.size() and world.keep_site == null and can_afford(reinforce_cost())
+	return keep_level == Building.KEEP.size() and keep_work() == null and can_afford(reinforce_cost())
 
 
 func reinforce() -> void:
@@ -1092,7 +1097,7 @@ func reinforce() -> void:
 
 
 func can_order_keep() -> bool:
-	return keep_level < Building.KEEP.size() and world.keep_site == null and raid.beaten() >= Building.KEEP[keep_level]["wave"] and can_afford(Building.KEEP[keep_level]["cost"])
+	return keep_level < Building.KEEP.size() and keep_work() == null and raid.beaten() >= Building.KEEP[keep_level]["wave"] and can_afford(Building.KEEP[keep_level]["cost"])
 
 
 func order_keep() -> void:
@@ -1110,7 +1115,7 @@ func repair_cost() -> Dictionary:
 
 
 func can_repair() -> bool:
-	return raid.keep_hp < raid.max_hp() and world.keep_site == null and can_afford(repair_cost())
+	return raid.keep_hp < raid.max_hp() and not repairing() and can_afford(repair_cost())
 
 
 func order_repair() -> void:
@@ -1395,8 +1400,26 @@ func horn_or_look() -> void:
 			hud.flash("The elves are still too far away to be seen from here")
 
 
+## One repair and one expansion can be ordered at the same time. The repair comes first, and the expansion
+## goes on afterwards where it stopped.
 func _start_keep_site(type := "keep") -> void:
-	world.keep_site = Building.new(type, Rect2i(world.depot(), Vector2i.ONE))
+	var b := Building.new(type, Rect2i(world.depot(), Vector2i.ONE))
+	if world.keep_site == null:
+		world.keep_site = b
+	elif type == "repair":
+		keep_later = world.keep_site
+		world.keep_site = b
+	else:
+		keep_later = b
+
+
+func repairing() -> bool:
+	return world.keep_site != null and world.keep_site.type == "repair"
+
+
+## The expansion or reinforcement that has been ordered, also while it waits for a repair. Or null.
+func keep_work() -> Building:
+	return keep_later if repairing() else world.keep_site
 
 
 ## Dwarves whose pick is worse than this and for whom none is on the way.
