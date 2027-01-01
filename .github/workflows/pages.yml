@@ -1,0 +1,56 @@
+# Builds the game for the browser and puts it on GitHub Pages.
+# Start it by hand: Actions, "Publish to the web", Run workflow. Pages has to be set to "GitHub Actions" once.
+name: Publish to the web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+env:
+  GODOT: 4.8-stable
+  TEMPLATES: 4.8.stable
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          cd "$RUNNER_TEMP"
+          from="https://github.com/godotengine/godot/releases/download/$GODOT"
+          curl -fsSLO "$from/Godot_v${GODOT}_linux.x86_64.zip"
+          curl -fsSLO "$from/Godot_v${GODOT}_export_templates.tpz"
+          curl -fsSLO "$from/SHA512-SUMS.txt"
+          grep -E " \*?Godot_v${GODOT}_(linux\.x86_64\.zip|export_templates\.tpz)$" SHA512-SUMS.txt > wanted.txt
+          test "$(wc -l < wanted.txt)" = 2
+          sha512sum -c wanted.txt
+          unzip -q "Godot_v${GODOT}_linux.x86_64.zip"
+          to="$HOME/.local/share/godot/export_templates/$TEMPLATES"
+          mkdir -p "$to"
+          unzip -qj "Godot_v${GODOT}_export_templates.tpz" templates/version.txt templates/web_nothreads_release.zip templates/web_nothreads_debug.zip -d "$to"
+          rm "Godot_v${GODOT}_export_templates.tpz"
+      - name: Build
+        run: |
+          godot="$RUNNER_TEMP/Godot_v${GODOT}_linux.x86_64"
+          "$godot" --headless --path . --import
+          mkdir -p build/web
+          "$godot" --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.wasm
+          test "$(stat -c %s build/web/index.pck)" -gt 20000000
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -14,6 +14,7 @@ const LAST := 20.0  ## a piece with fewer seconds left does not go on, but begin
 static var me: Music
 
 var pieces := {}  ## kind -> paths
+var ready_made: Array[AudioStream] = []  ## keeps the unpacked pieces in a browser
 var kind := ""
 var player: AudioStreamPlayer
 var before := ""  ## path of the last piece, not played twice in a row
@@ -29,6 +30,11 @@ static func want(root: Node, what: String) -> void:
 		me.name = "Music"
 		me.process_mode = Node.PROCESS_MODE_ALWAYS
 		me.pieces = find("res://music")
+		if View.web():  # a browser unpacks a whole piece before it plays. Better while the game loads than in a raid
+			for paths: Array in me.pieces.values():
+				for path: String in paths:
+					me.ready_made.append(load(path))
+					AudioServer.register_stream_as_sample(me.ready_made[-1])
 		root.add_child.call_deferred(me)
 	me.change(what)
 

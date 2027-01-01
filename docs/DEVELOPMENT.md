@@ -337,6 +337,16 @@ godot --headless --path . --export-release "Windows Desktop" build/SummitKeep.ex
 
 The export needs the export templates of the same Godot version (in the editor: Editor, Manage Export Templates). The result is a single file for 64-bit Windows that needs nothing else. It is not signed, so Windows warns when it comes from the internet. Arguments for the game come after `--`. The icon `art/icon.png` is made from the finished keep by `tools/make_icon.gd`.
 
+### In the browser
+
+The preset `Web` makes a page out of the game: `godot --headless --path . --export-release Web build/web/index.html`. It has to come from a server, for example `python -m http.server --directory build/web`. The workflow `.github/workflows/pages.yml` builds it and puts it on GitHub Pages, started by hand under Actions.
+
+- It runs without threads, because GitHub Pages does not send the headers they need.
+- `View.web()` tells the game where it is: no "Quit", no full screen at the start, and a save when the player turns to another window.
+- Browsers play finished samples. So the pieces of music are unpacked while the game loads (`Music.want`), which would otherwise stop a raid for up to a second, and the effects on the buses (echo of the tunnels, limiter) are missing.
+- Most of the time goes into drawing, 10 to 13 ms for 800 draw calls on the PC of the developer. All scripts together take 2 to 5 ms.
+- Large pictures are imported with `compress/mode=1` and a quality of 0.92. That took the game data from 85 to 34 MB. New large pictures should get the same setting.
+
 ### Tests
 
 ```sh

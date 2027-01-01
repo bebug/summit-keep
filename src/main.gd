@@ -384,13 +384,19 @@ func _restart(start: Dictionary) -> void:
 
 func save_and_quit() -> void:
 	if save_game(true):
-		get_tree().quit()
+		if View.web():  # a page cannot close itself
+			_restart({})
+		else:
+			get_tree().quit()
 	else:
 		menu.show_pause("Could not save the game")
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and playing and args.is_empty():
+		save_game(true)
+	# nobody tells the game that its page is closed, so it saves whenever the player turns to something else
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and View.web() and playing and args.is_empty() and not menu.visible and raid.calm():
 		save_game(true)
 
 
@@ -1623,7 +1629,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				drag_to.y = drag_from.y  # floors are level
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed):
-			View.set_full(not View.full)
+			View.toggle()
 			if menu.visible and menu.again.is_valid():
 				menu.again.call()  # its button tells
 			return

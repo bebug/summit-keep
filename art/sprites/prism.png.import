@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/prism.png-78b643d3b6d72517f40455f60febdf3d.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

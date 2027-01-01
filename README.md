@@ -4,13 +4,15 @@
 
 A clan of dwarves lives inside a mountain. On the summit stands the keep of their human friends, and wave after wave of elves climbs up to take it. You dig into the mountain, build workshops in its caves and set traps behind the rock, right beside the path the elves have to take.
 
-Every mountain is generated anew. The game is in English, runs on Windows and is played with mouse and keyboard or with a controller.
+Every mountain is generated anew. The game is in English, runs in the browser and on Windows, and is played with mouse and keyboard or with a controller.
 
 **Contents:** [Start the game](#start-the-game) · [Goal](#goal) · [Your first minutes](#your-first-minutes) · [Digging](#digging) · [Buildings](#buildings) · [Dwarves](#dwarves) · [Defence](#defence) · [Elves](#elves) · [Bosses](#bosses) · [The keep](#the-keep) · [Weather](#weather) · [Saving](#saving) · [Controls](#controls)
 
 ## Start the game
 
-The game runs from its source with [Godot 4.8](https://godotengine.org/download).
+**[Play it in your browser](https://bebug.github.io/summit-keep/)**, nothing to install. It is made for a computer with a mouse or a controller. The first visit loads about 45 MB. Your mountains are kept in this browser, and they are gone when you clear its data.
+
+It also runs from its source with [Godot 4.8](https://godotengine.org/download), a little faster and with the echo of the caves:
 
 1. Download or clone this repository.
 2. Open Godot, choose **Import** and pick the file `project.godot`.

@@ -184,7 +184,8 @@ func show_start() -> void:
 	_button("New mountain", _new_mountain.bind(show_start))
 	_button("Settings", show_settings.bind(show_start))
 	_button("Controls", show_controls.bind(show_start))
-	_button("Quit", func(): main.get_tree().quit())
+	if not View.web():
+		_button("Quit", func(): main.get_tree().quit())
 
 
 func show_pause(text := "") -> void:
@@ -196,7 +197,7 @@ func show_pause(text := "") -> void:
 	_button("Settings", show_settings.bind(show_pause))
 	_button("Controls", show_controls.bind(show_pause))
 	_button("New mountain", _ask_new)
-	_button("Save and quit", main.save_and_quit)
+	_button("Save and go to the title" if View.web() else "Save and quit", main.save_and_quit)
 
 
 ## Sliders for the volume, full screen or window, and less motion. `to` is the page to return to.
@@ -233,8 +234,8 @@ func show_settings(to: Callable) -> void:
 	_button("Sound is off" if Sound.muted else "Sound is on", func():
 		Sound.set_muted(not Sound.muted)
 		show_settings(to))
-	_button("Full screen: on" if View.full else "Full screen: off", func():
-		View.set_full(not View.full)
+	_button("Full screen" if View.web() else ("Full screen: on" if View.full else "Full screen: off"), func():
+		View.toggle()
 		show_settings(to))
 	var less := _button("Less motion: on" if Bounce.calm else "Less motion: off", func():
 		Bounce.set_calm(not Bounce.calm)
@@ -348,7 +349,8 @@ func show_defeat() -> void:
 	if SaveGame.taken().any(func(p: int): return p != main.place):
 		_button("Other mountains", show_places.bind(show_defeat))
 	_button("New mountain", _new_mountain.bind(show_defeat))
-	_button("Quit", func(): main.get_tree().quit())
+	if not View.web():
+		_button("Quit", func(): main.get_tree().quit())
 
 
 func _load(path: String) -> void:
