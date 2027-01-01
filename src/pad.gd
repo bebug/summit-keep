@@ -159,6 +159,8 @@ func _on_button(b: int, pressed: bool) -> void:
 			main.menu.show_pause()
 		JOY_BUTTON_BACK:
 			main.set_speed(main.last_speed if main.speed == 0.0 else 0.0)
+		JOY_BUTTON_LEFT_STICK:
+			main.call_repair()
 		JOY_BUTTON_RIGHT_STICK:
 			main.set_speed(main.last_speed if main.speed == 0.0 else {1.0: 2.0, 2.0: 4.0}.get(main.speed, 1.0))
 

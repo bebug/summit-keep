@@ -238,6 +238,7 @@ The pictures in `art/pages` are made with a picture AI, which Steam wants to be 
 | Click a building | Select it: assign or release its dwarf, product, bolts, refill |
 | E / B / X | Tool: dig / build / cancel. B again closes the build tree |
 | L | Aim lightning at the elves, one click picks an elf, a second one strikes; L again, right click or Esc stops |
+| R | Order a repair of the keep (`main.call_repair`) |
 | Esc | Back to digging; again: menu |
 | U | Order the next level of the selected building, with Shift up to ten |
 | F5 | Save |
@@ -251,7 +252,7 @@ The pictures in `art/pages` are made with a picture AI, which Steam wants to be 
 
 | Input | Action |
 |---|---|
-| Left stick | Pointer; at the edge of the screen it pushes the view |
+| Left stick | Pointer; at the edge of the screen it pushes the view. Pressed: order a repair of the keep |
 | Cross | One cell further; in menus and boxes to the next button, in the build tree to the next building; from a chosen building into its panel; while aiming lightning to the next elf |
 | A | Left mouse button: choose, hold and drag to mark |
 | B | Back: to digging, or one page back in the menu. During a drag: mark nothing |

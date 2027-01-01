@@ -1124,6 +1124,21 @@ func order_repair() -> void:
 		_start_keep_site("repair")
 
 
+## The same by key or stick, wherever the player looks. So it tells what comes of it.
+func call_repair() -> void:
+	if can_repair():
+		order_repair()
+		sound.ui("click")
+		hud.flash("The keep will be repaired", 2.5)
+	elif raid.keep_hp >= raid.max_hp():
+		hud.flash("The keep is whole", 2.0)
+	elif repairing():
+		hud.flash("Dwarves are already repairing the keep", 2.5)
+	else:
+		sound.ui("deny")
+		hud.flash("Repairs need " + cost_text(repair_cost()), 3.0)
+
+
 func wave_started() -> void:
 	if playing and args.is_empty():
 		save_game(true)
@@ -1732,6 +1747,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				set_mode("dig" if mode == "build" and build_type == "" else "build")
 			KEY_L:
 				aim_smite()
+			KEY_R:
+				call_repair()
 			KEY_ESCAPE:
 				if mode == "dig" and selected == null:
 					menu.show_pause()

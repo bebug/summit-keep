@@ -19,5 +19,8 @@ func _process(_d) -> bool:
 	if t == 5 + HOLD: mouse(false)
 	if t == 8 + HOLD:
 		ck("stage %d ordered" % (k + 1), m.world.keep_site != null and m.world.keep_site.type == ("keep" if k < 3 else "reinforce")); k += 1
-		if k == 4: ck("as large as the others", m.hud.keep_btn.size == m.hud.tree.boxes["house"].size); return true
+		if k == 4:
+			m.world.keep_site = null; m.raid.keep_hp = 20.0; var e = InputEventKey.new(); e.keycode = KEY_R; e.pressed = true; root.push_input(e, true); ck("R repairs", m.repairing())
+			ck("as large as the others", m.hud.keep_btn.size == m.hud.tree.boxes["house"].size)
+			return true
 	return false

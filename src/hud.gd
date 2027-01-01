@@ -565,9 +565,9 @@ func _refresh_defence() -> void:
 	smite_btn.price("Lightning", {"gold": raid.smite_price()}, main.res)
 	repair_btn.disabled = not main.can_repair()
 	if main.repairing():
-		repair_btn.plain("Repair\ndwarves are at work")
+		repair_btn.plain(Keys.say("Repair  {repair}\ndwarves are at work"))
 	else:
-		repair_btn.price("Repair", main.repair_cost(), main.res)
+		repair_btn.price(Keys.say("Repair  {repair}"), main.repair_cost(), main.res)
 	if raid.calm():
 		var what: Dictionary = Raid.THEMES[raid.next_theme]
 		wave_label.text = "%s\nWave %d in %d:%02d" % [what["name"], raid.wave + 1, int(raid.timer) / 60, int(raid.timer) % 60]

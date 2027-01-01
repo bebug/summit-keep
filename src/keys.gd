@@ -16,10 +16,11 @@ const RS := "\uE009"
 const CROSS := "\uE00A"
 const VIEW := "\uE00B"
 const MENU := "\uE00C"
-const PUSH := "\uE00D"
+const PUSH := "\uE00D"  ## right stick pressed
+const PUSH_L := "\uE00E"  ## left stick pressed
 ## name -> [mouse and keyboard, controller]
 const WORDS := {
-	"dig": ["[E]", B], "build": ["[B]", Y], "cancel": ["[X]", X], "smite": ["[L]", LB], "menu": ["[Esc]", MENU], "level": ["[U]", ""],
+	"dig": ["[E]", B], "build": ["[B]", Y], "cancel": ["[X]", X], "smite": ["[L]", LB], "menu": ["[Esc]", MENU], "level": ["[U]", ""], "repair": ["[R]", PUSH_L],
 	"pause": ["[Space]", VIEW], "speed1": ["[1]", PUSH], "speed2": ["[2]", PUSH], "speed4": ["[3]", PUSH], "save": ["[F5]", ""],
 	"Click": ["Click", "Press " + A], "click": ["click", "press " + A + " on"], "Clickon": ["Click", "Press " + A + " on"], "again": ["Click again", "Press " + A + " again"], "drag": ["Drag it", "Hold " + A + " and drag it"],
 	"more": ["Hold Shift", "Hold " + RB], "stop": ["Right mouse button or Esc", B], "mute": ["M switches the sound off and on during the game", CROSS + " left and right change the volume"],
@@ -34,6 +35,7 @@ const LIST := [
 	["X", X, "Cancel orders and tear down buildings"],
 	["Hold Shift", RB, "Build several, or order ten levels at once"],
 	["L", LB, "Lightning, while elves attack"],
+	["R", PUSH_L, "Repair the keep"],
 	["", LB + " " + RB, "Living, Production or Traps in the build tree"],
 	["Mouse wheel", LT + " " + RT, "Zoom"],
 	["Drag with the right button, or W A S D", RS, "Move the view"],

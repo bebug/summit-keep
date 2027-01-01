@@ -102,6 +102,9 @@ func play():
 	var at0 = p.at; p.run(0.05, Vector2(1, 0), Vector2.ZERO, 0.0); ck("pointer moves in the pause", p.at.x > at0.x + 20)
 	await tap(JOY_BUTTON_BACK); ck("goes on", m.speed == 1.0)
 	await tap(JOY_BUTTON_RIGHT_STICK); ck("twice the speed", m.speed == 2.0); await tap(JOY_BUTTON_RIGHT_STICK); await tap(JOY_BUTTON_RIGHT_STICK); ck("around", m.speed == 1.0)
+	m.world.keep_site = null; m.keep_later = null; m.raid.keep_hp = m.raid.max_hp(); await tap(JOY_BUTTON_LEFT_STICK); ck("nothing to repair", not m.repairing() and m.hud.flash_text == "The keep is whole")
+	m.raid.keep_hp = 20.0; var had = m.res.stone; m.res.stone = 0; await tap(JOY_BUTTON_LEFT_STICK); ck("repair too dear", not m.repairing() and m.hud.flash_text.begins_with("Repairs need")); m.res.stone = maxi(had, 100)
+	await tap(JOY_BUTTON_LEFT_STICK); ck("left stick repairs", m.repairing()); m.hud._refresh_defence(); m.world.keep_site = null; m.raid.keep_hp = m.raid.max_hp()
 	var z = m.cam.zoom.x; p.run(0.05, Vector2.ZERO, Vector2.ZERO, 1.0); ck("trigger zooms", m.cam.zoom.x > z)
 	var cx = m.cam.position; p.run(0.05, Vector2.ZERO, Vector2(-1, 0), 0.0); p.run(0.05, Vector2.ZERO, Vector2(-1, 0), 0.0); ck("right stick moves the view", m.cam.position != cx)
 	# chip opens under the pointer, the cross goes into it

@@ -206,6 +206,7 @@ There are five places for five mountains. The game saves by itself every two min
 | Right click, Esc | Back to digging; Esc again opens the menu |
 | E / B / X | Dig / build / cancel |
 | L | Lightning |
+| R | Repair the keep |
 | U | Upgrade the selected building, with Shift up to ten levels |
 | Right or middle drag, WASD, arrows | Move the view |
 | Mouse wheel | Zoom |
@@ -221,7 +222,7 @@ Use the cancel tool with a click on a finished building to remove it. You get ha
 
 | Input | Action |
 |---|---|
-| Left stick | Pointer |
+| Left stick | Pointer; press it to repair the keep |
 | Right stick | Move the view; press it to change the speed |
 | D-pad | One cell further, or to the next button |
 | A | Choose; hold and drag to mark |

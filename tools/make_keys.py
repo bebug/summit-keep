@@ -112,7 +112,7 @@ SIGNS = [
     stick("L"), stick("R"), cross(),
     small([(CREAM, frame(330, MID - 60, 620, MID + 210)), (GREY, [rounded(440, MID - 220, 760, MID + 80, 10, 10)]), (CREAM, frame(460, MID - 200, 750, MID + 70))]),
     small([(CREAM, sum((line([(330, MID + d), (750, MID + d)], 80) for d in (-170, 0, 170)), []))]),
-    pushed("R"),
+    pushed("R"), pushed("L"),
 ]
 
 
