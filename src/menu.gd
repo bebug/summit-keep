@@ -4,6 +4,10 @@ extends CanvasLayer
 
 const PAGES := "res://art/pages/"
 const PICTURE := 460.0  ## side of the picture of a boss
+## Where the eyes are in the pictures of the bosses, in parts of the picture. Of the rider, not of her eagle.
+const EYES := {"bulwark": [Vector2(0.417, 0.320), Vector2(0.487, 0.300)], "rider": [Vector2(0.503, 0.351), Vector2(0.567, 0.349)],
+	"witch": [Vector2(0.455, 0.402), Vector2(0.519, 0.394)], "king": [Vector2(0.478, 0.313), Vector2(0.533, 0.314)]}
+const CROSS_OUT := 1.6  ## seconds until a beaten boss is grey and crossed out
 const TITLE_WAY := 0.40  ## the menu of the title stands in this left part of the picture
 const TITLE_DOWN := 0.345  ## and below this, under the name carved in it
 const TITLE_SPARE := 0.025  ## so much of the left and upper edge may be cut off without touching the name
@@ -311,14 +315,14 @@ func _ask_new() -> void:
 
 
 ## A boss speaks to the player. `facts` is for the player's own use, `icon` belongs to it.
-func show_boss(kind: String, head: String, words: String, facts: String, answer: String, icon: Texture2D = null) -> void:
+func show_boss(kind: String, head: String, words: String, facts: String, answer: String, icon: Texture2D = null, beaten := false) -> void:
 	_open(head, "", close)
 	ready_at = Time.get_ticks_msec() + int(CAREFUL * 1000)
-	_boss_row(kind, words, facts, icon)
+	_boss_row(kind, words, facts, icon, beaten)
 	_button(answer, close)
 
 
-func _boss_row(kind: String, words: String, facts: String, icon: Texture2D = null) -> void:
+func _boss_row(kind: String, words: String, facts: String, icon: Texture2D = null, beaten := false) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 26)
 	box.add_child(row)
@@ -337,6 +341,8 @@ func _boss_row(kind: String, words: String, facts: String, icon: Texture2D = nul
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pic.custom_minimum_size = Vector2(PICTURE, PICTURE)
 	frame.add_child(pic)
+	if beaten:
+		_cross_out(pic, kind)
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 24)
@@ -358,6 +364,21 @@ func _boss_row(kind: String, words: String, facts: String, icon: Texture2D = nul
 	_text(under, facts, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
+## The picture loses its colours, and a brush crosses out both eyes.
+func _cross_out(pic: TextureRect, kind: String) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/beaten.gdshader")
+	mat.set_shader_parameter("eyes", PackedVector2Array(EYES[kind]))
+	mat.set_shader_parameter("reach", EYES[kind][0].distance_to(EYES[kind][1]) * 0.6)  # so that the two do not run into each other
+	pic.material = mat
+	if Bounce.calm:
+		return
+	mat.set_shader_parameter("done", 0.0)
+	var t := pic.create_tween().set_ignore_time_scale()  # the game stands still
+	t.tween_interval(0.5)
+	t.tween_property(mat, "shader_parameter/done", 1.0, CROSS_OUT)
+
+
 func _text(to: Control, words: String, size: int) -> Label:
 	var l := Label.new()
 	l.text = words
@@ -370,7 +391,7 @@ func _text(to: Control, words: String, size: int) -> Label:
 
 func show_win() -> void:
 	_open("The Summit Keep stands!", "The Fallen king is beaten, the last assault is broken, and golden roofs shine over the valley.\nYour clan has completed its mountain.", close)
-	_boss_row("king", BossTalk.WORDS["king"]["falls"], "")
+	_boss_row("king", BossTalk.WORDS["king"]["falls"], "", null, true)
 	_button("Keep playing", close)
 	_button("New mountain", _ask_new)
 

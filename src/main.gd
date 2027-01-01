@@ -1219,14 +1219,14 @@ func _tell_tale() -> void:
 			facts += "\nThe plans for the %s are still to be won." % World.PICK_NAME[raid.bosses + 1].to_lower()
 		menu.show_boss(kind, "The %s got away" % called, BossTalk.WORDS[kind]["away"], facts, "Next time!")
 	elif tale[1] > Raid.BOSSES.size():
-		menu.show_boss(kind, "The %s is beaten again!" % called, BossTalk.WORDS[kind]["falls"], "", "Back to work!")
+		menu.show_boss(kind, "The %s is beaten again!" % called, BossTalk.WORDS[kind]["falls"], "", "Back to work!", null, true)
 	else:
 		var tier: int = tale[1]
 		var facts := "New: %s\nOrder it in the build menu, a forge makes it. It digs harder rock and digs faster." % World.PICK_NAME[tier]
 		var fresh := _fresh_buildings(tier)
 		if not fresh.is_empty():
 			facts += "\nNew to build: %s." % ", ".join(fresh)
-		menu.show_boss(kind, "The %s is beaten!" % called, BossTalk.WORDS[kind]["falls"], facts, "Dig deeper!", Hud.pick_head(tier))
+		menu.show_boss(kind, "The %s is beaten!" % called, BossTalk.WORDS[kind]["falls"], facts, "Dig deeper!", Hud.pick_head(tier), true)
 
 
 func _fresh_buildings(depth_: int) -> Array:

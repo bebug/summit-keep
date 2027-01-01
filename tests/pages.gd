@@ -5,6 +5,7 @@ func _initialize():
 	a = OS.get_cmdline_user_args(); load("res://src/main.gd").next_start = {"load": SaveGame.read(a[0])}
 	m = load("res://scenes/main.tscn").instantiate(); root.add_child(m)
 func shot(f): await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(a[1] + f)
+func crossed(x) -> bool: return x.get_children().any(func(c): return (c is TextureRect and c.material != null) or crossed(c))
 func key(c): var e := InputEventKey.new(); e.keycode = c; e.pressed = true; Input.parse_input_event(e)
 func texts(x) -> String:
 	var s := ""
@@ -33,6 +34,7 @@ func _process(_d) -> bool:
 			if m.menu.visible or wait > 400:
 				var t = texts(m.menu.box); ck("%s after the wave: %s" % [kind, m.menu.title.text], m.menu.visible and r.calm() and (t.contains("got away") if k == 4 else t.contains("beaten")))
 				if k < 3: ck("tells of the pick and buildings", t.contains(World.PICK_NAME[k + 1]) and (t.contains("New to build") or Building.DEPTH.values().count(k + 1) == 0))
+				ck("grey and crossed out only when beaten", crossed(m.menu.box) == (k != 4))
 				ck("plans are known", r.bosses == k + (0 if k == 4 else 1)); print(t); at = n + 45; step = 5
 		5: shot("b%d_2.png" % k); at = n + 3; step = 6
 		6:

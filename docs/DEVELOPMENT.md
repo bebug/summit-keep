@@ -315,6 +315,7 @@ shaders/blast.gdshader Explosions: flash, fireball, smoke, shock wave and sparks
 shaders/dust.gdshader  One cloud of dust or smoke
 shaders/flames.gdshader One tongue of fire or one spark
 shaders/brush.gdshaderinc Noise and brush strokes shared by the two
+shaders/beaten.gdshader Picture of a beaten boss: grey, both eyes crossed out with a brush (places: `GameMenu.EYES`)
 shaders/snow.gdshader  Falling snow in front of the open sky
 shaders/rain.gdshader  Rain in front of the open sky
 shaders/fir.gdshader   Fir trees: wind, snow, storm light
