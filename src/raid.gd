@@ -62,6 +62,9 @@ const BOSS_BACK := BOSS_REST + 1  ## who gets away at the gate comes again so ma
 const BOSS_AGAIN := 2.0  ## health of the bosses once all of them were beaten
 const BOSS_FORCE := 0.8  ## of their other elves
 const BOSSES := ["bulwark", "rider", "witch"]  ## in this order. Each drops the plans for the next better pick
+const TRAP_NEAR := 14.0  ## cells from a trap within which a boss goes at its own pace, and the king strikes the ground
+const BOSS_LEAD := 3.0  ## elsewhere a boss stays so many cells ahead of all who set out after it
+const BOSS_HURRY := 1.25  ## times as fast as the quickest of them, if they have come closer
 const FLY_HIGH := 3.4  ## cells the eagle flies above the path
 const FLY_LOW := 1.2  ## where rock hangs over the path
 const FLY_TIME := 8.0
@@ -734,6 +737,26 @@ func _march() -> void:
 			# the whole pack goes a little faster than its slowest would alone, and who is too far ahead waits
 			var together: float = slow[e.pack] * PACK_HASTE
 			e.stride = together * e.pace * clampf(1.0 - (ahead - PACK_SLACK) * 0.8, 0.35, 1.0)
+	_keep_lead(slow)
+
+
+## Bosses are slow. On a long way up everybody would pass them, and they would reach the traps last and alone.
+## So where there are no traps they keep ahead of those who set out after them. Blade dancers wait for nobody.
+func _keep_lead(slow: Dictionary) -> void:
+	for k in elves.size():
+		var boss := elves[k]
+		if not Elf.KINDS[boss.kind].has("boss") or boss.fury > 0 or boss.s > length - TRAP_NEAR or trap_near(at(boss.s)):
+			continue
+		var pace := 0.0
+		for e: Elf in elves.slice(k + 1):  # they stand in the order in which they set out
+			if e.kind != "dancer" and e.hp > 0.0 and e.pit <= 0.0 and not Elf.KINDS[e.kind].has("boss") and e.s > boss.s - BOSS_LEAD:
+				pace = maxf(pace, slow[e.pack] * PACK_HASTE if slow.has(e.pack) else Elf.KINDS[e.kind]["speed"])
+		boss.stride = maxf(boss.stride, pace * BOSS_HURRY * boss.pace)
+
+
+## True if the opening of a trap is close to this place.
+func trap_near(p: Vector2) -> bool:
+	return world.buildings.any(func(b: Building): return b.built and b.exit_s >= 0.0 and b.exit.distance_to(p) < TRAP_NEAR)
 
 
 func _run_wave(dt: float) -> void:
@@ -875,7 +898,7 @@ func _fly(e: Elf, dt: float) -> void:
 			main.sound.at_cell("leap", at(e.s))
 			main.sound.at_cell("cry_rider", spot(e))
 			main.overlay.add_pop(at(e.s) * World.CELL + Vector2(-40, -70), "It swoops at the keep!", Color(1.0, 0.55, 0.45), 2.0)
-	elif not e.resting and e.turn_t <= 0.0 and e.s < length - GUARD_REACH and not on_wall(e.s) and absf(at(e.s + 0.7).y - at(e.s - 0.7).y) < 1.0 and _under_sky(e.s):
+	elif not e.resting and e.turn_t <= 0.0 and e.s < length - GUARD_REACH and (e.s > length - TRAP_NEAR or trap_near(at(e.s))) and not on_wall(e.s) and absf(at(e.s + 0.7).y - at(e.s - 0.7).y) < 1.0 and _under_sky(e.s):
 		e.resting = true
 		e.turn_t = REST_TIME
 		main.sound.at_cell("leap", at(e.s))
@@ -922,7 +945,8 @@ func _grow_roots(e: Elf, dt: float) -> void:
 		main.overlay.add_pop(best.exit * World.CELL + Vector2(-24, -24), "Overgrown!", Color(0.92, 0.6, 1.0), 2.5)
 
 
-## Now and then the king stops and brings his hammer down on the ground.
+## Now and then the king stops and brings his hammer down on the ground. Without a trap close by there is nobody
+## to frighten and nothing to destroy, so he walks on.
 func _swing(e: Elf, dt: float) -> void:
 	if e.cast > 0.0:
 		var hit := HAMMER_TIME * (1.0 - HAMMER_HIT)
@@ -933,6 +957,9 @@ func _swing(e: Elf, dt: float) -> void:
 		return
 	e.turn_t -= dt
 	if e.turn_t <= 0.0 and not on_wall(e.s):
+		if not trap_near(at(e.s)):
+			e.rise = 0.0  # up again and without a blow: from now on he can be hurt
+			return
 		e.cast = HAMMER_TIME
 		e.turn_t = FURY_EVERY if e.fury == 2 else HAMMER_EVERY
 

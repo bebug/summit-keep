@@ -165,7 +165,7 @@ The first three bosses come with waves 10, 15 and 20. Each one you beat leaves t
 - **Bulwark** (plans for the iron pick). The shield stops everything that comes from the front. Hit the Bulwark from behind with traps further down the path, or while the boss climbs a wall, fights a guard or hacks at the gate. Trapdoors help, and burning pitch creeps under the shield.
 - **Eagle rider** (plans for the steel pick). In the air only bolts, crystal, arrows and lightning reach her. Now and then she lands to rest, and then everything does. From about halfway up she swoops at the keep after each rest.
 - **Root witch** (plans for the crystal pick). She lets roots grow over one trap after another, and dwarves have to chop them free. Spread your traps over the whole path and keep some dwarves free.
-- **Fallen king** (last assault). His hammer frightens dwarves away from their weapons, so have others ready to take over. Beaten once, he gets up again and runs for the gate, and now every blow destroys a trap. Lightning does him only half the harm.
+- **Fallen king** (last assault). Close to your traps he strikes the ground with his hammer, which frightens dwarves away from their weapons, so have others ready to take over. Beaten once, he gets up again and runs for the gate, and now every blow destroys a trap. Lightning does him only half the harm.
 
 Once the first three are beaten they come back, twice as tough.
 

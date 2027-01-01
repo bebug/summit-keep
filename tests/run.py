@@ -28,8 +28,8 @@ TESTS = {
     "springs": (True, [W10_AUTO, O], 17), "weight": (True, [W10_AUTO, O], 16), "grey": (True, [W10_AUTO, O], 7), "pause": (True, [O], 5),
     "lightning_flash": (True, [], 1), "king": (False, [W10_AUTO], 16), "old_save": (False, [OLD], 8), "levels": (False, SEED, 22),
     "traps_special": (False, SEED, 28), "rules": (False, SEED, 49), "crafts": (False, SEED, 1), "picks": (False, SEED, 20),
-    "buttons": (False, SEED, 11), "pace": (False, SEED, 20), "snow": (False, SEED, 16), "bosses": (False, SEED, 37), "bulwark": (False, SEED, 20), "cries": (False, SEED, 9), "march": (False, SEED, 12),
-    "humans": (False, SEED, 12), "pockets": (False, SEED, 32), "smoke": (False, SEED, 8), "seat": (False, SEED, 7), "hold": (False, SEED, 6), "swap": (False, SEED, 7), "gate": (False, SEED, 4), "fare": (False, SEED, 9), "stages": (False, SEED, 19), "falls": (False, SEED, 5),
+    "buttons": (False, SEED, 11), "pace": (False, SEED, 20), "snow": (False, SEED, 16), "bosses": (False, SEED, 38), "bulwark": (False, SEED, 20), "cries": (False, SEED, 9), "march": (False, SEED, 12),
+    "humans": (False, SEED, 12), "pockets": (False, SEED, 32), "smoke": (False, SEED, 8), "seat": (False, SEED, 7), "hold": (False, SEED, 6), "swap": (False, SEED, 7), "gate": (False, SEED, 4), "lead": (True, [W14], 10), "fare": (False, SEED, 9), "stages": (False, SEED, 19), "falls": (False, SEED, 5),
     "shun": (False, SEED, 11), "storm": (False, SEED, 11), "lightning": (False, SEED, 20),
 }
 

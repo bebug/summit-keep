@@ -49,7 +49,8 @@ func _process(dt) -> bool:
 				if blows == 1: ck("a blow costs the nearest trap: " + had[0].type, now.size() == had.size() - 1 and not now.has(had[0]) and m.selected == null and not m.world.occupied.values().has(had[0]))
 				if blows == 1: ck("no other building", m.world.buildings.filter(func(b): return b.exit_s < 0.0).size() == keepb); ck("nobody works there any more", m.dwarves.all(func(d): return d.home != had[0] and d.site != had[0] and d.supply != had[0]))
 				if blows > 1 and had.size() > 0: every = every and now.size() == had.size() - 1
-				if had.is_empty(): ck("one trap per blow, %d blows, and one without any left" % blows, every); over = true; last = n - 130; e.hp = 0.0; r.queue = []
+			if at0 > 0 and n == at0 + 900:  # he would have struck again long ago
+				ck("one trap per blow, %d blows, and none without a trap close by" % blows, every and not r.trap_near(r.at(e.s))); over = true; last = n - 130; e.hp = 0.0; r.queue = []
 			if not over: return false
 		if over and n == last + 140: ck("time to see him fall", r.last_stand == 2 and not m.menu.visible and m.win_t > 6.0 and m.fireworks.left > 20.0); m.win_t = 3.0
 		if over and n == last + 340: ck("second defeat is the end, mountain won", r.elves.is_empty() and r.last_stand == 2 and m.menu.visible and not r.storming()); return true
