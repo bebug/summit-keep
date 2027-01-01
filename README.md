@@ -122,7 +122,7 @@ Traps stand inside the mountain and strike through the crust. Each needs a room 
 | Rockfall | 15 stone | Stone | Rocks tumble down a steep part of the path |
 | Bolt thrower | 10 stone, 2 iron | Bolts | Shoots at single elves up to 10 cells away; needs free sight |
 | Rolling boulder ³ | 10 stone, 4 beams, 1 gear | Boulders | Hits every elf on its way down; belongs at the top of a long slope |
-| Trapdoor ³ | 6 beams, 2 gears | None | Drops elves onto spikes and holds them there; needs level ground above |
+| Trapdoor ³ | 6 beams, 2 gears | None | Drops up to 4 elves onto spikes and holds them there, the others walk across; needs level ground above |
 | Pitch spout ³ | 10 stone, 4 beams, 2 pipes | Pitch | Slows everybody who walks in it, holds blade dancers fast, and it can burn |
 | Steam vent ³ | 4 blocks, 4 pipes | Coal | Scalds all elves close by, armour or not |
 | Blast chamber ³ | 4 blocks, 4 iron | Powder | Blows up everything within 3 cells and lights pitch |

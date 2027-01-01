@@ -46,7 +46,7 @@ const TYPES := {
 	"roller": {"name": "Rolling boulder", "size": Vector2i(2, 2), "cost": {"stone": 10, "beams": 4, "gears": 1}, "time": 10.0,
 		"tip": "Sends one big boulder down the path. It hits every elf on its way. Needs an assigned dwarf during a wave.\nMust touch the outer crust at the top of a long slope. Needs boulders from the stonecutter."},
 	"trapdoor": {"name": "Trapdoor", "size": Vector2i(2, 2), "cost": {"beams": 6, "gears": 2}, "time": 10.0,
-		"tip": "Opens under the elves and drops them onto spikes. Needs no ammunition, a dwarf winds it up again.\nMust stand right below the path, with only the outer crust between."},
+		"tip": "Opens under the elves and drops up to 4 of them onto spikes, the others walk across. Needs no ammunition, a dwarf winds it up again.\nMust stand right below the path, with only the outer crust between."},
 	"spout": {"name": "Pitch spout", "size": Vector2i(2, 2), "cost": {"stone": 10, "beams": 4, "pipes": 2}, "time": 10.0,
 		"tip": "Pours pitch over the path below. Elves in it are slow, and a blast or a crystal beam sets it on fire. Needs an assigned dwarf during a wave.\nMust touch the outer crust beside the path. Needs pitch."},
 	"steam": {"name": "Steam vent", "size": Vector2i(2, 2), "cost": {"blocks": 4, "pipes": 4}, "time": 10.0,
@@ -143,6 +143,7 @@ var picks := []  ## forge: finished picks
 var kind := 0  ## mine: ore kind of the vein
 var ammo := 0  ## trapdoor: 1 while it is wound up
 var reload := 0.0
+var caught := 0  ## trapdoor: elves it has taken since it opened
 var exit := Vector2.ZERO  ## opening in the crust, in cells
 var exit_s := -1.0  ## where on the elf path it is
 var supplier: Dwarf  ## who is fetching ammunition or input
@@ -298,7 +299,7 @@ func overgrow() -> void:
 
 
 func to_save() -> Dictionary:
-	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "level": level, "ordered": ordered, "dealt": dealt, "dealt_wave": dealt_wave, "works": works.progress if works else -1.0, "vines": vines.progress if vines else -1.0, "ammo": ammo, "refill": refill, "bolts_on": bolts_on}
+	return {"type": type, "rect": rect, "built": built, "progress": progress, "stock": stock, "batch": batch, "out": out.duplicate(), "pick": pick, "picks": picks.duplicate(), "make": make, "reload": reload, "kind": kind, "level": level, "ordered": ordered, "dealt": dealt, "dealt_wave": dealt_wave, "works": works.progress if works else -1.0, "vines": vines.progress if vines else -1.0, "ammo": ammo, "caught": caught, "refill": refill, "bolts_on": bolts_on}
 
 
 ## Older saved games had one smelter for both metals.
@@ -314,7 +315,7 @@ func _split_smelter() -> void:
 
 static func from_save(d: Dictionary) -> Building:
 	var b := Building.new(d["type"], d["rect"])
-	for k in ["built", "progress", "stock", "batch", "out", "pick", "picks", "make", "reload", "kind", "level", "ordered", "dealt", "dealt_wave", "ammo", "refill", "bolts_on"]:
+	for k in ["built", "progress", "stock", "batch", "out", "pick", "picks", "make", "reload", "kind", "level", "ordered", "dealt", "dealt_wave", "ammo", "caught", "refill", "bolts_on"]:
 		b.set(k, d.get(k, b.get(k)))
 	if b.type == "smelter":
 		b._split_smelter()

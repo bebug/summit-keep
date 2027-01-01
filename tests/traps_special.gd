@@ -47,6 +47,10 @@ func _process(_d):
 	da.hp = 1000.0; R.rocks = [{"s": da.s + 4, "from": da.s + 4, "v": 6.0, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true, "power": 1.0, "by": null}]; run(1.0); ck("and the boulder hits", da.hp < 1000.0 and da.leap == 0.0)
 	da.s = tr.exit_s; da.hp = 1000.0; R.rocks.clear(); tr.ammo = 1; R.pools = [{"from": da.s + 1.0, "to": da.s - 6.0, "t": 99.0, "fire": false}]; run(0.1); ck("and the trapdoor takes them", da.pit > 0.0 and tr.ammo == 0); da.pit = 0.0; R.pools.clear()
 	ck("info", m._cell_info(Vector2i(R.at(da.s) - Vector2(0, 0.8))).begins_with("Blade dancer"))
+	# only four fit into the trapdoor
+	R.elves.clear(); tr.ammo = 1; tr.reload = 0.0; var crowd = range(7).map(func(k): var e = elf("warrior", tr.exit_s - 0.3 - k * 0.2); e.hp = 500.0; e.held = false; return e); run(1.5)
+	ck("four fall in, three walk across", crowd.filter(func(e): return e.pit > 0.0).size() == 4 and crowd.filter(func(e): return e.pit <= 0.0 and e.hp == 500.0 and e.s > tr.exit_s).size() == 3)
+	R.elves.clear(); run(4.0); tr.ammo = 1; var next_ = elf("warrior", tr.exit_s - 0.2); run(0.5); ck("wound up it takes elves again", next_.pit > 0.0 and tr.caught == 1); R.elves.clear()
 	# sulphur in new and old games
 	var cells = w.vein.count(5); ck("sulphur veins (%d cells)" % cells, cells > 40)
 	R.pools = [{"from": 50.0, "to": 44.0, "t": 5.0, "fire": true}]; m.world.buildings.clear()

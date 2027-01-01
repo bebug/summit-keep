@@ -7,8 +7,9 @@ const CALM := 240.0  ## between the end of a wave and the next one
 const CALM_FIRST := 110.0  ## the same after the first wave. It grows to CALM
 const CALM_FULL := 9  ## after this wave
 const MUSTER := 15.0  ## crews go to their weapons this long before a wave
-const SPAWN_GAP := 2.2  ## seconds for each elf, on average: they come in packs
+const SPAWN_GAP := 2.2  ## seconds for each elf, if the packs came without hurry
 const PACK_GAP := 0.4  ## seconds between two elves of a pack
+const PACK_REST := 0.6  ## so much of the time between two packs is left
 const PACK := [3, 8]  ## elves in a pack, in the first wave and at most
 const PACK_STEP := 0.85  ## cells from one to the next
 const PACK_SLACK := 0.25  ## so far from their place nobody cares
@@ -133,6 +134,7 @@ const ROLL_DROP := 7.0  ## needed descent over the last 16 cells of path
 const PIT_REACH := 0.7  ## a trapdoor takes elves this close to its middle
 const PIT_DAMAGE := 40.0
 const PIT_OPEN := 4.0  ## seconds a trapdoor stays open
+const PIT_ROOM := 4  ## elves that fit in. The others walk across
 const PIT_TIME := 3.0  ## to climb out again
 const PIT_SLOPE := 0.25  ## steepest path a trapdoor fits into
 
@@ -710,7 +712,7 @@ func _form_pack() -> void:
 	queue = quick + others + rest
 	pack_left = pack_size
 	pack_no += 1
-	pack_rest = maxf((RUSH_GAP if theme == "rush" else SPAWN_GAP) * pack_size - PACK_GAP * (pack_size - 1), PACK_GAP)
+	pack_rest = maxf(((RUSH_GAP if theme == "rush" else SPAWN_GAP) * pack_size - PACK_GAP * (pack_size - 1)) * PACK_REST, PACK_GAP)
 
 
 ## How fast everybody in a pack walks: nobody runs away from the last one, and who is behind hurries.
@@ -1226,12 +1228,14 @@ func _elf_below(b: Building, way: float) -> bool:
 	return elves.any(func(e: Elf): return not e.aloft() and e.fury != 1 and e.s < b.exit_s and e.s > b.exit_s - way and not proof(e))
 
 
-## Opens under the first elf who steps on it. Others may follow while it is open.
+## Opens under the first elf who steps on it. Others follow while it is open, until it is full.
 ## Who sits in it is held fast, and everything else still hits them.
 func _run_trapdoor(b: Building) -> void:
 	if b.ammo == 0 and b.reload <= 0.0:
 		return
 	for e in elves:
+		if b.ammo == 0 and b.caught >= PIT_ROOM:
+			return
 		if e.pit <= 0.0 and e.hp > 0.0 and e.fury != 1 and not e.aloft() and absf(e.s - b.exit_s) < PIT_REACH:
 			if _can_leap(e):
 				_jump(e)
@@ -1240,7 +1244,9 @@ func _run_trapdoor(b: Building) -> void:
 				b.ammo = 0
 				b.progress = 0.0
 				b.reload = PIT_OPEN
+				b.caught = 0
 				main.sound.at_cell("hatch", at(b.exit_s))
+			b.caught += 1
 			e.pit = PIT_TIME
 			e.s = b.exit_s
 			_hit(e, PIT_DAMAGE * b.power(), "fall", b)
