@@ -152,7 +152,7 @@ How the game works inside, what has been built and why. How to play it stands in
 | Crystal beam | 3 steel, 2 gears, 3 crystal | 1 crystal per 6 seconds, holds 6 | 9 damage per second to the elf closest to the keep, 12 cells reach, needs free sight |
 
 - **Fire.** A blast or a crystal beam lights pitch. It burns for 6 seconds and does 5 damage per second to everybody in it.
-- **Special elves.** Druids (from wave 5) heal the elves around them. Blade dancers (wave 6) are fast and leap over rocks, boulders and trapdoors. Ironclads (wave 7) take half damage from bolts, arrows, swords and rocks, full damage from powder, fire, steam, crystal and trapdoors. Point at an elf to read this in the game.
+- **Special elves.** Druids (from wave 5) heal the elves around them. Blade dancers (wave 6) are fast and leap over rocks, boulders and trapdoors. In pitch they walk at 15 % speed and cannot leap (`Raid._can_leap`). Ironclads (wave 7) take half damage from bolts, arrows, swords and rocks, full damage from powder, fire, steam, crystal and trapdoors. Point at an elf to read this in the game.
 - Saved games from before M3c load: every dwarf keeps the pick the colony had, sulphur is added to undug rock.
 
 ### What M3d contains

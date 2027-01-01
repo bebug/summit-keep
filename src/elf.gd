@@ -8,7 +8,7 @@ const KINDS := {
 	"druid": {"name": "Druid", "hp": 35.0, "speed": 2.0, "power": 3.0, "loot": 4, "first": 5, "stage": 2,
 		"hint": "Druids heal the elves around them"},
 	"dancer": {"name": "Blade dancer", "hp": 30.0, "speed": 3.8, "power": 8.0, "loot": 4, "first": 6, "stage": 2, "leaps": true,
-		"hint": "Blade dancers leap over rocks and trapdoors"},
+		"hint": "Blade dancers leap over rocks and trapdoors, but not while they stick in pitch"},
 	"ironclad": {"name": "Ironclad", "hp": 90.0, "speed": 1.4, "power": 16.0, "loot": 7, "first": 7, "stage": 3, "armour": 0.5,
 		"hint": "Ironclads shrug off bolts and rocks. Use powder, fire, steam or crystal"},
 	"captain": {"name": "Captain", "hp": 260.0, "speed": 1.5, "power": 40.0, "loot": 24, "first": 10, "stage": 3, "armour": 0.7, "size": 1.3,

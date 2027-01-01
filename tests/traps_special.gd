@@ -43,6 +43,9 @@ func _process(_d):
 	# dancer
 	clear(); var tr = trap("trapdoor", 60, 250); tr.ammo = 1; var da = elf("dancer", tr.exit_s - 1.0); run(1.2); ck("dancer leaps over the hatch", da.hp == 30 and tr.ammo == 1 and da.s > tr.exit_s + 0.7)
 	R.rocks.append({"s": da.s + 4, "from": da.s + 4, "v": 6.0, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true}); run(1.0); ck("and over the boulder", da.hp == 30)
+	var foot = da.s; R.pools = [{"from": foot + 1.0, "to": foot - 6.0, "t": 99.0, "fire": false}]; da.leap = 0.0; run(1.0); ck("sticks in pitch (%.2f cells)" % (da.s - foot), da.s - foot > 0.1 and da.s - foot < 0.8)
+	da.hp = 1000.0; R.rocks = [{"s": da.s + 4, "from": da.s + 4, "v": 6.0, "wait": 0.0, "hits": [], "size": 2.1, "spin": 0.0, "big": true, "power": 1.0, "by": null}]; run(1.0); ck("and the boulder hits", da.hp < 1000.0 and da.leap == 0.0)
+	da.s = tr.exit_s; da.hp = 1000.0; R.rocks.clear(); tr.ammo = 1; R.pools = [{"from": da.s + 1.0, "to": da.s - 6.0, "t": 99.0, "fire": false}]; run(0.1); ck("and the trapdoor takes them", da.pit > 0.0 and tr.ammo == 0); da.pit = 0.0; R.pools.clear()
 	ck("info", m._cell_info(Vector2i(R.at(da.s) - Vector2(0, 0.8))).begins_with("Blade dancer"))
 	# sulphur in new and old games
 	var cells = w.vein.count(5); ck("sulphur veins (%d cells)" % cells, cells > 40)

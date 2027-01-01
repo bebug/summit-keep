@@ -48,7 +48,7 @@ const THEMES := {
 	"rush": {"name": "Scout rush", "first": 4, "mix": {"scout": 1.0}, "hint": "Many weak elves close together. Rocks, boulders and blasts hit several at once."},
 	"shields": {"name": "Shield wall", "first": 4, "mix": {"warrior": 0.85, "scout": 0.15}, "hint": "Tough elves in a row. Boulders, trapdoors and bolts wear them down."},
 	"circle": {"name": "Druid circle", "kind": "druid", "mix": {"druid": 0.4, "warrior": 0.4, "scout": 0.2}, "hint": "They heal each other. Burn them in pitch or blow them up together."},
-	"dance": {"name": "Blade dance", "kind": "dancer", "mix": {"dancer": 0.75, "scout": 0.25}, "hint": "Fast, and they leap over rocks and trapdoors. Pitch slows them, bolts and crystal hit them."},
+	"dance": {"name": "Blade dance", "kind": "dancer", "mix": {"dancer": 0.75, "scout": 0.25}, "hint": "Fast, and they leap over rocks and trapdoors. In pitch they stick and cannot leap. Bolts and crystal hit them anywhere."},
 	"iron": {"name": "Iron column", "kind": "ironclad", "mix": {"ironclad": 0.7, "warrior": 0.3}, "hint": "Only powder, fire, steam, crystal and trapdoors get through the armour."},
 	"assault": {"name": "Great assault", "first": 999, "force": 1.5, "mix": {"scout": 0.3, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.16, "captain": 0.25}, "hint": "Much stronger than the waves before. Fill every trap."},
 	"last": {"name": "Last assault", "first": 999, "force": 1.8, "mix": {"scout": 0.25, "warrior": 0.3, "druid": 0.12, "dancer": 0.12, "ironclad": 0.2, "captain": 0.3}, "hint": "Everything the elves have. Beat it, and the mountain is yours."},
@@ -138,6 +138,7 @@ const PITCH_WAIT := 6.0  ## the spout pours when an elf is this close below it
 const PITCH_LONG := 7.0  ## cells of path that one load covers
 const PITCH_TIME := 14.0
 const PITCH_SLOW := 0.4
+const PITCH_STUCK := 0.15  ## the same for light feet: blade dancers stick in it and cannot leap
 const PITCH_RELOAD := 16.0
 const FIRE_TIME := 6.0
 const FIRE_DAMAGE := 5.0  ## per second
@@ -758,7 +759,7 @@ func _run_wave(dt: float) -> void:
 		if e.held or e.resting or e.dive > 0.0 or e.cast > 0.0:
 			continue
 		if e.s < length:
-			e.s = minf(e.s + e.stride * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
+			e.s = minf(e.s + e.stride * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * _drag(e) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
 			if stays(e) and e.siege == 0.0 and e.kind != "king":
@@ -1218,7 +1219,7 @@ func _run_trapdoor(b: Building) -> void:
 		return
 	for e in elves:
 		if e.pit <= 0.0 and e.hp > 0.0 and e.fury != 1 and not e.aloft() and absf(e.s - b.exit_s) < PIT_REACH:
-			if Elf.KINDS[e.kind].has("leaps"):
+			if _can_leap(e):
 				_jump(e)
 				continue
 			if b.ammo > 0:
@@ -1231,6 +1232,11 @@ func _run_trapdoor(b: Building) -> void:
 			_hit(e, PIT_DAMAGE * b.power(), "fall", b)
 
 
+## Blade dancers get out of the way, but not with their feet in pitch. Who is in the air already stays there.
+func _can_leap(e: Elf) -> bool:
+	return Elf.KINDS[e.kind].has("leaps") and (e.leap > 0.0 or not in_pitch(e.s))
+
+
 func _jump(e: Elf) -> void:
 	if e.leap <= 0.0:
 		e.leap = LEAP
@@ -1241,6 +1247,13 @@ func _heal_others(d: Elf, dt: float) -> void:
 	for e in elves:
 		if e != d and e.hp > 0.0 and e.hp < e.max_hp and absf(e.s - d.s) < HEAL_REACH:
 			e.hp = minf(e.hp + HEAL * d.strength * dt, e.max_hp)
+
+
+## Factor on the speed of an elf in pitch.
+func _drag(e: Elf) -> float:
+	if e.aloft() or not in_pitch(e.s):
+		return 1.0
+	return PITCH_STUCK if Elf.KINDS[e.kind].has("leaps") else PITCH_SLOW
 
 
 func in_pitch(s: float) -> bool:
@@ -1372,7 +1385,7 @@ func _move_rocks(dt: float) -> void:
 		r["spin"] -= r["v"] * dt * (1.3 if big else 2.5)
 		for e in elves:
 			if not e.aloft() and e.s <= before + 0.3 and e.s >= r["s"] - 0.3 and (big or r["hits"].size() < 2) and not r["hits"].has(e):
-				if Elf.KINDS[e.kind].has("leaps"):
+				if _can_leap(e):
 					_jump(e)
 					continue
 				r["hits"].append(e)

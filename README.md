@@ -123,7 +123,7 @@ Traps stand inside the mountain and strike through the crust. Each needs a room 
 | Bolt thrower | 10 stone, 2 iron | Bolts | Shoots at single elves up to 10 cells away; needs free sight |
 | Rolling boulder ³ | 10 stone, 4 beams, 1 gear | Boulders | Hits every elf on its way down; belongs at the top of a long slope |
 | Trapdoor ³ | 6 beams, 2 gears | None | Drops elves onto spikes and holds them there; needs level ground above |
-| Pitch spout ³ | 10 stone, 4 beams, 2 pipes | Pitch | Slows everybody who walks in it, and it can burn |
+| Pitch spout ³ | 10 stone, 4 beams, 2 pipes | Pitch | Slows everybody who walks in it, holds blade dancers fast, and it can burn |
 | Steam vent ³ | 4 blocks, 4 pipes | Coal | Scalds all elves close by, armour or not |
 | Blast chamber ³ | 4 blocks, 4 iron | Powder | Blows up everything within 3 cells and lights pitch |
 | Crystal beam ³ | 3 steel, 2 gears, 3 crystal | Crystal | Burns one elf after the other up to 12 cells away and lights pitch |
@@ -145,7 +145,7 @@ The first pauses between the waves are short, the very first under three minutes
 | Scout | Quick and weak |
 | Warrior | Tough, in every larger wave |
 | Druid | Heals the elves nearby; catch them together with pitch and fire |
-| Blade dancer | Fast, leaps over rocks, boulders and trapdoors; slow them with pitch, hit them with bolts and crystal |
+| Blade dancer | Fast, leaps over rocks, boulders and trapdoors. In pitch they stick and cannot leap, so everything hits them; bolts and crystal always do |
 | Ironclad | Armour halves the harm of bolts, arrows and rocks; use powder, fire, steam, crystal or trapdoors |
 | Captain | Armoured, leads great assaults from wave 10 on |
 
