@@ -9,7 +9,7 @@ const CLIMB_FACTOR := 0.6
 const WADE := 0.5  ## in deep water
 const STEP_TIME := 1.0 / SPEED
 const CLIMB_TIME := STEP_TIME / CLIMB_FACTOR
-const CARRY := 8  ## units that fit into the basket, more with a better brewery, see carry() in main.gd
+const CARRY := 8  ## units that fit into the basket, more with a better brewery, see room()
 const BUILD_TIME := 0.35  ## seconds to put up one ladder or plank
 
 const FEAR_SPEED := 1.5
@@ -114,6 +114,7 @@ var fare := 1
 var meal_t := MEAL_TIME * randf_range(0.3, 1.0)  ## seconds until the next meal
 var escape_t := 0.0
 var errand := ""  ## "flee" from gas or water, or "eat"
+var waits_for := {}  ## smoke they have run away from, see smokes in main.gd. They go on there when it is gone
 var stunned := 0.0  ## seconds until they get up again
 var afraid := 0.0  ## seconds until they dare to go back to work
 var delivering := false  ## they are in the basket
@@ -187,6 +188,9 @@ func _process(dt: float) -> void:
 				if think <= 0.0:
 					think = 0.2
 					_tend_home()
+			elif waits():
+				idle_t = 0.0
+				rest_t = 1.0
 			else:
 				idle_t += dt
 				rest_t -= dt
@@ -308,7 +312,7 @@ func take(task: Variant) -> void:
 	if task is Array:
 		if task[0] == "in":
 			_bring_to(task[1])
-		elif load_size() >= CARRY:
+		elif load_size() >= room():
 			_haul()
 		elif _go(task[1].work_spot()):
 			collecting = task[1]
@@ -408,12 +412,23 @@ func _stroll() -> void:
 		strolling = true
 
 
+## Stays close until the smoke is gone.
+func waits() -> bool:
+	return not waits_for.is_empty() and waits_for["t"] > 0.0 and home == null
+
+
+## Gives the work back and stops after this step.
+func call_off() -> void:
+	_release()
+
+
 ## Drops everything and runs to the nearest safe place.
 func flee(danger: Vector2, far := World.GAS_REACH + 2.5) -> void:
 	if state == FALL or stunned > 0.0:
 		return
 	_release()
-	var spot := Dispatcher.nearest_where(world, cellp, func(c: Vector2i): return danger.distance_to(c) > far and world.supported(c))
+	waits_for = game.smoke_near(cellp)
+	var spot := Dispatcher.nearest_where(world, cellp, func(c: Vector2i): return danger.distance_to(c) > far and world.supported(c) and not world.is_soaked(c))
 	if spot.x >= 0 and _go(spot):
 		errand = "flee"
 	elif state == WORK:
@@ -428,9 +443,10 @@ func scare(from: Vector2, reach: float, secs: float) -> void:
 	flee(from, reach + 2.0)
 
 
-## Drops everything and gets out of the water, if possible to firm ground some steps away from it.
+## Drops everything and gets out of water or smoke, if possible to firm ground some steps away from it.
 func _leave_water() -> void:
 	_release()
+	waits_for = game.smoke_near(cellp)
 	var away := func(c: Vector2i) -> bool:
 		if not world.is_solid(world.get_c(c.x, c.y + 1)) and not world.has_fit(c + Vector2i.DOWN, World.BEAM):
 			return false
@@ -510,13 +526,18 @@ func _bring_to(b: Building) -> void:
 ## Fills the basket at a workplace and carries it to a storage.
 func _take_goods(b: Building) -> void:
 	for k: String in b.out.keys():
-		var n := mini(b.out[k], maxi(CARRY * game.carry() - load_size(), 0) / Building.WEIGHT.get(k, 1))
+		var n := mini(b.out[k], maxi(room() - load_size(), 0) / Building.WEIGHT.get(k, 1))
 		if n > 0:
 			put_in_pack({k: n})
 			b.out[k] -= n
 			if b.out[k] == 0:
 				b.out.erase(k)
 	_haul()
+
+
+## Units that fit into the basket by now.
+func room() -> int:
+	return CARRY * game.carry()
 
 
 func load_size() -> int:
@@ -737,7 +758,7 @@ func _work(dt: float) -> void:
 			game.spawn_chips(Vector2((x + 0.5) * World.CELL, (y + 0.5) * World.CELL), t, 10)
 		job = -1
 		state = IDLE
-		if load_size() >= CARRY:
+		if load_size() >= room():
 			_haul()
 		think = 0.0
 		game.dispatch_now = true

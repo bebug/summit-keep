@@ -8,6 +8,7 @@ extends RefCounted
 
 const SITE_BONUS := 1000.0  ## construction comes before digging
 const ERRAND_BONUS := 600.0  ## so do goods that a workplace is waiting for
+const NEARBY := 10.0  ## seconds of way. Who waits for smoke to clear takes nothing farther away
 const ERRAND_LOAD := 4  ## smaller piles are left to grow
 
 
@@ -98,7 +99,7 @@ static func _collect(world: World, d: Dwarf, tasks: Dictionary, want: int, sites
 			spots[r] = spot
 	ranks.sort()
 	for r in ranks:
-		if want <= 0 and sites <= 0:
+		if want <= 0 and sites <= 0 or d.waits() and walk.time[r] > NEARBY:
 			return
 		for task in tasks[spots[r]]:
 			if d.cold() and not Dwarf.warms(task):

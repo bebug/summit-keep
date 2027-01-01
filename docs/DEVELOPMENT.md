@@ -71,7 +71,7 @@ How the game works inside, what has been built and why. How to play it stands in
 - **Veins.** Up to 67 large deposits (coal, iron, gold, crystal, sulphur, copper, wolfram) lie hidden in the rock. They show on the back wall once their cells are dug; a few loose lumps around them are the only hint. The first vein of each kind is within reach of the pick that needs it. For coal and iron this is checked at the end (`_ensure_veins`), also when a game is loaded: without them nobody can get ready for the first boss, who has the plans for the iron pick.
 - **Mines.** A mine covers 3x2 cells of an uncovered vein, at least two of them with ore. It never runs out and gives 2 coal, iron ore, copper ore or sulphur, or 1 gold, crystal or wolfram ore, every 10 seconds. Better picks make the miner faster.
 - **Wooden floors.** Drag one across a chamber; it has to touch rock or another floor. It carries dwarves and buildings and costs 1 beam per cell, paid when ordered. Cancelling an order or removing a floor gives the beam back. A new game starts with 10 beams.
-- **Hauling.** Dwarves carry what they dig in a basket (8 units) to the hall or the nearest storage. Goods count once they are delivered.
+- **Hauling.** Dwarves carry what they dig in a basket (8 units, more with a better brewery) to the hall or the nearest storage. Goods count once they are delivered.
 - **Keep.** Three expansions, the goals of a game. Each adds 30 storage per resource and 2 beds, and draws new kinds of elves. The box behind the flag shows what is missing.
 
 | Stage | Cost | Wave to beat first |
@@ -160,6 +160,7 @@ How the game works inside, what has been built and why. How to play it stands in
 - **Pockets in the rock.** Water, gas and old halls lie hidden in every layer. The rock two cells around them shows it: drops, yellow-green haze or masonry. When the dwarves see such a sign for the first time, they call off the orders there. Dragging leaves the pocket out; a click on a single cell breaks through.
   - Water floods the tunnels below. Dwarves leave the water at once and do not enter it again until it is gone. They go round it if they can. Flooded workplaces stand still. It falls to the ground at once, spreads out and seeps away within some minutes, so a drain helps.
   - Gas blows up 3 seconds after the breakthrough. It breaks every rock within 3.6 cells, however hard, knocks dwarves out for 25 seconds and turns buildings back into sites. Rock that carries a building holds.
+  - Its smoke fills the tunnels up to 7 cells around the blast for 15 seconds (`World.smoke_cells`, drawn by `src/smoke_view.gd`). Like water it lets dwarves out but not in, from the breakthrough on. Free dwarves who ran away wait nearby (`Dwarf.waits`) and only take work within 10 seconds of way until it is gone, so nobody from far away takes over theirs.
   - Old halls are ready rooms of 7 x 3 cells with goods left behind, or with a hermit who joins the clan and brings the pick for the rock around the hall, if the clan has the plans for it. Most also hold a plan, see M3f.
 
 - **Fare.** Every dwarf eats about every 200 seconds at the nearest storage: a warm meal if there is one, with beer if there is any, otherwise raw mushrooms. Without food they get hungry, walk slowly and work at half speed. Nobody starves.
@@ -292,6 +293,7 @@ src/particles.gd       Dust clouds, and flames, smoke and sparks on burning pitc
 src/blast_view.gd      Hands the explosions to their shader
 src/snow_view.gd       Falling snow, and how much of it lies on the mountain
 src/storm_view.gd      Dark sky, rain and lightning
+src/smoke_view.gd      Smoke of a gas blast in the tunnels
 src/fireworks.gd       Fireworks when the last assault is beaten
 src/firs.gd            Where the fir trees stand
 src/fittings.gd        Ladders, planks, wooden floors and lamps

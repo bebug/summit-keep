@@ -78,6 +78,7 @@ var relieve_t := 0.0
 var win_t := 0.0  ## until the menu tells that the mountain is won
 var won := false
 var fuses := []  ## gas that is about to blow up: number of the pocket, seconds left
+var smokes := []  ## gas and smoke that bar the tunnels: p (middle), t (seconds left), cells, blown, pocket
 var met := []  ## kinds of elves that came before
 var news := ""  ## what happened to a boss, told again when the wave is over
 var plans := []  ## traps from Building.PLANS that the clan can build
@@ -188,6 +189,9 @@ func _ready() -> void:
 	loot_view.setup(self)
 	dust = Particles.new(self)
 	add_child(dust)
+	var smoke := SmokeView.new()
+	smoke.main = self
+	add_child(smoke)
 	snow = SnowView.new()
 	add_child(snow)
 	snow.setup(self)
@@ -859,6 +863,7 @@ func break_pocket(k: int) -> void:
 		World.GAS:
 			overlay.add_pop(at, "Gas! Run!", Color(0.85, 1.0, 0.4), FUSE)
 			fuses.append([k, FUSE])
+			_spread_smoke(k, false)
 			for d: Dwarf in dwarves:
 				if Vector2(d.cellp).distance_to(world.pocket_middle(k)) < World.GAS_REACH + 2.5:
 					d.flee(world.pocket_middle(k))
@@ -887,6 +892,46 @@ func _loot_hall(p: Dictionary, at: Vector2, plan: String) -> void:
 	overlay.add_pop(at, "Old hall: " + cost_text(loot), Color(1.0, 0.9, 0.6), 4.0)
 
 
+## From the breakthrough on nobody goes in there any more, and nobody from far away takes over the work.
+func _spread_smoke(k: int, blown: bool) -> void:
+	smokes = smokes.filter(func(s: Dictionary): return s["pocket"] != k or s["blown"])
+	var s: Dictionary = {"pocket": k, "p": world.pocket_middle(k), "t": World.SMOKE_TIME + (0.0 if blown else FUSE), "cells": world.smoke_cells(k), "blown": blown}
+	smokes.append(s)
+	_bar_smoke()
+	for d: Dwarf in dwarves:
+		if d.job >= 0 and d.state == Dwarf.WALK and not world.dry_way(d.cellp, d.path):
+			d.call_off()
+		if d.waits_for and d.waits_for["pocket"] == k:
+			d.waits_for = s
+
+
+func _bar_smoke() -> void:
+	var all := {}
+	for s: Dictionary in smokes:
+		all.merge(s["cells"])
+	world.set_smoke(all)
+
+
+func _run_smoke(dt: float) -> void:
+	if smokes.is_empty():
+		return
+	for s: Dictionary in smokes:
+		s["t"] -= dt
+	var left := smokes.filter(func(s: Dictionary): return s["t"] > 0.0)
+	if left.size() < smokes.size():
+		smokes = left
+		_bar_smoke()
+		dispatch_now = true
+
+
+## Gas or smoke close to this cell, or nothing.
+func smoke_near(c: Vector2i) -> Dictionary:
+	for s: Dictionary in smokes:
+		if s["cells"].has(world.idx(c.x, c.y)) or s["p"].distance_to(c) < World.GAS_REACH + 2.5:
+			return s
+	return {}
+
+
 func _run_fuses(dt: float) -> void:
 	for f in fuses.duplicate():
 		f[1] -= dt
@@ -905,6 +950,7 @@ func _gas_blast(k: int) -> void:
 			spawn_chips(Vector2(c) * World.CELL, world.get_c(c.x, c.y), 3)
 			world.dig(c.x, c.y)
 			cell_dug(c, other)
+	_spread_smoke(k, true)
 	for b in world.buildings:
 		if b.built and mid.distance_to(Vector2(b.rect.position) + Vector2(b.rect.size - Vector2i.ONE) * 0.5) < World.GAS_REACH + 1.0:
 			release_worker(b)
@@ -1691,6 +1737,8 @@ func _building_info(b: Building) -> String:
 	if not b.built:
 		return "%s  (under construction)\n%d %% done" % [b.title(), int(100.0 * b.progress / b.work_need())]
 	var s := "Ready"
+	if world.smoke.has(world.idx(b.work_spot().x, b.work_spot().y)):
+		return b.title() + "\nFull of smoke. It clears soon"
 	if flooded(b):
 		return b.title() + "\nFlooded. Dig a drain, or wait until the water seeps away"
 	if b.vines:
@@ -1840,6 +1888,7 @@ func _process(dt: float) -> void:
 	_update_colony(dt)
 	world.flow(dt)
 	_run_quake(dt, rdt)
+	_run_smoke(dt)
 	_run_fuses(dt)
 	_tell_pockets()
 	# a wave starts with a save of its own, so a lost one can be tried again

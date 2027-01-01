@@ -78,13 +78,15 @@ const CORE_CHANCE := 0.6
 enum { WATER = 1, GAS, OLD_HALL }
 const POCKET_SIGN := ["", "Damp rock: water behind it", "Smells of gas", "Old masonry: a hall behind it"]
 const POCKET_TIP := ["", "It floods the tunnels below. Dig a drain first, or leave it alone.",
-	"It blows up 3 seconds after a breakthrough and breaks even the hardest rock around it.", "Nobody has been in there for ages."]
+	"It blows up 3 seconds after a breakthrough and breaks even the hardest rock around it.\nThen smoke bars the tunnels there for a while.", "Nobody has been in there for ages."]
 ## How many of each kind (water, gas, hall) lie in each layer.
 const POCKETS := [[[SOIL, LIME], [1, 1, 2]], [[GRANITE], [4, 4, 3]], [[BASALT], [4, 4, 3]], [[DEEP], [4, 4, 2]]]
 const SIGN_REACH := 2  ## cells
 const MOST_WALKS := 128  ## kept at once
 const HALL_SIZE := Vector2i(7, 3)
 const GAS_REACH := 3.6
+const SMOKE_REACH := 7  ## cells its smoke creeps into the tunnels around the blast
+const SMOKE_TIME := 15.0
 const WATER_FILL := 2.4  ## per cell of the pocket; one unit fills a cell
 const WATER_STEP := 0.05
 const FALL_FADE := 0.08  ## per step
@@ -101,7 +103,8 @@ var near_pocket := PackedByteArray()  ## number of the pocket + 1, for its cells
 var noticed: Array[int] = []  ## pockets seen for the first time, for the game to tell
 var water := {}  ## cell index -> filling, more than 1 is under pressure
 var water_t := 0.0
-var soaked := {}  ## cells the dwarves avoid because of the water
+var soaked := {}  ## cells the dwarves avoid because of water or smoke
+var smoke := {}  ## those with smoke
 var falls := {}  ## cell index -> strength of the water falling through, for the picture only
 var cores := []  ## while generating: middle and kinds of the blocks that may hold a vein
 var ore := PackedByteArray()
@@ -765,9 +768,41 @@ func _soak() -> void:
 			soaked[i] = true
 			way_version += 1
 	for i: int in soaked.keys():
-		if water.get(i, 0.0) < DRY_FROM:
+		if water.get(i, 0.0) < DRY_FROM and not smoke.has(i):
 			soaked.erase(i)
 			way_version += 1
+
+
+## Tunnel cells around a gas pocket that its smoke fills, with their distance from the blast. The hall stays clear.
+func smoke_cells(k: int) -> Dictionary:
+	var out := {}
+	var queue := PackedInt32Array()
+	var mid := pocket_middle(k)
+	for y in range(floori(mid.y - GAS_REACH), ceili(mid.y + GAS_REACH) + 1):
+		for x in range(floori(mid.x - GAS_REACH), ceili(mid.x + GAS_REACH) + 1):
+			if get_c(x, y) == TUNNEL and Vector2(x, y).distance_to(mid) <= GAS_REACH and not hall.has_point(Vector2i(x, y)):
+				out[idx(x, y)] = 0
+				queue.append(idx(x, y))
+	var head := 0
+	while head < queue.size():
+		var i := queue[head]
+		head += 1
+		for j in _links(i):
+			if out[i] < SMOKE_REACH and not out.has(j) and not hall.has_point(Vector2i(j % W, j / W)):
+				out[j] = out[i] + 1
+				queue.append(j)
+	return out
+
+
+## Nobody walks into these cells any more. Who is in there gets out.
+func set_smoke(cells: Dictionary) -> void:
+	smoke = cells
+	for i: int in cells:
+		soaked[i] = true
+	for i: int in soaked.keys():
+		if not cells.has(i) and water.get(i, 0.0) < DRY_FROM:
+			soaked.erase(i)
+	way_version += 1
 
 
 func is_soaked(c: Vector2i) -> bool:
