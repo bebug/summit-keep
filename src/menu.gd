@@ -8,11 +8,12 @@ const PICTURE := 460.0  ## side of the picture of a boss
 const EYES := {"bulwark": [Vector2(0.417, 0.320), Vector2(0.487, 0.300)], "rider": [Vector2(0.503, 0.351), Vector2(0.567, 0.349)],
 	"witch": [Vector2(0.455, 0.402), Vector2(0.519, 0.394)], "king": [Vector2(0.478, 0.313), Vector2(0.533, 0.314)]}
 const CROSS_OUT := 1.6  ## seconds until a beaten boss is grey and crossed out
-const TITLE_WAY := 0.40  ## the menu of the title stands in this left part of the picture
-const TITLE_DOWN := 0.345  ## and below this, under the name carved in it
-const TITLE_SPARE := 0.025  ## so much of the left and upper edge may be cut off without touching the name
-const TITLE_ROOM := 440.0  ## height the menu needs. If there is less below the name it stands beside it
-const TITLE_GROUND := Color("2b1c18")  ## below the picture in a very high window
+const TITLE_SKY := 0.335  ## middle of the open sky between the clouds, in parts of the picture. Name and menu stand there
+const TITLE_KEEP := 0.88  ## in a narrow window this part of the picture stays in view: the castle
+const TITLE_TOP := 0.25  ## of what has to go in a low window, so much is cut off above
+const NAME_WIDE := 0.41  ## width of the name, in parts of the picture
+const TITLE_ROOM := 490.0  ## height the menu needs
+const TITLE_GAP := 26.0  ## around the name
 const CAREFUL := 0.5  ## seconds before a page that opened by itself can be closed
 
 var main: Node
@@ -22,8 +23,8 @@ var note: Label
 var mid: CenterContainer
 var shade: ColorRect
 var scene: TextureRect  ## picture of the title
-var ground: ColorRect
-var corner := false  ## the page stands under the name in the picture
+var name_pic: TextureRect  ## the name of the game, cut out by tools/cut_logo.py
+var corner := false  ## the page stands under the name
 var on_title := false
 var ready_at := 0  ## ms, no closing before
 var pages_shown := 0  ## counts them, so that the controller notices a new one
@@ -35,15 +36,16 @@ func setup(m: Node, theme: Theme) -> void:
 	main = m
 	layer = 70
 	visible = false
-	ground = ColorRect.new()
-	ground.color = TITLE_GROUND
-	ground.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(ground)
 	scene = TextureRect.new()
 	scene.texture = picture("title")
 	scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	scene.stretch_mode = TextureRect.STRETCH_SCALE
 	add_child(scene)
+	name_pic = TextureRect.new()
+	name_pic.texture = load("res://art/logo/logo.png")
+	name_pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	name_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	add_child(name_pic)
 	shade = ColorRect.new()
 	shade.color = Color(0.08, 0.04, 0.08, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -73,26 +75,31 @@ func setup(m: Node, theme: Theme) -> void:
 	get_viewport().size_changed.connect(_seat)
 
 
-## Fits the picture of the title to the window. It fills it, but what has to go is cut off on the right and
-## below, so that the name always stays whole. The menu follows the name.
+## Fits the picture of the title to the window. It fills it, and what has to go is cut off so that the sky
+## on the left and the castle stay in view. Name and menu stand in the sky, one above the other.
+## The window is never smaller than 1920x1080 units, so there is always room for both.
 func _seat() -> void:
 	var room := get_viewport().get_visible_rect().size
 	var whole := scene.texture.get_size() if scene.texture else room
-	var big := maxf(room.x / whole.x, room.y / whole.y)
-	big = minf(big, room.x / (whole.x * TITLE_WAY))  # a very high window: rather some ground below
-	scene.size = whole * big
-	var over := (scene.size - room).max(Vector2.ZERO)
-	scene.position = -over.min(scene.size * TITLE_SPARE)
+	scene.size = whole * maxf(room.x / whole.x, room.y / whole.y)
+	var x := minf(0.0, room.x - scene.size.x * TITLE_KEEP)
+	scene.position = Vector2(maxf(x, room.x - scene.size.x), (room.y - scene.size.y) * TITLE_TOP)
+	name_pic.visible = on_title and corner
 	mid.offset_left = 0.0
 	mid.offset_top = 0.0
 	mid.offset_right = 0.0
-	if corner:
-		var name_end := scene.position + scene.size * Vector2(TITLE_WAY, TITLE_DOWN)
-		if room.y - name_end.y >= TITLE_ROOM:
-			mid.offset_top = name_end.y
-			mid.offset_right = name_end.x - room.x
-		else:
-			mid.offset_left = name_end.x
+	if not corner:
+		return
+	var shape := name_pic.texture.get_size()
+	var wide := minf(scene.size.x * NAME_WIDE, room.x - TITLE_GAP * 2.0)
+	wide = minf(wide, (room.y - TITLE_ROOM - TITLE_GAP * 2.0) * shape.x / shape.y)
+	name_pic.size = shape * wide / shape.x
+	var half := wide * 0.5 + TITLE_GAP
+	var at := clampf(scene.position.x + scene.size.x * TITLE_SKY, half, room.x - half)
+	name_pic.position = Vector2(at - wide * 0.5, TITLE_GAP)
+	mid.offset_top = TITLE_GAP + name_pic.size.y
+	mid.offset_left = maxf(0.0, at * 2.0 - room.x)
+	mid.offset_right = minf(0.0, at * 2.0 - room.x)
 
 
 ## A picture that is easy to replace: png, webp or jpg with this name in art/pages.
@@ -114,7 +121,6 @@ func _open(head: String, text: String, to := Callable()) -> void:
 	visible = true
 	ready_at = 0
 	scene.visible = on_title
-	ground.visible = on_title
 	shade.visible = not on_title
 	corner = on_title
 	_seat()
@@ -212,7 +218,7 @@ func _new_mountain(back_to: Callable) -> void:
 func show_start() -> void:
 	on_title = true
 	_open("Summit Keep", "")
-	title.visible = not ResourceLoader.exists(PAGES + "title.png")  # the picture shows the name itself
+	title.visible = false  # the large name says it
 	if SaveGame.newest() != "":
 		_button("Continue   (%s)" % SaveGame.when(SaveGame.newest()), func(): _load(SaveGame.newest()))
 	if not SaveGame.taken().is_empty():
@@ -284,7 +290,7 @@ func show_settings(to: Callable) -> void:
 func show_controls(to: Callable) -> void:
 	_open("Controls", "", to)
 	again = show_controls.bind(to)
-	corner = false  # too large for the place below the name
+	corner = false  # too large for the place below the name, so this page stands alone
 	_seat()
 	var grid := GridContainer.new()
 	grid.columns = 2
