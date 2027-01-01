@@ -3,6 +3,7 @@ extends Button
 ## Button with a price below its title. Goods that the store lacks are written in red.
 
 const LACKS := Color(0.74, 0.20, 0.14)
+const TAG := Color(0.20, 0.45, 0.24)
 const COLORS := ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]
 
 var head := ""
@@ -11,6 +12,11 @@ var tail := ""
 var lacks := []  ## goods that are missing
 var card := false  ## large, with pictures of the goods instead of their names
 var badge: Texture2D  ## small picture at the lower right of a card
+var on_way := 0:  ## so many are ordered and not there yet: a tag on the picture of a card
+	set(n):
+		if n != on_way:
+			on_way = n
+			queue_redraw()
 
 
 ## Shows a text without a price.
@@ -76,11 +82,27 @@ func _draw_card() -> void:
 	draw_string(font, Vector2(x - 5.0, low), tail, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 3, ink)
 
 
+func _draw_tag() -> void:
+	var font := get_theme_font("font")
+	var words := "+%d" % on_way
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 12.0
+	var right := get_theme_stylebox("normal").get_margin(SIDE_LEFT) + get_theme_constant("icon_max_width") - 2.0
+	var tag := StyleBoxFlat.new()
+	tag.bg_color = TAG
+	tag.border_color = Hud.INK
+	tag.set_border_width_all(2)
+	tag.set_corner_radius_all(11)
+	draw_style_box(tag, Rect2(right - wide, size.y - 27.0, wide, 23.0))
+	draw_string(font, Vector2(right - wide + 6.0, size.y - 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+
 func _draw() -> void:
 	if badge:
 		draw_texture_rect(badge, Rect2(size - Vector2(42, 42), Vector2(32, 32)), false, Color(1, 1, 1, 0.6 if disabled else 1.0))
 	if card:
 		_draw_card()
+		if on_way > 0:
+			_draw_tag()
 		return
 	if cost.is_empty():
 		return

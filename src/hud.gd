@@ -802,16 +802,18 @@ func _refresh_build_row() -> void:
 	for k in 3:
 		pick_btns[k].visible = k <= main.depth()  # the next one shows who has its plans
 		if k == main.depth():
+			pick_btns[k].on_way = 0
 			pick_btns[k].plain("Beat the " + main.plans_with(k + 1))
 			pick_btns[k].tooltip_text = "%s: the %s has the plans and comes with wave %d.\nIt digs harder rock, and shows what can be built with the treasures in there." % [World.PICK_NAME[k + 1], main.plans_with(k + 1), main.raid.boss_due]
 			pick_btns[k].disabled = true
 			continue
 		var have: int = main.dwarves.filter(func(d: Dwarf): return d.tier >= k + 1).size()
 		pick_btns[k].price("%s  %d/%d" % [World.PICK_NAME[k + 1], have, main.dwarves.size()], Building.PICK_COST[k + 1], main.res)
-		var on_way: int = main.dwarves.size() - have - main.picks_missing(k + 1)
+		var on_way: int = main.picks_coming(k + 1)
+		pick_btns[k].on_way = on_way
 		var tip := "Orders one for one dwarf, who digs and mines faster with it. Diggers get theirs first."
 		if on_way > 0:
-			tip += "\n%d on the way." % on_way
+			tip += "\n%d ordered and on the way." % on_way
 		if main.count_built("forge") == 0:
 			tip = "Build a forge first."
 		elif main.pick_tier < k:

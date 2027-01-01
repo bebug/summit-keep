@@ -26,10 +26,11 @@ func _process(_d):
 	ck("seven dwarves with stone picks", m.dwarves.size() == 7 and m.dwarves.all(func(d): return d.tier == 0))
 	ck("steel needs iron first", m.can_order_pick(1) and not m.can_order_pick(2))
 	m.order_pick(1); m.order_pick(1); ck("two paid", m.res.iron == 36 and m.res.stone == 36 and m.pick_queue == [1,1] and m.picks_missing(1) == 5)
+	m.hud._refresh_build_row(); ck("the button shows how many are ordered", m.picks_coming(1) == 2 and m.hud.pick_btns[0].on_way == 2 and m.hud.pick_btns[1].on_way == 0)
 	step(5); ck("no smith, no pick", m.pick_tier == 0)
 	m.assign_worker(f); var smith = f.worker; for q in m.dwarves: q.meal_t = 1e6; q.fare = 2
 	step(50)
-	var have = m.dwarves.filter(func(d): return d.tier == 1); ck("exactly two have iron (%d), the smith not" % have.size(), have.size() == 2 and not have.has(smith) and f.picks.is_empty())
+	var have = m.dwarves.filter(func(d): return d.tier == 1); ck("exactly two have iron (%d), the smith not" % have.size(), have.size() == 2 and not have.has(smith) and f.picks.is_empty() and m.picks_coming(1) == 0)
 	ck("they dig faster", is_equal_approx(have[0].dig_speed(), 1.25) and is_equal_approx(smith.dig_speed(), 1.0))
 	for k in 20: m.order_pick(1)
 	ck("not more than dwarves", m.pick_queue.size() == 5); step(140); ck("everybody has iron", m.dwarves.all(func(d): return d.tier == 1) and not m.can_order_pick(1))

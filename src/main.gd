@@ -1463,13 +1463,23 @@ func keep_work() -> Building:
 	return keep_later if repairing() else world.keep_site
 
 
-## Dwarves whose pick is worse than this and for whom none is on the way.
-func picks_missing(tier: int) -> int:
-	var n := dwarves.filter(func(d: Dwarf): return d.tier < tier and not (d.pick_from and d.pick_new >= tier)).size()
+## Picks of this kind that are ordered, in the making, or lie ready until their dwarf has fetched them.
+func picks_coming(tier: int) -> int:
+	return _all_picks_coming().count(tier)
+
+
+func _all_picks_coming() -> Array:
 	var coming := pick_queue.duplicate()
 	for b in world.buildings:
 		coming.append_array(b.picks)
-		coming.append(b.pick)
+		coming.append(b.pick)  # 0 if there is none
+	return coming
+
+
+## Dwarves whose pick is worse than this and for whom none is on the way.
+func picks_missing(tier: int) -> int:
+	var n := dwarves.filter(func(d: Dwarf): return d.tier < tier and not (d.pick_from and d.pick_new >= tier)).size()
+	var coming := _all_picks_coming()
 	for d: Dwarf in dwarves:
 		if d.pick_from:
 			coming.erase(d.pick_new)
@@ -1838,6 +1848,8 @@ func _building_info(b: Building) -> String:
 		"forge":
 			if b.pick > 0:
 				s = "Working on: " + World.PICK_NAME[b.pick]
+				if not pick_queue.is_empty():
+					s += "  -  %d more ordered" % pick_queue.size()
 			elif b.stock > 0:
 				s = "Making bolts"
 			elif b.bolts_on:
