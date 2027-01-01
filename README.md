@@ -55,7 +55,7 @@ The outer crust of the mountain cannot be dug, so the elves never get in. Furthe
 | Basalt | Steel | Crystal, gold, sulphur |
 | Deep stone | Crystal | More of the treasures of the depths |
 
-The forge makes better picks, one for each dwarf you order it for. It can only do so once you have won the plans from a [boss](#bosses). Blocks of harder rock also lie in the softer layers. Dig around them and come back later.
+The forge makes better picks, one for each dwarf you order it for. If a dwarf with a good pick works in a building where it is of no use, one with a worse pick soon takes over, so that the good one can dig. It can only do so once you have won the plans from a [boss](#bosses). Blocks of harder rock also lie in the softer layers. Dig around them and come back later.
 
 **Veins** are large deposits. A mine on a vein never runs out.
 

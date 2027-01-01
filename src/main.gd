@@ -10,6 +10,8 @@ const BASE_CAP := 60
 const STORAGE_CAP := 60
 const START_DWARVES := 7
 const BEDS_PER_HOUSE := 3
+const SWAP_EVERY := 10.0  ## seconds on the clock at the wall between two looks for good picks at workplaces
+const SWAP_MOST := 3  ## workplaces that change their dwarf at once
 const KEEP_FREE := 3  ## finished workplaces only take a dwarf by themselves while more than this are free
 const DWARF_FOOD := 8
 ## Every stage of the keep adds this much.
@@ -59,6 +61,7 @@ var pick_tier: int:
 			d.tier = v
 var mode := "dig"
 var build_type := ""  ## empty while the build tree is open
+var swap_t := SWAP_EVERY
 var keep_later: Building  ## expansion that waits until the keep is repaired
 var keep_level := 1  ## 1..Building.KEEP.size()
 var raid: Raid
@@ -1078,6 +1081,29 @@ func release_worker(b: Building) -> void:
 		b.worker = null
 
 
+## Who has a good pick shall dig. At workplaces where the pick does not matter, a dwarf with a worse one
+## takes over. Mines and quarries go faster with a good pick, and weapons are for those with stars.
+func _free_good_picks() -> void:
+	var spare := dwarves.filter(func(d: Dwarf): return d.home == null and d.pick_from == null and d.stunned <= 0.0 and d.afraid <= 0.0)
+	if spare.is_empty():
+		return
+	var least: int = spare.reduce(func(n: int, d: Dwarf): return mini(n, d.tier), 99)
+	var places := world.buildings.filter(func(b: Building): return b.worker != null and b.worker.tier > least and b.worker.pick_from == null and not b.type in ["mine", "quarry"] and not b.type in Building.CREWED)
+	places.shuffle()  # so that one nobody gets to does not hold up the others
+	places.sort_custom(func(a: Building, b: Building): return a.worker.tier > b.worker.tier)
+	for b: Building in places.slice(0, SWAP_MOST):
+		var old := b.worker
+		var fit := spare.filter(func(d: Dwarf): return d.tier < old.tier and d.stars() <= old.stars())
+		var d := Dispatcher.nearest_free(world, fit, b.work_spot())
+		if d == null:
+			continue
+		release_worker(b)
+		b.worker = d
+		d.set_home(b)
+		spare.erase(d)
+		overlay.add_pop(Vector2(b.rect.position) * World.CELL, "%s takes over from %s" % [d.dname, old.dname], Color(1.0, 0.9, 0.6))
+
+
 ## The finished keep can be reinforced again and again.
 func reinforce_cost() -> Dictionary:
 	var out := {}
@@ -1518,6 +1544,10 @@ func _update_colony(dt: float) -> void:
 		dispatch_t = 0.3
 		_hand_out_picks()
 		Dispatcher.run(world, self, dwarves, res)
+	swap_t -= dt / maxf(Engine.time_scale, 1.0)
+	if swap_t <= 0.0:
+		swap_t = SWAP_EVERY
+		_free_good_picks()
 	if dwarves.size() < beds() and not raid.snowing() and res["food"] >= newcomer_food():
 		res["food"] -= DWARF_FOOD
 		_spawn_dwarf()
