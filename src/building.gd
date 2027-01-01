@@ -57,7 +57,7 @@ const TYPES := {
 		"tip": "Burns the first elf in sight, up to 12 cells away, armour or not. Lights pitch. Works on its own, nobody but the clan knows how.\nMust touch the outer crust beside the path. One crystal lasts 6 seconds."},
 	"repair": {"name": "Repairs", "size": Vector2i(1, 1), "cost": {"stone": 10}, "time": 6.0, "tip": ""},
 	"upgrade": {"name": "Upgrade", "size": Vector2i(1, 1), "cost": {}, "time": 6.0, "tip": ""},
-	"roots": {"name": "Roots", "size": Vector2i(1, 1), "cost": {}, "time": 5.0, "tip": ""},
+	"roots": {"name": "Roots", "size": Vector2i(1, 1), "cost": {}, "time": 10.0, "tip": ""},
 	"reinforce": {"name": "Stronger walls", "size": Vector2i(1, 1), "cost": {"blocks": 40, "steel": 20, "gold": 60}, "time": 20.0, "tip": ""},
 	"keep": {"name": "Keep", "size": Vector2i(1, 1), "cost": {}, "time": 30.0, "tip": ""},
 }
