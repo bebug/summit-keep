@@ -27,7 +27,7 @@ const STORM_LEAD := 75.0  ## the rain sets in this long before the wave
 const STRIKE_GAP := [6.0, 12.0]  ## seconds between two strokes of lightning
 const STRIKE_DAMAGE := 34.0  ## for elves of the first wave, it grows like their health
 const STRIKE_REACH := 1.8  ## cells around that get half of it
-const SMITE_DAMAGE := 104.0  ## lightning the player buys: fells everybody but captains and bosses, and warriors around
+const SMITE_DAMAGE := 104.0  ## lightning the player buys: a good hit fells everybody but captains and bosses, and warriors around
 const SMITE_BOSS := 1.0 / 6.0  ## share of its health a boss loses to a stroke at most, twice that if it is perfect
 const SMITE_REACH := 3.0
 const SMITE_PRICE := 0.35  ## gold for the first one, per strength of the wave: about half of its loot
@@ -55,7 +55,8 @@ const THEMES := {
 }
 const ASSAULT_EVERY := 5
 const BOSS_FIRST := 10  ## wave of the first boss. The next ones lead the great assaults after it
-const BOSS_BACK := 3  ## who gets away at the gate comes again so many waves later, and then stays. All that follow wait as long
+const BOSS_REST := 2  ## at least so many waves without a boss lie between two of them, the king included
+const BOSS_BACK := BOSS_REST + 1  ## who gets away at the gate comes again so many waves later, and then stays. All that follow wait as long
 const BOSS_AGAIN := 2.0  ## health of the bosses once all of them were beaten
 const BOSS_FORCE := 0.8  ## of their other elves
 const BOSSES := ["bulwark", "rider", "witch"]  ## in this order. Each drops the plans for the next better pick
@@ -87,6 +88,7 @@ const FURY_SPEED := 2.2  ## times as fast as before: he runs
 const FURY_FIRST := 0.2  ## he strikes as soon as he is up, and nothing hurts him before
 const FURY_EVERY := 9.0  ## seconds between two blows, each of them costs a trap
 const LAST_CALM := 300.0  ## to prepare for the last assault
+const HARDER := 1.2  ## times the health and the blows of every elf, without more loot
 const TOUGHER := 1.10  ## health of the elves, per wave
 const HARDY := 2.0  ## times the health for the elves of the early waves, without more loot. Bosses have their own
 const HARDY_TO := 10  ## the last wave with all of it
@@ -198,6 +200,7 @@ var strike_t := 0.0
 var gush_t := 0.0
 var bosses := 0  ## beaten so far
 var boss_due := BOSS_FIRST  ## wave of the next boss
+var last_boss := -BOSS_BACK  ## the last wave that had one
 var boss_back := false  ## that boss got away once. This time nobody throws them out
 var drops := []  ## plans that a beaten boss leaves: place and age
 var smites := 0  ## bought in this wave
@@ -276,7 +279,7 @@ static func hardiness(n: int) -> float:
 
 ## Factor on the harm that the elves of this wave do.
 func menace() -> float:
-	return Num.grow(TOUGHER, maxi(wave - MENACE_FROM, 0) + 1)
+	return HARDER * Num.grow(TOUGHER, maxi(wave - MENACE_FROM, 0) + 1)
 
 
 func calm() -> bool:
@@ -443,9 +446,16 @@ static func strength(n: int) -> float:
 
 ## Kind of the boss of this wave, or "".
 func boss_of(n: int) -> String:
-	if last_stand == 1:
+	if last_stand == 1 and n >= king_wave():
 		return "king"
 	return next_boss() if n >= boss_due else ""
+
+
+## The wave of the king, if he has been called. He keeps his distance from the boss before him, and a boss
+## who is announced for an earlier wave or the same one goes first.
+func king_wave() -> int:
+	var n := maxi(wave + 1, last_boss + BOSS_BACK)
+	return boss_due + BOSS_BACK if boss_due > wave and boss_due <= n else n
 
 
 func next_boss() -> String:
@@ -503,7 +513,7 @@ static func wave_kinds(n: int, what := "mixed", stage := 4, boss := "") -> Array
 
 func call_last_assault() -> void:
 	last_stand = 1
-	if calm():
+	if calm() and king_wave() == wave + 1:
 		timer = LAST_CALM
 		_plan_wave()
 
@@ -514,7 +524,7 @@ func beaten() -> int:
 
 
 func _choose_theme(n: int) -> String:
-	if last_stand == 1:
+	if boss_of(n) == "king":
 		return "last"
 	if n == assault_after(n - 1) or boss_of(n) != "":
 		return "assault"
@@ -557,6 +567,10 @@ func start_wave() -> void:
 	next_wave = []
 	spawn_t = 0.0
 	pack_left = 0
+	if queue.any(func(k: String): return k == "king" or BOSSES.has(k)):
+		last_boss = wave
+	if queue.has("king"):
+		boss_due = maxi(boss_due, wave + BOSS_BACK)
 	smites = 0
 	for b in world.buildings:
 		b.dealt_wave = 0.0
@@ -726,7 +740,7 @@ func _run_wave(dt: float) -> void:
 		pack_left -= 1
 		spawn_t = PACK_GAP if pack_left > 0 else pack_rest
 		var kind: String = queue.pop_front()
-		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0), 1.0 if BOSSES.has(kind) or kind == "king" else hardiness(wave))
+		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0), HARDER * (1.0 if BOSSES.has(kind) or kind == "king" else hardiness(wave)))
 		elf.s = start_s()
 		if pack_size > 1:
 			elf.pack = pack_no
@@ -803,7 +817,7 @@ func _run_wave(dt: float) -> void:
 		var won := theme == "last" and last_stand == 1
 		if won:
 			last_stand = 2
-		elif last_stand == 1:
+		elif boss_of(wave + 1) == "king":
 			timer = LAST_CALM + _way_spared()
 		_plan_wave()
 		main.wave_over(gold)
@@ -1645,7 +1659,7 @@ func to_save() -> Dictionary:
 		var q := p.duplicate()
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
-	return {"bosses": bosses, "boss_due": boss_due, "boss_back": boss_back, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "pack": [pack_no, pack_size, pack_left, pack_rest], "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
+	return {"bosses": bosses, "boss_due": boss_due, "last_boss": last_boss, "boss_back": boss_back, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "pack": [pack_no, pack_size, pack_left, pack_rest], "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
 		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise, e.dive, e.strength, e.pack, e.place])}
 
 
@@ -1655,6 +1669,7 @@ func restore(d: Dictionary) -> void:
 	if bosses == 0 and not d.has("boss_back"):  # saved when the first boss still came with wave 5
 		boss_due = maxi(boss_due, BOSS_FIRST)
 		next_for = 0
+	last_boss = d.get("last_boss", boss_due - (BOSS_BACK if boss_back else ASSAULT_EVERY) if bosses > 0 or boss_back else -BOSS_BACK)
 	wave = d["wave"]
 	timer = d["timer"]
 	keep_hp = d["keep_hp"]
@@ -1669,8 +1684,8 @@ func restore(d: Dictionary) -> void:
 	for p: Dictionary in pools:
 		var n: int = p.get("by", -1)
 		p["by"] = world.buildings[n] if n >= 0 else null
-	if last_stand == 1 and queue.is_empty() and d["elves"].is_empty() and not next_wave.has("king"):
-		next_for = 0  # saved before there was a king: plan it again
+	if last_stand == 1 and queue.is_empty() and d["elves"].is_empty() and next_wave.has("king") != (boss_of(wave + 1) == "king"):
+		next_for = 0  # saved before there was a king, or when he came right after another boss: plan it again
 	for a: Array in d.get("guards", []):
 		var g := Guard.new()
 		g.s = a[0]

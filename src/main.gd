@@ -22,7 +22,7 @@ const SHAKE := 11.0  ## pixels the picture jumps when the earth shakes
 const SHAKE_TIME := 0.9
 const STILL := 0.04  ## speed of the game in the blink after a heavy blow
 const STILL_PAUSE := 450  ## ms between two such blinks at least
-const WIN_WAIT := 3.0
+const WIN_WAIT := 11.0  ## seconds to watch the fireworks before the menu comes
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
 const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met", "tale"]
@@ -39,6 +39,7 @@ var smite_t := 0  ## when, in milliseconds
 var dust: Particles
 var snow: SnowView
 var storm: StormView
+var fireworks := Fireworks.new()
 var firs: Firs
 var lit_mat: ShaderMaterial  ## lamp light on everything inside the mountain
 var cam: Camera2D
@@ -193,6 +194,8 @@ func _ready() -> void:
 	storm = StormView.new()
 	add_child(storm)
 	storm.setup(self)
+	fireworks.main = self
+	add_child(fireworks)
 
 	cam = Camera2D.new()
 	cam.position = Vector2((world.peak_x - 6) * World.CELL, (world.floor_row[world.peak_x] + 10) * World.CELL)
@@ -951,6 +954,7 @@ func finish_site(b: Building, _who: Dwarf) -> void:
 		sound.ui("level", 1.4)
 		if keep_level == Building.KEEP.size():
 			raid.call_last_assault()
+			hud.flash("%s finished\n%s It comes with wave %d." % [Building.KEEP[keep_level - 1]["name"], Building.KEEP[keep_level - 1]["draws"], raid.king_wave()], 8.0)
 		return
 	if b.type == "roots":
 		b.target.vines = null
@@ -1252,6 +1256,9 @@ func _land(b: Building) -> void:
 func _run_quake(dt: float, rdt: float) -> void:
 	shake = maxf(shake - rdt / SHAKE_TIME, 0.0)
 	cam.offset = Vector2(sin(clock * 61.0), cos(clock * 47.0)) * (0.0 if Bounce.calm else SHAKE) * shake * shake / cam.zoom.x
+	fireworks.run(rdt)
+	if won and win_t > WIN_WAIT - 5.0 and win_t < WIN_WAIT - 2.0 and not Bounce.calm:  # up to the keep
+		cam.position = cam.position.lerp(Vector2(world.peak_x + 0.5, world.floor_row[world.peak_x] - 8.0) * World.CELL, 1.0 - exp(-2.5 * rdt))
 	win_t = maxf(win_t - rdt, 0.0)
 	if won and win_t == 0.0 and not menu.visible:
 		mountain_won()
@@ -1266,8 +1273,10 @@ func storm_begins() -> void:
 	hud.flash("The storm is here!" + ("\nRain runs in through the openings of the traps." if world.buildings.any(func(b: Building): return b.built and b.exit_s >= 0.0) else ""), 6.0)
 
 
-## With the king gone, there is a moment to see him fall.
+## With the king gone, there is a moment to see him fall, and the fireworks.
 func mountain_won() -> void:
+	if not won:
+		fireworks.begin()
 	if win_t > 0.0:
 		won = true
 		return

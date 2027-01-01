@@ -55,11 +55,11 @@ func _process(_d):
 	var d = raid.to_save(); ck("pool saved by number", d.pools[0].by == w.buildings.find(found.spout) and raid.pools[0].by == found.spout)
 	raid.elves.clear(); raid.queue.clear(); raid.guards.clear(); raid.restore(d); ck("pool back", raid.pools[0].by == found.spout)
 	# keep
-	m.keep_level = 4; fill(5000); raid.keep_hp = 250.0; m.reinforce(); step(60); ck("reinforced %d hp %s" % [raid.rank, raid.max_hp()], raid.rank == 1 and is_equal_approx(raid.max_hp(), 350) and is_equal_approx(raid.keep_hp, 350))
+	raid.elves.clear(); m.keep_level = 4; fill(5000); raid.keep_hp = 250.0; m.reinforce(); step(60); ck("reinforced %d hp %s" % [raid.rank, raid.max_hp()], raid.rank == 1 and is_equal_approx(raid.max_hp(), 350) and is_equal_approx(raid.keep_hp, 350))
 	ck("early elves twice as hardy, later ones as ever", Raid.hardiness(1) == 2.0 and Raid.hardiness(10) == 2.0 and Raid.hardiness(20) == 1.0 and Raid.hardiness(99) == 1.0)
 	ck("no wave weaker than the one before", range(1, 40).all(func(n): return Raid.hardiness(n + 1) * Raid.toughness(n + 1) >= Raid.hardiness(n) * Raid.toughness(n)))
 	raid.elves.clear(); raid.wave = 5; raid.queue = ["warrior"]; raid.spawn_t = 0.0; raid._run_wave(0.01); var early = raid.elves[0]
-	ck("health %.0f, loot as before" % early.max_hp, is_equal_approx(early.max_hp, 100.0 * Raid.toughness(5)) and early.strength == Raid.toughness(5))
+	ck("health %.0f, loot as before" % early.max_hp, is_equal_approx(early.max_hp, 120.0 * Raid.toughness(5)) and early.strength == Raid.toughness(5))
 	var kept = raid.to_save()["elves"][0]; ck("strength is saved", kept[14] == early.strength and kept[3] == early.max_hp); raid.elves.clear()
 	for n in [1, 5, 10, 15, 20, 30, 50, 100, 200, 300]: print("  wave %d: %d elves, warrior %s hp" % [n, Raid.wave_kinds(n).size(), Num.short(50 * Raid.toughness(n))])
 	m.hud.refresh(m.res, "", ""); m.selected = found.prism; m.hud.refresh(m.res, "", ""); print(m.hud.up_btn.text.replace("\n", " | "), " // ", m.hud.up_btn.tooltip_text.replace("\n", " | "))

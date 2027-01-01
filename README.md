@@ -183,7 +183,7 @@ The flag at the top left shows what the next expansion needs:
 | Golden keep | 20 blocks, 8 steel, 40 gold, 10 beer | 7 |
 | Summit Keep | 40 blocks, 20 steel, 80 gold, 15 crystal | 15 |
 
-Each one brings 50 more health, more archers and guards, more storage and two beds. It also draws stronger kinds of elves. After the Summit Keep you have five minutes until the last assault, so fill every trap.
+Each one brings 50 more health, more archers and guards, more storage and two beds. It also draws stronger kinds of elves. After the Summit Keep comes the last assault, at least three waves after the boss before it. You have five minutes to get ready for it, so fill every trap. The goal box tells you the wave.
 
 ## Weather
 

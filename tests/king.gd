@@ -58,6 +58,7 @@ func _process(_d) -> bool:
 			e.fury = 2
 			for x in r.elves: x.hp = 0.0
 			r.queue = []
-		if n == t0 + 60 * 12 + 25 + 200: ck("beaten, mountain won", r.last_stand == 2 and m.menu.visible); return true
+		if n == t0 + 60 * 12 + 25 + 20: ck("fireworks", m.fireworks.left > 0.0 and not m.menu.visible); m.win_t = 0.05
+		if n == t0 + 60 * 12 + 25 + 40: ck("beaten, mountain won", r.last_stand == 2 and m.menu.visible); return true
 	if n > 4000: print("FAIL time"); return true
 	return false

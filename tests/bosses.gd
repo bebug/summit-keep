@@ -18,6 +18,19 @@ func _process(_d):
 	var h = w.hall; var f = w.place("forge", Rect2i(h.position.x, h.end.y - 2, 3, 2)); f.built = true
 	ck("no iron pick without plans", not m.can_order_pick(1))
 	var y0 = m.hud.tree.traps_y
+	# at least two waves between any two bosses, the king included
+	var now0 = r.to_save()
+	for t in [["witch just beaten", 20, 20, 25, false, 23], ["long ago", 22, 17, 27, false, 23], ["called in her wave, she got away", 20, 20, 23, true, 26], ["she comes first", 21, 15, 22, false, 25]]:
+		r.elves.clear(); r.queue = []; r.last_stand = 0; r.bosses = 3; r.wave = t[1]; r.last_boss = t[2]; r.boss_due = t[3]; r.boss_back = t[4]; r.next_for = 0; r._plan_wave(); r.timer = 77.0; r.call_last_assault(); m.keep_level = 4
+		var came = []; var seen = r.king_wave()
+		while r.last_stand == 1 and r.wave < 40:
+			r._plan_wave(); r.start_wave(); var who = r.queue.filter(func(k): return k == "king" or Raid.BOSSES.has(k))
+			if who: came.append([r.wave, who[0]])
+			r.queue = []
+			if who and who[0] == "king": r.last_stand = 2
+			elif who: r._boss_falls(Elf.new(who[0]))
+		ck("%s: %s" % [t[0], came], seen == t[5] and came[-1] == [t[5], "king"] and range(1, came.size()).all(func(k): return came[k][0] - came[k - 1][0] >= 3) and t[5] - t[2] >= 3 and r.boss_due - t[5] >= 3 and (r.wave == t[1] + 1 or r.timer == 77.0))
+	r.drops.clear(); m.keep_level = 1; r.restore(now0); r.elves.clear(); r.queue = []
 	# who gets away comes back
 	r.wave = 10; var g = Elf.new("bulwark"); g.s = r.length; g.siege = 99.0; r.elves = [g] as Array[Elf]; r._run_wave(0.01)
 	ck("got away: again in wave 13", r.bosses == 0 and r.boss_due == 13 and r.boss_of(12) == "" and r.boss_of(13) == "bulwark" and r._choose_theme(13) == "assault" and r.drops.is_empty())

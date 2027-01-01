@@ -36,7 +36,7 @@ func setup(m: Node) -> void:
 
 
 func _goal() -> float:
-	return 1.0 if main.raid.storming() else GATHERS if main.raid.storm_near() else 0.0
+	return 1.0 if main.raid.storming() or main.fireworks.left > 0.0 else GATHERS if main.raid.storm_near() else 0.0
 
 
 func _process(dt: float) -> void:
@@ -48,7 +48,7 @@ func _process(dt: float) -> void:
 	var pours := 1.0 if main.raid.storming() else 0.0
 	if dark == goal and strong == pours and flash == 0.0 and strokes.is_empty():
 		return
-	dark = move_toward(dark, goal, dt / ((SUDDEN if main.raid.wrath() else DARKER) if goal > dark else BRIGHTER))
+	dark = move_toward(dark, goal, dt / ((SUDDEN if main.raid.wrath() or main.fireworks.left > 0.0 else DARKER) if goal > dark else BRIGHTER))
 	strong = move_toward(strong, pours, dt / (SUDDEN if main.raid.wrath() else 5.0))
 	flash = maxf(flash - FADE * real, 0.0)
 	for s in strokes:

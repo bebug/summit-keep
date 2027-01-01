@@ -19,7 +19,7 @@ func play():
 	e = Elf.new("rider", 3.0); e.s = r.length * 0.3; r.elves.append(e); e.high = 0.0; e.resting = true; e.turn_t = 0.0; r._fly(e, 0.01); ck("no swoop low down", e.dive == 0.0 and not e.resting)
 	e.s = r.length * 0.7; e.resting = true; e.turn_t = 0.0; r._fly(e, 0.01); ck("swoops", e.dive > 0.0)
 	to(0.5); await shot("dive0.png", r.spot(e)); ck("in the sky", r.spot(e).y < r._keep_foot().y + 12)
-	to(1.0); ck("12 taken: %.1f" % (r.max_hp() - r.keep_hp), absf(r.max_hp() - r.keep_hp - 12.0) < 0.01); await shot("dive1.png", r._keep_foot() + Vector2(0, -2))
+	to(1.0); ck("14.4 taken: %.1f" % (r.max_hp() - r.keep_hp), absf(r.max_hp() - r.keep_hp - 14.4) < 0.01); await shot("dive1.png", r._keep_foot() + Vector2(0, -2))
 	to(1.35); await shot("dive2.png", r.spot(e)); ck("saved", r.to_save()["elves"][0][13] == e.dive)
 	var i := 0
 	while e.dive > 0.0 and i < 2000: r._fly(e, 0.02); i += 1

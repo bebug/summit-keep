@@ -515,7 +515,7 @@ func _refresh_goal() -> void:
 	goal_btn.visible = goal_row.visible and main.can_order_keep()
 	goal_panel.glow(goal_btn.visible, glow_board, chip_board)
 	if level >= Building.KEEP.size():
-		goal_title.text = "Goal %d of %d: Beat the last assault" % [level, level]
+		goal_title.text = "Goal %d of %d: Beat the last assault, wave %d" % [level, level, main.raid.king_wave() if main.raid.calm() or main.raid.theme != "last" else main.raid.wave]
 		goal_text.tooltip_text = ""
 		goal_chip.text = ""
 		return
