@@ -40,7 +40,7 @@ func _process(_d):
 	for lv in [1, 12]:
 		var ln = []
 		for t in found:
-			var b = found[t]; b.level = lv; b.dealt = 0.0; b.reload = 0.0; b.ammo = 1 if t == "trapdoor" else b.ammo_cap(); raid.elves.clear(); raid.queue = ["scout"]; raid.pools.clear(); raid.rocks.clear(); raid.bolts.clear(); raid.spawn_t = 1e9; raid.wave = 1
+			var b = found[t]; b.level = lv; b.dealt = 0.0; b.reload = 0.0; b.ammo = 1 if t == "trapdoor" else b.ammo_cap(); raid.elves.clear(); raid.queue = ["scout"]; raid.pools.clear(); raid.rocks.clear(); raid.bolts.clear(); raid.spawn_t = 1e9; raid.archers = range(raid.archer_count()).map(func(_k): return {"t": 1e9, "aim": 0.0}); raid.wave = 1
 			var e = Elf.new("warrior", 1e6); e.s = b.exit_s - (0.0 if t in ["trapdoor","blast"] else 3.0); raid.elves.append(e); var a0 = b.ammo
 			for q in found.values(): if q != b: q.ammo = 0
 			for k in 120:

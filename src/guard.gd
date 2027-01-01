@@ -4,7 +4,7 @@ extends RefCounted
 ## the battlements are painted like them. `s` is the place on the elf path, in cells.
 
 const HP := 60.0
-const HIT := 3.5
+const HIT := 8.75
 const HIT_TIME := 0.8
 const SPEED := 2.4
 const HEAL := 2.0  ## per second inside the keep

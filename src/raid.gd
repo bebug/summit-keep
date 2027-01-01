@@ -18,7 +18,7 @@ const HIDDEN := 2.0  ## cells beyond the edge of the view where the elves appear
 const TRAP_ROOM := 12.0  ## they start at least this far before the first trap
 const RUSH_GAP := 1.1
 const CLIMB := 0.55  ## speed factor on a wall
-const SIEGE_TIME := 6.0  ## an elf hacks at the gate this long before the guards throw them out
+const SIEGE_TIME := 6.0  ## in this time an elf at the gate does damage once. A boss who comes for the first time leaves afterwards
 const KEEP_HP := 100.0
 const KEEP_HP_STAGE := 50.0
 const SNOW_EVERY := 4  ## snow falls before and during every fourth wave
@@ -103,7 +103,7 @@ const ARCHER_X := [-25.0, -11.0, 3.0, 17.0]  ## gaps in the battlements, from th
 const ARCHER_Y := -86.0
 const ARCHER_RANGE := 12.0
 const ARCHER_TIME := 2.2
-const ARROW_DAMAGE := 3.0
+const ARROW_DAMAGE := 7.5
 const ARROW_SPEED := 20.0
 const GUARD_REACH := 7.0  ## guards meet elves this close to the gate
 const FRONT := 6.0  ## elves this close to the gate stand in front of the keep
@@ -479,9 +479,9 @@ func _boss_falls(e: Elf) -> void:
 	main.boss_beaten(e)
 
 
-## The guards cannot throw this one out: beat them, or the keep falls.
+## Nobody leaves the gate alive: beat them, or the keep falls. Only a boss does, on the first visit.
 func stays(e: Elf) -> bool:
-	return e.kind == "king" or boss_back and BOSSES.has(e.kind)
+	return boss_back or not BOSSES.has(e.kind)
 
 
 func _boss_leaves(e: Elf) -> void:
@@ -778,7 +778,7 @@ func _run_wave(dt: float) -> void:
 			e.s = minf(e.s + e.stride * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * _drag(e) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
-			if stays(e) and e.siege == 0.0 and e.kind != "king":
+			if stays(e) and e.siege == 0.0 and BOSSES.has(e.kind):
 				main.boss_stays(e)
 			if e.siege == 0.0 and CRY.has(e.kind):
 				main.sound.at_cell(CRY[e.kind], spot(e))

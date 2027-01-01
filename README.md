@@ -173,7 +173,7 @@ Once the first three are beaten they come back, twice as tough.
 
 ## The keep
 
-The keep starts with 100 health. Its archers and guards help against elves who get close, but they cannot hold it alone. Repairs need a dwarf and cost 10 stone for 25 health. The larger the keep, the more they cost, up to 30 stone and 8 blocks, and stronger walls raise that further.
+The keep starts with 100 health. Its archers and guards help against elves who get close, but they cannot hold it alone. An elf who reaches the gate hacks at it until the elf falls or the keep does. Repairs need a dwarf and cost 10 stone for 25 health. The larger the keep, the more they cost, up to 30 stone and 8 blocks, and stronger walls raise that further.
 
 The flag at the top left shows what the next expansion needs:
 
