@@ -1051,13 +1051,21 @@ func order_keep() -> void:
 		_start_keep_site()
 
 
+## The larger the keep and the stronger its walls, the more.
+func repair_cost() -> Dictionary:
+	var out := {}
+	for k: String in Building.REPAIR_COST[keep_level - 1]:
+		out[k] = ceili(Building.REPAIR_COST[keep_level - 1][k] * raid.might())
+	return out
+
+
 func can_repair() -> bool:
-	return raid.keep_hp < raid.max_hp() and world.keep_site == null and can_afford(Building.TYPES["repair"]["cost"])
+	return raid.keep_hp < raid.max_hp() and world.keep_site == null and can_afford(repair_cost())
 
 
 func order_repair() -> void:
 	if can_repair():
-		_pay(Building.TYPES["repair"]["cost"])
+		_pay(repair_cost())
 		_start_keep_site("repair")
 
 

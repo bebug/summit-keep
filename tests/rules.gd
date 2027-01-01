@@ -13,7 +13,7 @@ func _process(_d):
 	m.hover = Vector2i(h.position.x+6, fy-1); ck("needs floor", m.build_error(m.ghost_rect()) == "Needs a floor of rock or wood")
 	m.hover = Vector2i(5,5); ck("needs chamber", m.build_error(m.ghost_rect()).begins_with("Needs a dug"))
 	m.hover = Vector2i(h.position.x+6, fy); w.set_mark(m.hover.x, fy+1, true)
-	ck("place", m.try_build() and m.res.stone == 40); ck("mark under site gone", w.marked.is_empty())
+	ck("place", m.try_build() and m.res.stone == 30); ck("mark under site gone", w.marked.is_empty())
 	w.set_mark(m.hover.x, fy+1, true); ck("no digging under", w.marked.is_empty())
 	ck("overlap", m.build_error(m.ghost_rect()) == "Another building is in the way")
 	var b = w.buildings[0]
@@ -22,7 +22,7 @@ func _process(_d):
 	m.build_type = "house"; m.try_build(); b = w.buildings[0]; m.finish_site(b, m.dwarves[0]); ck("beds", m.beds() == 10)
 	m.drag_from = Vector2i(h.position.x, fy); m.drag_to = h.end; m._apply_rect(); ck("drag keeps finished", w.buildings.size() == 1)
 	m.res.food = 10; m._update_colony(0.1); ck("no newcomer with 10 food", m.dwarves.size() == 7); m.res.food = 11; m._update_colony(0.1); ck("dwarf moves in", m.dwarves.size() == 8 and m.res.food == 3); m.res.food = 0
-	m.drag_from = b.rect.position; m.drag_to = b.rect.position; m._apply_rect(); ck("click demolishes, half back", w.buildings.is_empty() and m.res.stone == 50)
+	m.drag_from = b.rect.position; m.drag_to = b.rect.position; m._apply_rect(); ck("click demolishes, half back", w.buildings.is_empty() and m.res.stone == 45)
 	m.add_gain({"stone": 30}, Vector2.ZERO); ck("cap", m.res.stone == 60)
 	m.res.stone = 60; m.build_type = "smelter"; ck("smelter placed", m.try_build()); b = w.buildings[0]
 	m.assign_worker(b); ck("no worker on a site", b.worker == null)
@@ -42,7 +42,7 @@ func _process(_d):
 	m.try_build(); b = w.buildings[0]; m.finish_site(b, m.dwarves[0]); m.assign_worker(b); ck("no free dwarf", b.worker == null)
 	for d in m.dwarves: d.home = null
 	m.demolish(b)
-	m.build_type = "house"; m.res.stone = 5; ck("cost", m.build_error(m.ghost_rect()) == "Needs 20 stone")
+	m.build_type = "house"; m.res.stone = 5; ck("cost", m.build_error(m.ghost_rect()) == "Needs 30 stone")
 	m.res.stone = 60; var lx = h.position.x+6
 	w.add_fit(Vector2i(lx, fy-1), 1); w.add_fit(Vector2i(lx, fy-2), 1); ck("ladder is no obstacle", m.build_error(m.ghost_rect()) == ""); m.try_build(); ck("shaft ladder stays", w.has_fit(Vector2i(lx, fy-1), 1)); m.demolish(w.buildings[-1]); m.res.stone = 60
 	ck("no order without forge", not m.can_order_pick(1))

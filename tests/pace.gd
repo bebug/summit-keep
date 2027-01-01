@@ -11,10 +11,10 @@ func _process(_d):
 	for g in m.res: m.res[g] = 60
 	var h = w.hall; var p0 = m.price_of("house").stone; var had = m.res.stone
 	m._pay(m.price_of("house")); var a = w.place("house", Rect2i(h.position.x, h.end.y - 2, 3, 2)); var p1 = m.price_of("house").stone
-	ck("prices %d %d" % [p0, p1], p0 == 20 and p1 == 24 and m.price_of("farm").stone == 15)
-	m.demolish(a); ck("site: all back", m.res.stone == had and m.price_of("house").stone == 20)
-	print("     ", range(0, 16).map(func(k): return Building.price("house", k).stone)); ck("types untouched", Building.TYPES.house.cost.stone == 20)
-	m.set_mode("build"); m.build_type = "house"; m.hud.show_mode("build"); ck("label " + m.hud.place_label.text.split("\n")[0], "20" in m.hud.place_label.text)
+	ck("prices %d %d" % [p0, p1], p0 == 30 and p1 == 38 and m.price_of("farm").stone == 15)
+	m.demolish(a); ck("site: all back", m.res.stone == had and m.price_of("house").stone == 30)
+	print("     ", range(0, 16).map(func(k): return Building.price("house", k).stone)); ck("types untouched", Building.TYPES.house.cost.stone == 30)
+	m.set_mode("build"); m.build_type = "house"; m.hud.show_mode("build"); ck("label " + m.hud.place_label.text.split("\n")[0], "30" in m.hud.place_label.text)
 	# first visit leaves, second stays
 	r.wave = 10; var e = Elf.new("bulwark"); e.s = r.length; e.siege = 5.99; r.keep_hp = 1e6; r.elves = [e] as Array[Elf]; r._run_wave(0.05)
 	ck("away, back in 13: " + m.hud.flash_text.split("\n")[1], r.elves.is_empty() and r.boss_back and r.boss_due == 13 and r.boss_of(12) == "")

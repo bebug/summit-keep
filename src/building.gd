@@ -5,8 +5,8 @@ extends RefCounted
 const TYPES := {
 	"storage": {"name": "Storage", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 5.0,
 		"tip": "Raises the limit of every resource by 60, and by more with each level."},
-	"house": {"name": "House", "size": Vector2i(3, 2), "cost": {"stone": 20}, "time": 8.0,
-		"tip": "Three beds. A new dwarf moves in for 8 food.\nEvery house you have makes the next one dearer."},
+	"house": {"name": "House", "size": Vector2i(3, 2), "cost": {"stone": 30}, "time": 8.0,
+		"tip": "Three beds. A new dwarf moves in for 8 food.\nEvery house you have makes the next one dearer. From the third on they cost gold, too."},
 	"quarry": {"name": "Quarry", "size": Vector2i(3, 2), "cost": {"stone": 10}, "time": 6.0,
 		"tip": "An assigned dwarf breaks 2 stone at a time and never runs out.\nMust stand on solid rock."},
 	"farm": {"name": "Mushroom farm", "size": Vector2i(4, 2), "cost": {"stone": 15}, "time": 6.0,
@@ -64,7 +64,8 @@ const TYPES := {
 ## Upgrades have no end. Every level costs this much more than the one before.
 const DEARER := 1.5
 const NO_UPGRADE := ["house", "repair", "keep", "upgrade", "reinforce", "roots"]
-const HOUSE_DEARER := 1.2  ## every house the clan has makes the next one so much dearer
+const HOUSE_DEARER := 1.25  ## every house the clan has makes the next one so much dearer
+const HOUSE_GOLD := 5.0  ## for the third house, from then on it grows like the stone
 const POWER := 1.4  ## damage of a trap per level
 const HUNGRIER := 1.2  ## ammunition per shot and level
 const ROOMIER := 1.6  ## storage per level; more than DEARER, so that the next level always fits in
@@ -85,6 +86,7 @@ const BOLT_COST := {"iron": 1, "coal": 1}
 const BOLT_BATCH := 8
 const BOLT_STOCK := 48  ## the forge stops here, to leave iron for other things
 const REPAIR_HP := 25.0
+const REPAIR_COST := [{"stone": 10}, {"stone": 20}, {"stone": 25, "blocks": 4}, {"stone": 30, "blocks": 8}]  ## for every stage of the keep
 
 ## Workplaces that turn goods into others. The worker fetches the input from a storage.
 const RECIPES := {
@@ -191,6 +193,8 @@ static func price(kind_: String, have: int) -> Dictionary:
 	if kind_ == "house":
 		for k: String in out:
 			out[k] = ceili(out[k] * pow(HOUSE_DEARER, have))
+		if have >= 2:
+			out["gold"] = ceili(HOUSE_GOLD * pow(HOUSE_DEARER, have - 2))
 	return out
 
 

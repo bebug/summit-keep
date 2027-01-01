@@ -78,7 +78,7 @@ Workplaces only run with a dwarf. A new one usually takes one by itself. If a bu
 | Building | Cost | What it does |
 |---|---|---|
 | Storage | 10 stone | Raises the limit of every good by 60 |
-| House | 20 stone, each one dearer than the last | Three beds; a new dwarf costs 8 food |
+| House | 30 stone, each one dearer than the last; from the third on gold, too | Three beds; a new dwarf costs 8 food |
 | Mushroom farm | 15 stone | 4 food per harvest |
 | Kitchen | 20 stone, 1 iron | 2 food + 1 coal → 3 warm meals |
 | Brewery | 6 beams, 4 blocks, 2 iron | 2 food + 1 wood → 2 beer; each level lets every dwarf carry more |
@@ -138,7 +138,7 @@ Most traps are weapons with a **crew** of one dwarf. The crew helps elsewhere be
 
 ## Elves
 
-After the first wave the next one always comes four minutes after the last elf is gone. The box at the top left tells you early what is coming. Point at it for numbers and advice. Every fifth wave is a great assault. If a boss got away, the later ones move back.
+The first pauses between the waves are short, the very first under three minutes. They grow until wave 9, then you have four minutes and more. Elves march in packs, the slow and tough ones in front. A bolt thrower has to take them one by one, while rocks, boulders and blasts hit several at once. The box at the top left tells you early what is coming. Point at it for numbers and advice. Every fifth wave is a great assault. If a boss got away, the later ones move back.
 
 | Elf | Good to know |
 |---|---|
@@ -173,7 +173,7 @@ Once the first three are beaten they come back, twice as tough.
 
 ## The keep
 
-The keep starts with 100 health. Its archers and guards help against elves who get close, but they cannot hold it alone. Repairs cost 10 stone for 25 health and need a dwarf.
+The keep starts with 100 health. Its archers and guards help against elves who get close, but they cannot hold it alone. Repairs need a dwarf and cost 10 stone for 25 health. The larger the keep, the more they cost, up to 30 stone and 8 blocks, and stronger walls raise that further.
 
 The flag at the top left shows what the next expansion needs:
 

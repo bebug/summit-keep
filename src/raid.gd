@@ -4,8 +4,15 @@ extends Node2D
 
 const FIRST_CALM := 480.0  ## seconds until the first wave
 const CALM := 240.0  ## between the end of a wave and the next one
+const CALM_FIRST := 110.0  ## the same after the first wave. It grows to CALM
+const CALM_FULL := 9  ## after this wave
 const MUSTER := 15.0  ## crews go to their weapons this long before a wave
-const SPAWN_GAP := 2.2
+const SPAWN_GAP := 2.2  ## seconds for each elf, on average: they come in packs
+const PACK_GAP := 0.4  ## seconds between two elves of a pack
+const PACK := [3, 8]  ## elves in a pack, in the first wave and at most
+const PACK_STEP := 0.85  ## cells from one to the next
+const PACK_SLACK := 0.25  ## so far from their place nobody cares
+const PACK_HASTE := 1.25  ## who has fallen behind hurries
 const HIDDEN := 2.0  ## cells beyond the edge of the view where the elves appear
 const TRAP_ROOM := 12.0  ## they start at least this far before the first trap
 const RUSH_GAP := 1.1
@@ -29,7 +36,7 @@ const SMITE_BEAT := 1.1  ## seconds in which the ring closes in on the elf and o
 const SMITE_PERFECT := 0.16  ## so close to the elf, as a share of the whole way, it does twice the damage
 const SMITE_GOOD := 0.42  ## and so close 1.5 times
 const SMITE_MORE := 1.5  ## every further one in the same wave costs this many times more
-const RAIN_IN := 0.2  ## water per second through the opening of a single trap, see _rain_in()
+const RAIN_IN := 0.25  ## water per second through the opening of a single trap, see _rain_in()
 const GUSH := 0.25  ## seconds from one gush to the next; single drops would dry up at once
 const LOOT_GOLD := 2  ## loot points for one gold
 const HORN_GOLD := 20.0  ## before the first wave, one gold for this many seconds of calm given up
@@ -170,6 +177,10 @@ var last_stand := 0  ## 1: the last assault comes next, 2: it is beaten
 var rank := 0  ## how often the finished keep was reinforced
 var fate := randi()  ## decides the order of the themes
 var timer := FIRST_CALM
+var pack_no := 0  ## the pack that is coming out now: number, size, how many are still missing, pause after it
+var pack_size := 0
+var pack_left := 0
+var pack_rest := 0.0
 var keep_hp := KEEP_HP
 var spawn_t := 0.0
 var loot := 0  ## left behind by beaten elves, brought in after the wave
@@ -230,6 +241,12 @@ func _segment(s: float) -> int:
 func at(s: float) -> Vector2:
 	var k := _segment(s)
 	return pts[k - 1].lerp(pts[k], clampf((s - dist[k - 1]) / maxf(dist[k] - dist[k - 1], 0.001), 0.0, 1.0))
+
+
+## A wall the elves climb down.
+func leads_down(s: float) -> bool:
+	var k := _segment(s)
+	return pts[k].y > pts[k - 1].y
 
 
 func on_wall(s: float) -> bool:
@@ -538,6 +555,7 @@ func start_wave() -> void:
 	queue = next_wave
 	next_wave = []
 	spawn_t = 0.0
+	pack_left = 0
 	smites = 0
 	for b in world.buildings:
 		b.dealt_wave = 0.0
@@ -641,6 +659,11 @@ func start_s() -> float:
 	return clampf(s - HIDDEN, 0.0, length)
 
 
+## Seconds from the end of this wave to the next one. In the beginning there is little to do in between.
+func calm_after(n: int) -> float:
+	return (CALM + _way_spared()) * lerpf(CALM_FIRST / CALM, 1.0, clampf((n - 1.0) / (CALM_FULL - 1.0), 0.0, 1.0))
+
+
 ## Seconds a scout would need up to where the elves appear. The calm gets them, so that waves
 ## follow each other no faster while the colony is small.
 func _way_spared() -> float:
@@ -653,16 +676,64 @@ func _way_spared() -> float:
 	return sum
 
 
+## The next elves that march together: the slow and tough ones in front. Blade dancers wait for nobody, so they
+## only go with each other, and a boss goes alone.
+func _form_pack() -> void:
+	var most := clampi(PACK[0] + wave / 3, PACK[0], PACK[1])
+	var kinds := []
+	for kind: String in queue.slice(0, most):
+		if Elf.KINDS[kind].has("boss"):
+			break
+		kinds.append(kind)
+	if kinds.is_empty():
+		kinds = [queue[0]]
+	var rest := queue.slice(kinds.size())
+	var quick := kinds.filter(func(k: String): return k == "dancer")
+	var others := kinds.filter(func(k: String): return k != "dancer")
+	others.sort_custom(func(a: String, b: String): return Elf.KINDS[a]["speed"] < Elf.KINDS[b]["speed"])
+	pack_size = quick.size() if not quick.is_empty() else others.size()
+	queue = quick + others + rest
+	pack_left = pack_size
+	pack_no += 1
+	pack_rest = maxf((RUSH_GAP if theme == "rush" else SPAWN_GAP) * pack_size - PACK_GAP * (pack_size - 1), PACK_GAP)
+
+
+## How fast everybody in a pack walks: nobody runs away from the last one, and who is behind hurries.
+## Elves in a pit or in a fight do not count, the others go on without them.
+func _march() -> void:
+	var last := {}  # pack -> where the front would be if all stood like its last elf
+	var slow := {}
+	for e in elves:
+		if e.pack >= 0 and e.hp > 0.0 and e.pit <= 0.0 and not e.held and e.s < length:
+			var front := e.s + e.place * PACK_STEP
+			last[e.pack] = minf(last.get(e.pack, INF), front)
+			slow[e.pack] = minf(slow.get(e.pack, INF), Elf.KINDS[e.kind]["speed"])
+	for e in elves:
+		e.stride = Elf.KINDS[e.kind]["speed"] * e.pace
+		if last.has(e.pack):
+			var ahead: float = e.s + e.place * PACK_STEP - last[e.pack]
+			# the whole pack goes a little faster than its slowest would alone, and who is too far ahead waits
+			var together: float = slow[e.pack] * PACK_HASTE
+			e.stride = together * e.pace * clampf(1.0 - (ahead - PACK_SLACK) * 0.8, 0.35, 1.0)
+
+
 func _run_wave(dt: float) -> void:
 	spawn_t -= dt
 	if spawn_t <= 0.0 and not queue.is_empty():
-		spawn_t = RUSH_GAP if theme == "rush" else SPAWN_GAP
+		if pack_left <= 0:
+			_form_pack()
+		pack_left -= 1
+		spawn_t = PACK_GAP if pack_left > 0 else pack_rest
 		var kind: String = queue.pop_front()
 		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0), 1.0 if BOSSES.has(kind) or kind == "king" else hardiness(wave))
 		elf.s = start_s()
+		if pack_size > 1:
+			elf.pack = pack_no
+			elf.place = pack_size - 1 - pack_left
 		elves.append(elf)
 		if CRY.has(kind):
 			main.sound.ui(CRY[kind])
+	_march()
 	for e in elves:
 		e.anim += dt
 		e.hurt -= dt
@@ -687,7 +758,7 @@ func _run_wave(dt: float) -> void:
 		if e.held or e.resting or e.dive > 0.0 or e.cast > 0.0:
 			continue
 		if e.s < length:
-			e.s = minf(e.s + Elf.KINDS[e.kind]["speed"] * e.pace * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
+			e.s = minf(e.s + e.stride * (FURY_SPEED if e.fury == 2 else 1.0) * (CLIMB if on_wall(e.s) and not e.aloft() else 1.0) * (PITCH_SLOW if in_pitch(e.s) and not e.aloft() else 1.0) * dt, length)
 		else:
 			hurt_keep(Elf.KINDS[e.kind]["power"] * menace() * dt / SIEGE_TIME)
 			if stays(e) and e.siege == 0.0 and e.kind != "king":
@@ -725,7 +796,7 @@ func _run_wave(dt: float) -> void:
 	elves = left
 	_line_up(dt)
 	if calm() and keep_hp > 0.0:
-		timer = CALM + _way_spared()
+		timer = calm_after(wave)
 		var gold := loot / LOOT_GOLD
 		loot = 0
 		var won := theme == "last" and last_stand == 1
@@ -1474,7 +1545,7 @@ func _draw_elf(on: CanvasItem, e: Elf) -> void:
 		on.draw_set_transform(at(e.s) * cs, 0.0, Vector2(1.0, 0.25))
 		on.draw_circle(Vector2.ZERO, 13.0, Color(0.1, 0.06, 0.12, 0.35))
 		on.draw_set_transform(Vector2.ZERO)
-	e.draw(on, spot(e) * cs + Vector2(0, deep), on_wall(e.s - e.back) or (e.pit > 0.0 and e.pit < 1.0))
+	e.draw(on, spot(e) * cs + Vector2(0, deep), on_wall(e.s - e.back) or (e.pit > 0.0 and e.pit < 1.0), e.pit <= 0.0 and leads_down(e.s - e.back))
 
 
 ## Lower end of a pool: fresh pitch still runs down.
@@ -1561,8 +1632,8 @@ func to_save() -> Dictionary:
 		var q := p.duplicate()
 		q["by"] = world.buildings.find(p.get("by"))
 		return q)
-	return {"bosses": bosses, "boss_due": boss_due, "boss_back": boss_back, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
-		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise, e.dive, e.strength])}
+	return {"bosses": bosses, "boss_due": boss_due, "boss_back": boss_back, "smites": smites, "rank": rank, "theme": theme, "next_theme": next_theme, "next_wave": next_wave.duplicate(), "next_for": next_for, "fate": fate, "last_stand": last_stand, "wave": wave, "timer": timer, "keep_hp": keep_hp, "loot": loot, "pack": [pack_no, pack_size, pack_left, pack_rest], "guards": guards.map(func(g: Guard): return [g.s, g.hp, g.resting]), "queue": queue.duplicate(), "pools": wet,
+		"elves": elves.map(func(e: Elf): return [e.kind, e.s, e.hp, e.max_hp, e.siege, e.pit, e.high, e.resting, e.turn_t, e.cast, e.fury, e.down, e.rise, e.dive, e.strength, e.pack, e.place])}
 
 
 func restore(d: Dictionary) -> void:
@@ -1576,6 +1647,11 @@ func restore(d: Dictionary) -> void:
 	keep_hp = d["keep_hp"]
 	queue = d["queue"]
 	loot = d["loot"]
+	var pack: Array = d.get("pack", [0, 0, 0, 0.0])
+	pack_no = pack[0]
+	pack_size = pack[1]
+	pack_left = pack[2]
+	pack_rest = pack[3]
 	pools = d.get("pools", [])
 	for p: Dictionary in pools:
 		var n: int = p.get("by", -1)
@@ -1607,4 +1683,7 @@ func restore(d: Dictionary) -> void:
 			e.rise = a[12]
 		if a.size() > 13:
 			e.dive = a[13]
+		if a.size() > 16:
+			e.pack = a[15]
+			e.place = a[16]
 		elves.append(e)

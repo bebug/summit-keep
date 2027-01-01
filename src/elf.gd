@@ -30,7 +30,10 @@ var kind := "scout"
 var s := 0.0
 var hp := 20.0
 var max_hp := 20.0
-var pace := 1.0
+var pace := 1.0  ## no two are equally quick
+var stride := 0.0  ## cells per second, see Raid._march()
+var pack := -1  ## who belongs together, and the place in it, counted from the front
+var place := 0
 var siege := 0.0  ## seconds spent hacking at the gate
 var back := 0.0  ## cells behind the gate, so that they do not all stand in one spot
 var hurt := 0.0  ## flashes after a hit
@@ -78,7 +81,7 @@ static func a(k: String) -> String:
 	return ("an " if name_[0] in "AEIOU" else "a ") + name_
 
 
-func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
+func draw(on: CanvasItem, pos: Vector2, climbing: bool, down_wall := false) -> void:
 	var flash := Color.WHITE.lerp(Color(1.0, 0.45, 0.4), clampf(hurt * 4.0, 0.0, 1.0))
 	var size: float = SIZE * KINDS[kind].get("size", 1.0)
 	var boss: bool = KINDS[kind].has("boss")
@@ -101,7 +104,7 @@ func draw(on: CanvasItem, pos: Vector2, climbing: bool) -> void:
 		Art.put_glow(on, pos + Vector2(0, -28), 70.0 * rise / Raid.KNEE_RISE, Color(0.7, 0.85, 1.0, 0.6))
 	if fury == 2 and frame < 8:
 		frame = 24 + int(anim * 10.0) % 8  # he runs
-	on.draw_set_transform_matrix(Transform2D(0.0, Vector2(-size if dive >= 1.12 else size, size), 0.0, pos))
+	on.draw_set_transform_matrix(Transform2D(0.0, Vector2(-size if dive >= 1.12 or (climbing and down_wall) else size, size), 0.0, pos))
 	Art.put_folk(on, "elf/" + kind, frame, flash)
 	on.draw_set_transform(Vector2.ZERO)
 	if kind == "druid":
