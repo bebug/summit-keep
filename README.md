@@ -30,7 +30,7 @@ You lose when the keep has no health left.
 
 ![The start: seven dwarves in a cave below the keep](docs/images/start.jpg)
 
-You start with seven dwarves, 20 stone, 20 food and 10 beams. The first elves arrive after eight minutes.
+You start with seven dwarves, 20 stone, 20 food and 10 beams. The first elves arrive after eight and a half minutes.
 
 1. **Dig.** Drag a rectangle over the rock with the left mouse button. The dwarves do the rest, ladders and planks included. Dig rooms of 3 × 2 cells: most buildings fit into those.
 2. **Feed the clan.** Press **B** to open the build menu and place a **mushroom farm** (4 × 2 cells). A **storage** raises the limit for every good, and a **quarry** keeps stone coming.
@@ -138,7 +138,7 @@ Most traps are weapons with a **crew** of one dwarf. The crew helps elsewhere be
 
 ## Elves
 
-The first pauses between the waves are short, the very first under three minutes. They grow until wave 9, then you have four minutes and more. Elves march in packs, the slow and tough ones in front. A bolt thrower has to take them one by one, while rocks, boulders and blasts hit several at once. The box at the top left tells you early what is coming. Point at it for numbers and advice. Every fifth wave is a great assault. If a boss got away, the later ones move back.
+The first pauses between the waves are short, the very first about three minutes. They grow until wave 8, then you have four minutes and more. Elves march in packs, the slow and tough ones in front. A bolt thrower has to take them one by one, while rocks, boulders and blasts hit several at once. The box at the top left tells you early what is coming. Point at it for numbers and advice. Every fifth wave is a great assault. If a boss got away, the later ones move back.
 
 | Elf | Good to know |
 |---|---|

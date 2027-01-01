@@ -6,7 +6,7 @@ func _initialize(): seed(5); m = load("res://scenes/main.tscn").instantiate(); r
 func _process(_d):
 	var r = m.raid; m.set_process(false); r.set_process(false); m.pages = false
 	var calm = range(1, 12).map(func(n): return r.calm_after(n)); print("     pauses ", calm.map(func(x): return int(x)))
-	ck("short pauses first, then longer, never shrinking", calm[0] < calm[10] * 0.5 and range(10).all(func(k): return calm[k + 1] >= calm[k]) and calm[8] == calm[10])
+	ck("short pauses first, then longer, never shrinking", calm[0] < calm[10] * 0.6 and range(10).all(func(k): return calm[k + 1] >= calm[k]) and calm[8] == calm[10])
 	r.wave = 9; r.theme = "mixed"; r.queue = ["scout", "ironclad", "dancer", "warrior", "scout", "warrior", "dancer", "bulwark", "scout", "scout"]; r.pack_left = 0; r.spawn_t = 0.0
 	var all = r.queue.duplicate(); var seen = {}; var t = 0.0
 	while not r.queue.is_empty() and t < 60.0:

@@ -2,10 +2,11 @@ class_name Raid
 extends Node2D
 ## The elves: path up the mountain, waves, and the shots of the traps.
 
-const FIRST_CALM := 480.0  ## seconds until the first wave
+const FIRST_CALM := 510.0  ## seconds until the first wave
 const CALM := 240.0  ## between the end of a wave and the next one
 const CALM_FIRST := 110.0  ## the same after the first wave. It grows to CALM
 const CALM_FULL := 9  ## after this wave
+const CALM_MORE := 30.0  ## on top of each of the growing ones, but never more than the full calm
 const MUSTER := 15.0  ## crews go to their weapons this long before a wave
 const SPAWN_GAP := 2.2  ## seconds for each elf, if the packs came without hurry
 const PACK_GAP := 0.4  ## seconds between two elves of a pack
@@ -678,7 +679,8 @@ func start_s() -> float:
 
 ## Seconds from the end of this wave to the next one. In the beginning there is little to do in between.
 func calm_after(n: int) -> float:
-	return (CALM + _way_spared()) * lerpf(CALM_FIRST / CALM, 1.0, clampf((n - 1.0) / (CALM_FULL - 1.0), 0.0, 1.0))
+	var full := CALM + _way_spared()
+	return minf(full, full * lerpf(CALM_FIRST / CALM, 1.0, clampf((n - 1.0) / (CALM_FULL - 1.0), 0.0, 1.0)) + CALM_MORE)
 
 
 ## Seconds a scout would need up to where the elves appear. The calm gets them, so that waves
