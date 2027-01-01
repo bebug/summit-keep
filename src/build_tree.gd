@@ -125,14 +125,14 @@ func _shown(type: String) -> bool:
 
 
 ## Puts a building outside the chains into the first part.
-func add_living(type: String, b: PriceButton, column: int, row: int, wide := BOX.x) -> void:
-	_add_box(type, b, Vector2(column * COL_W, LIVING + TITLE + row * SHELF), wide)
+func add_living(type: String, b: PriceButton, column: int, row: int) -> void:
+	_add_box(type, b, Vector2(column * COL_W, LIVING + TITLE + row * SHELF))
 
 
-func _add_box(type: String, b: PriceButton, at: Vector2, wide := BOX.x) -> void:
+func _add_box(type: String, b: PriceButton, at: Vector2) -> void:
 	b.card = true
 	b.expand_icon = true  # tall pictures must not stretch the box
-	b.custom_minimum_size = Vector2(wide, BOX.y)
+	b.custom_minimum_size = BOX
 	b.position = at + Vector2(EDGE, 0)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 20)
@@ -146,7 +146,7 @@ func _add_box(type: String, b: PriceButton, at: Vector2, wide := BOX.x) -> void:
 	b.mouse_exited.connect(func(): if hovered == type: hovered = "")
 	add_child(b)
 	boxes[type] = b
-	b.set_deferred("size", Vector2(wide, BOX.y))  # the theme with the icon size is only known later
+	b.set_deferred("size", BOX)  # the theme with the icon size is only known later
 
 
 func _process(dt: float) -> void:

@@ -57,15 +57,22 @@ func _draw_card() -> void:
 		draw_string(font, Vector2(x, low), head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 		x = size.x - 118.0
 	else:
-		draw_string(font, Vector2(x, size.y * 0.5 - 8.0), head.get_slice("\n", 0), HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 8.0, fs, ink)
+		var top := head.get_slice("\n", 0)
+		var fits := minf((size.x - x - 10.0) / maxf(font.get_string_size(top, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 1.0), 1.0)
+		draw_string(font, Vector2(x, size.y * 0.5 - 8.0), top, HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 4.0, floori(fs * fits), ink)
 	if cost.is_empty():
 		draw_string(font, Vector2(x, low), head.get_slice("\n", 1) if "\n" in head else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, ink)
 		return
+	var need := 0.0
 	for k: String in cost:
-		draw_texture_rect(Hud.icon(k), Rect2(x, low - 20.0, 26, 26), false, Color(1, 1, 1, ink.a))
+		need += 40.0 + font.get_string_size(str(cost[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1).x
+	var tight := minf((size.x - x - 2.0) / need, 1.0)  # four goods stand closer together
+	var high := roundi((fs - 1) * tight)
+	for k: String in cost:
+		draw_texture_rect(Hud.icon(k), Rect2(x, low - 7.0 - 13.0 * tight, 26.0 * tight, 26.0 * tight), false, Color(1, 1, 1, ink.a))
 		var n := str(cost[k])
-		draw_string(font, Vector2(x + 29.0, low), n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, LACKS if lacks.has(k) else ink)
-		x += 29.0 + font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1).x + 11.0
+		draw_string(font, Vector2(x + 29.0 * tight, low), n, HORIZONTAL_ALIGNMENT_LEFT, -1, high, LACKS if lacks.has(k) else ink)
+		x += 40.0 * tight + font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
 	draw_string(font, Vector2(x - 5.0, low), tail, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 3, ink)
 
 

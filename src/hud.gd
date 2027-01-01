@@ -326,7 +326,7 @@ func _add_build_row(col: VBoxContainer) -> void:
 	keep_btn = PriceButton.new()
 	keep_btn.focus_mode = Control.FOCUS_NONE
 	keep_btn.pressed.connect(func(): if main.keep_level < Building.KEEP.size(): main.order_keep() else: main.reinforce())
-	tree.add_living("keep", keep_btn, 2, 1, BuildTree.COL_W + BuildTree.BOX.x)
+	tree.add_living("keep", keep_btn, 2, 1)
 	# picks hang below the forge
 	for n in [1, 2, 3]:
 		var b := PriceButton.new()
@@ -740,6 +740,15 @@ func _refresh_work_panel() -> void:
 	work_btn.text = "Send away" if b.worker else "Assign\nbest dwarf" if b.type in Building.CREWED else "Assign\nnearest dwarf"
 
 
+## Says which goods can never be enough, because no more of them is made or kept.
+func _too_small(cost: Dictionary) -> String:
+	var tip := ""
+	for k: String in cost:
+		if cost[k] > main.stock_limit(k):
+			tip += "\nThe storages are too small for %s %s. Upgrade one." % [Num.short(cost[k]), RES_LABEL[k].to_lower()]
+	return tip
+
+
 func _refresh_up_btn(b: Building) -> void:
 	var next := b.level + b.ordered + 1
 	var cost := Building.upgrade_cost(b.type, next - 1)
@@ -754,9 +763,7 @@ func _refresh_up_btn(b: Building) -> void:
 		tip = "Turns over %s times the goods of level 1, now %s" % [Num.short(Num.times(next)), Num.short(b.times())]
 	if b.type == "brewery":
 		tip += "\nIf it is the best brewery, every dwarf carries up to %s, now %s" % [Num.short(Dwarf.CARRY * Num.times(next)), Num.short(Dwarf.CARRY * main.carry())]
-	for k: String in cost:
-		if cost[k] > main.stock_limit(k):
-			tip += "\nThe storages are too small for %s %s. Upgrade one." % [Num.short(cost[k]), RES_LABEL[k].to_lower()]
+	tip += _too_small(cost)
 	if b.ordered > 0:
 		tip += "\n%d ordered, a dwarf does the work." % b.ordered
 	up_btn.tooltip_text = tip + Keys.say("\n{more} to order up to 10 levels.")
@@ -813,18 +820,19 @@ func _refresh_build_row() -> void:
 		pick_btns[k].disabled = not main.can_order_pick(k + 1)
 	var level: int = main.keep_level
 	keep_btn.icon = Art.tex("keep" if level == 1 else "keep_%d" % level)
-	keep_btn.disabled = not main.can_order_keep()
+	# set only once: a button that is off for a moment forgets that it is being pressed
+	keep_btn.disabled = not (main.can_order_keep() or main.can_reinforce())
 	if level >= Building.KEEP.size():
-		keep_btn.disabled = not main.can_reinforce()
 		if main.keep_work() == null:
 			keep_btn.price("Reinforce keep", main.reinforce_cost(), main.res)
 		else:
 			keep_btn.plain("Reinforce keep\ndwarves are at work")
-		keep_btn.tooltip_text = "%s more health for the keep and more damage for its archers and guards.\nCan be done again and again. Now: level %d" % ["40 %", main.raid.rank + 1]
+		keep_btn.tooltip_text = "%s more health for the keep and more damage for its archers and guards.\nCan be done again and again. Now: level %d" % ["40 %", main.raid.rank + 1] + _too_small(main.reinforce_cost())
 	elif main.keep_work():
 		keep_btn.plain("%s\nunder construction" % Building.KEEP[level]["name"])
 	else:
-		keep_btn.price(Building.KEEP[level]["name"], Building.KEEP[level]["cost"], main.res, "" if main.raid.beaten() >= Building.KEEP[level]["wave"] else "after wave %d" % Building.KEEP[level]["wave"])
+		var first := "" if main.raid.beaten() >= Building.KEEP[level]["wave"] else "  (wave %d)" % Building.KEEP[level]["wave"]
+		keep_btn.price(Building.KEEP[level]["name"] + first, Building.KEEP[level]["cost"], main.res)
 		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nWave %d has to be beaten first. %s" % [main.KEEP_CAP, main.KEEP_BEDS, Building.KEEP[level]["wave"], Building.KEEP[level]["draws"]]
 
 
