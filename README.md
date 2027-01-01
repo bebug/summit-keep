@@ -62,7 +62,7 @@ The forge makes better picks, one for each dwarf you order it for. It can only d
 **Watch the rock for signs.** Your dwarves stop when they notice one, and you decide whether to break through with a click on a single cell.
 
 - **Drops of water:** a flood. It runs down into your tunnels and drives everybody out until it has seeped away. Dig a drain first.
-- **Yellow-green haze:** gas. It explodes three seconds after the breakthrough and breaks even hard rock. Dwarves close by are knocked out, buildings have to be rebuilt. Smoke then bars the tunnels around it for a quarter of a minute; the dwarves who ran away wait there and go on afterwards.
+- **Yellow-green haze:** gas. It explodes three seconds after the breakthrough and breaks even hard rock. Dwarves close by are knocked out, buildings have to be rebuilt. Smoke then bars the tunnels around it for half a minute; the dwarves who ran away wait there and go on afterwards.
 - **Masonry:** an old hall. Inside are goods or a hermit who joins you, and in most of them the plan for a new trap.
 
 ## Buildings

@@ -62,8 +62,8 @@ func _process(_d):
 	# smoke
 	var sm = m.smokes[0]; ck("smoke fills %d cells" % sm.cells.size(), m.smokes.size() == 1 and sm.blown and sm.cells.size() > 20 and w.is_soaked(Vector2i(gc.x+5, gc.y)) and not w.is_soaked(Vector2i(gc.x+14, gc.y)) and not sm.cells.keys().any(func(i): return w.hall.has_point(Vector2i(i % 240, i / 240))))
 	ck("nobody walks in, but out", not w.may_step(Vector2i(gc.x+14, gc.y), Vector2i(gc.x+5, gc.y)) and w.may_step(Vector2i(gc.x+5, gc.y), Vector2i(gc.x+6, gc.y)))
-	step(16); ck("it clears", m.smokes.is_empty() and w.smoke.is_empty() and w.soaked.keys().all(func(i): return w.water.get(i, 0.0) > 0.0))
-	step(14); ck("up again", d.stunned <= 0.0 and absf(d.rotation) < 0.01)
+	step(31); ck("it clears", m.smokes.is_empty() and w.smoke.is_empty() and w.soaked.keys().all(func(i): return w.water.get(i, 0.0) > 0.0))
+	ck("up again", d.stunned <= 0.0 and absf(d.rotation) < 0.01)
 	for q in m.dwarves: if w.get_c(q.cellp.x,q.cellp.y) != 7: bad += 1
 	ck("nobody in the rock", bad == 0)
 	SaveGame.write(m, "user://t_pock.dat"); var dd = SaveGame.read("user://t_pock.dat"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t_pock.dat"))
