@@ -27,7 +27,7 @@ const STILL_PAUSE := 450  ## ms between two such blinks at least
 const WIN_WAIT := 11.0  ## seconds to watch the fireworks before the menu comes
 const STUN := 25.0
 const AUTOSAVE_S := 120.0
-const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met", "tale"]
+const SAVED := ["res", "met", "fuses", "pick_queue", "keep_level", "clock", "plans", "goods_met", "tale", "tips"]
 
 ## What the scene starts with after a reload: {"load": data} or {"seed": number}, and the "place" of its saved games.
 static var next_start := {}
@@ -67,6 +67,7 @@ var keep_level := 1  ## 1..Building.KEEP.size()
 var raid: Raid
 var menu: GameMenu
 var pad: Pad
+var tips := []  ## what the clan has been told once
 var tale := []  ## boss of this wave once it is gone, and how many were beaten then, 0 if it got away
 var pages := false  ## bosses speak to the player, but not in scripted games
 var playing := false  ## false while the start menu is open
@@ -1383,6 +1384,22 @@ func keep_lost() -> void:
 	sound.ui("defeat")
 	Music.want(get_tree().root, "defeat")
 	menu.show_defeat()
+
+
+## The first harm to the keep stops the game and tells how the player can help: once per mountain.
+func keep_hurt() -> void:
+	if pages and not tips.has("lightning"):
+		tips.append("lightning")
+		sound.ui("thunder_far")
+		menu.show_lightning(raid.smite_price(), res["gold"])
+
+
+## From the tip straight to the gate, ready to strike.
+func aim_at_gate() -> void:
+	cam.position = Vector2(world.peak_x + 0.5, world.floor_row[world.peak_x]) * World.CELL
+	_keep_view_inside()
+	if mode != "smite":
+		aim_smite()
 
 
 func _lock_smite(e: Elf) -> void:

@@ -328,6 +328,33 @@ func show_boss(kind: String, head: String, words: String, facts: String, answer:
 	_button(answer, close)
 
 
+## Tip for the moment when the keep takes harm for the first time.
+func show_lightning(price: int, gold: int) -> void:
+	_open("The elves strike at the keep!", "", close)
+	ready_at = Time.get_ticks_msec() + int(CAREFUL * 1000)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 26)
+	box.add_child(row)
+	var pic := TextureRect.new()
+	pic.texture = Hud.icon("lightning")
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(130, 130)
+	row.add_child(pic)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	row.add_child(col)
+	_text(col, "You can strike them down yourself, with lightning for gold.", 24)
+	var how := _text(col, "", 20)
+	Keys.bind(how, "text", "1.  Press {smite}, or choose Lightning in the box of the wave\n2.  {Clickon} an elf under the open sky. A ring closes in on it\n3.  {again} when the ring lies right on the elf: up to twice the damage")
+	_text(col, "It also works while the game is paused. The next stroke costs %d gold, and you have %d. Each further one in the same wave costs more." % [price, gold], 20)
+	_button("Aim lightning", func():
+		close()
+		if not visible:
+			main.aim_at_gate())
+	_button("Go on", close)
+
+
 func _boss_row(kind: String, words: String, facts: String, icon: Texture2D = null, beaten := false) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 26)

@@ -59,7 +59,7 @@ func _process(_d):
 	ck("early elves twice as hardy, later ones as ever", Raid.hardiness(1) == 2.0 and Raid.hardiness(10) == 2.0 and Raid.hardiness(20) == 1.0 and Raid.hardiness(99) == 1.0)
 	ck("no wave weaker than the one before", range(1, 40).all(func(n): return Raid.hardiness(n + 1) * Raid.toughness(n + 1) >= Raid.hardiness(n) * Raid.toughness(n)))
 	raid.elves.clear(); raid.wave = 5; raid.queue = ["warrior"]; raid.spawn_t = 0.0; raid._run_wave(0.01); var early = raid.elves[0]
-	ck("health %.0f, loot as before" % early.max_hp, is_equal_approx(early.max_hp, 120.0 * Raid.toughness(5)) and early.strength == Raid.toughness(5))
+	ck("health %.0f, loot as before" % early.max_hp, is_equal_approx(early.max_hp, 102.0 * Raid.toughness(5)) and early.strength == Raid.toughness(5))
 	var kept = raid.to_save()["elves"][0]; ck("strength is saved", kept[14] == early.strength and kept[3] == early.max_hp); raid.elves.clear()
 	for n in [1, 5, 10, 15, 20, 30, 50, 100, 200, 300]: print("  wave %d: %d elves, warrior %s hp" % [n, Raid.wave_kinds(n).size(), Num.short(50 * Raid.toughness(n))])
 	m.hud.refresh(m.res, "", ""); m.selected = found.prism; m.hud.refresh(m.res, "", ""); print(m.hud.up_btn.text.replace("\n", " | "), " // ", m.hud.up_btn.tooltip_text.replace("\n", " | "))

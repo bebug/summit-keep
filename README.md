@@ -132,7 +132,7 @@ Traps stand inside the mountain and strike through the crust. Each needs a room 
 
 Most traps are weapons with a **crew** of one dwarf. The crew helps elsewhere between the waves and goes to its post shortly before the next one. Trapdoor and crystal beam work without one. Ammunition is brought by free dwarves.
 
-**Lightning.** During a wave you can strike elves under the open sky yourself, for gold. Press **L** and click an elf. A ring closes in on it: click again when the ring lies right on the elf, and the stroke does twice the damage. This works in a pause, too.
+**Lightning.** During a wave you can strike elves under the open sky yourself, for gold. Press **L** and click an elf. A ring closes in on it: click again when the ring lies right on the elf, and the stroke does twice the damage. This works in a pause, too. The game reminds you of it when the keep takes damage for the first time.
 
 **The horn** calls the next wave early and pays you gold for the time you give up.
 

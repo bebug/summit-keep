@@ -94,6 +94,7 @@ const FURY_FIRST := 0.2  ## he strikes as soon as he is up, and nothing hurts hi
 const FURY_EVERY := 9.0  ## seconds between two blows, each of them costs a trap
 const LAST_CALM := 300.0  ## to prepare for the last assault
 const HARDER := 1.2  ## times the health and the blows of every elf, without more loot
+const FRAIL := 0.85  ## times the health alone, of every elf and boss
 const TOUGHER := 1.10  ## health of the elves, per wave
 const HARDY := 2.0  ## times the health for the elves of the early waves, without more loot. Bosses have their own
 const HARDY_TO := 10  ## the last wave with all of it
@@ -607,6 +608,8 @@ func hurt_keep(n: float) -> void:
 	keep_hp = maxf(keep_hp - n, 0.0)
 	if keep_hp <= 0.0:
 		main.keep_lost()
+	else:
+		main.keep_hurt()
 
 
 func _process(dt: float) -> void:
@@ -767,7 +770,7 @@ func _run_wave(dt: float) -> void:
 		pack_left -= 1
 		spawn_t = PACK_GAP if pack_left > 0 else pack_rest
 		var kind: String = queue.pop_front()
-		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0), HARDER * (1.0 if BOSSES.has(kind) or kind == "king" else hardiness(wave)))
+		var elf := Elf.new(kind, toughness(wave) * (BOSS_AGAIN if BOSSES.has(kind) and bosses >= BOSSES.size() else 1.0), HARDER * FRAIL * (1.0 if BOSSES.has(kind) or kind == "king" else hardiness(wave)))
 		elf.s = start_s()
 		if pack_size > 1:
 			elf.pack = pack_no
