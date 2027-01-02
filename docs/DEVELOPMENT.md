@@ -77,7 +77,7 @@ How the game works inside, what has been built and why. How to play it stands in
 | Stage | Cost | Wave to beat first |
 |---|---|---|
 | Guarded keep | 40 stone, 10 gold, 10 meals | 3 |
-| Golden keep | 20 blocks, 8 steel, 40 gold, 10 beer | 7 |
+| Golden keep | 20 blocks, 8 steel, 40 gold, 10 beer | 10 |
 | Summit Keep | 40 blocks, 20 steel, 80 gold, 15 crystal | 15 |
 
   After the Summit Keep the elves gather for 5 minutes and make their last assault. Between any two bosses lie at least two waves without one (`Raid.BOSS_REST`), so it waits if another boss has just been there or is announced first (`Raid.king_wave`). The **Fallen king** comes in the middle of it. Beating it completes the mountain with fireworks over the keep (`src/fireworks.gd`); you can keep playing.

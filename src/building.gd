@@ -126,8 +126,10 @@ const PICK_COST := [{}, {"iron": 2, "stone": 2}, {"steel": 2, "coal": 1}, {"stee
 const KEEP := [
 	{"name": "Stone keep", "cost": {}},
 	{"name": "Guarded keep", "cost": {"stone": 40, "gold": 10, "meals": 10}, "wave": 3, "draws": "Druids and blade dancers have heard of it."},
-	{"name": "Golden keep", "cost": {"blocks": 20, "steel": 8, "gold": 40, "beer": 10}, "wave": 7, "draws": "Ironclads and captains want its gold."},
-	{"name": "Summit Keep", "cost": {"blocks": 40, "steel": 20, "gold": 80, "crystal": 15}, "wave": 15, "draws": "The elves gather for a last assault."}]
+	{"name": "Golden keep", "cost": {"blocks": 20, "steel": 8, "gold": 40, "beer": 10}, "wave": 10, "draws": "Ironclads and captains want its gold.",
+		"how": "Steel takes wolfram ore from the granite. That needs the iron pick, and the Bulwark has the plans for it."},
+	{"name": "Summit Keep", "cost": {"blocks": 40, "steel": 20, "gold": 80, "crystal": 15}, "wave": 15, "draws": "The elves gather for a last assault.",
+		"how": "Crystal lies in the basalt. That needs the steel pick, and the Eagle rider has the plans for it."}]
 
 var type := ""
 var rect := Rect2i()

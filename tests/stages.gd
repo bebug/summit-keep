@@ -13,14 +13,15 @@ func _process(_d):
 	m.hud._refresh_goal(); print("  ", m.hud.goal_title.text, m.hud.goal_labels.values().map(func(l): return l.text))
 	# a repair does not stand in the way of the next stage, nor the other way round
 	for k in m.res: m.res[k] = 100
-	R.wave = 3; m.hud._refresh_build_row(); ck("card tells the wave", m.hud.keep_btn.disabled and m.hud.keep_btn.head == "Golden keep  (wave 7)"); R.wave = 7
+	R.wave = 3; m.hud._refresh_build_row(); ck("card tells the wave", m.hud.keep_btn.disabled and m.hud.keep_btn.head == "Golden keep  (wave 10)"); ck("names steel and the way to it", m.hud.goal_text.tooltip_text.contains("8 steel") and m.hud.goal_text.tooltip_text.contains("Bulwark") and m.hud.keep_btn.tooltip_text.contains("Bulwark"))
+	R.wave = 9; ck("not before the first boss", not m.can_order_keep()); R.wave = 10
 	R.keep_hp = 20.0; m.order_repair(); m.hud._refresh_goal(); ck("repair ordered, next stage still offered", m.repairing() and m.can_order_keep() and m.hud.goal_btn.visible)
 	m.hud.goal_btn.pressed.emit(); m.hud._refresh_goal(); ck("both ordered", m.repairing() and m.keep_later.type == "keep" and not m.can_order_keep() and not m.hud.goal_btn.visible and not m.can_repair())
 	m.keep_later.progress = 2.0; SaveGame.write(m, "user://t_st.dat"); var d0 = SaveGame.read("user://t_st.dat"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t_st.dat")); ck("both saved", d0.keep_type == "repair" and d0.later_type == "keep" and d0.later_progress == 2.0)
 	var h0 = R.keep_hp; m.finish_site(w.keep_site, null); ck("repaired, then the stage goes on", R.keep_hp > h0 and w.keep_site.type == "keep" and w.keep_site.progress == 2.0 and m.keep_later == null)
 	m.res.stone = 100; m.order_repair(); ck("repair goes first", m.repairing() and m.keep_later.progress == 2.0); m.finish_site(w.keep_site, null); w.keep_site = null
 	for k in m.res: m.res[k] = 100
-	R.wave = 7; m.order_keep(); m.finish_site(w.keep_site, null); ck("stage 3", m.keep_level == 3)
+	R.wave = 10; m.order_keep(); m.finish_site(w.keep_site, null); ck("stage 3", m.keep_level == 3)
 	for k in m.res: m.res[k] = 100
 	R.wave = 15; m.order_keep(); m.finish_site(w.keep_site, null); m.hud._refresh_goal()
 	ck("last assault called, no win yet", m.keep_level == 4 and R.last_stand == 1 and R.next_theme == "last" and R.timer == 300.0 and not m.menu.visible); print("  ", m.hud.goal_title.text, " ", Raid.crowd_text(R.next_wave), " | usual wave 10: ", Raid.crowd_text(Raid.wave_kinds(10,"assault")))

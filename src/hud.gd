@@ -521,7 +521,8 @@ func _refresh_goal() -> void:
 		return
 	var next: Dictionary = Building.KEEP[level]
 	goal_title.text = "Goal %d of %d: %s%s" % [level, Building.KEEP.size(), next["name"], "" if goal_row.visible else ", under construction"]
-	goal_text.tooltip_text = "%d more storage per resource, %d more beds, more humans in the keep.\n%s" % [main.KEEP_CAP, main.KEEP_BEDS, next["draws"]]
+	goal_text.tooltip_text = "Needs %s, and wave %d beaten.\n%s%d more storage per resource, %d more beds, more humans in the keep.\n%s" % [main.cost_text(next["cost"]), next["wave"],
+		next["how"] + "\n" if next.has("how") else "", main.KEEP_CAP, main.KEEP_BEDS, next["draws"]]
 	if goal_level != level:
 		goal_level = level
 		goal_labels.clear()
@@ -835,7 +836,7 @@ func _refresh_build_row() -> void:
 	else:
 		var first := "" if main.raid.beaten() >= Building.KEEP[level]["wave"] else "  (wave %d)" % Building.KEEP[level]["wave"]
 		keep_btn.price(Building.KEEP[level]["name"] + first, Building.KEEP[level]["cost"], main.res)
-		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nWave %d has to be beaten first. %s" % [main.KEEP_CAP, main.KEEP_BEDS, Building.KEEP[level]["wave"], Building.KEEP[level]["draws"]]
+		keep_btn.tooltip_text = "Next stage of the keep: %d more storage per resource, %d more beds.\nWave %d has to be beaten first. %s%s" % [main.KEEP_CAP, main.KEEP_BEDS, Building.KEEP[level]["wave"], Building.KEEP[level]["draws"], "\n" + Building.KEEP[level]["how"] if Building.KEEP[level].has("how") else ""]
 
 
 func show_mode(m: String) -> void:
