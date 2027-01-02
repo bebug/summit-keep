@@ -24,9 +24,11 @@ def tinted(dark, light, shine=0.3, sharp=18, own=0.0):
 
 
 gold = tinted("c06c08", "ffbe2c", 0.9, 26, 0.1)
+dark_rock = tinted("4a3a3a", "7a625c", 0.1)
 lemon = tinted("a4ac1c", "eef650", 0.2, 14, 0.1)
 grey_rock = tinted("7c7674", "c8bfb6", 0.1)
-rusty = tinted("8c3a1e", "ee8248", 0.35)
+rusty = tinted("8c3a1e", "ee8248", 0.35)  # the veins in the rock
+iron_red = tinted("b83c16", "ff7838", 0.4, 18, 0.08)  # the same for the small icon, which needs more colour
 violet = tinted("4c2c84", "ae80ec", 0.7)
 blue_steel = tinted("143c9c", "3c84f0", 0.6, 26, 0.12)
 raw_iron = tinted("77716c", "c4beb4", 0.7, 26)
@@ -58,7 +60,7 @@ def lump_coal(rng):
 
 
 def iron_ore(rng):
-    return heap(rng, grey_rock, 403, speck=rusty)
+    return heap(rng, iron_red, 403, speck=dark_rock)
 
 
 def copper_ore(rng):
